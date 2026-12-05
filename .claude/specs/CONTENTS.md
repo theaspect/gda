@@ -7,3 +7,4 @@
 | [20-technical/20-STRUCTURE-COST.md](20-technical/20-STRUCTURE-COST.md) | The structure optimizer: its general model, the cost (edge and interface terms), the optimizer, testing, open questions | working on structure optimization (R020) |
 | [30-testing/10-FIXTURES.md](30-testing/10-FIXTURES.md) | Fixture builds, the `dep-tree` layout and its expected graph | writing a test or a new fixture |
 | [50-decisions/10-DECISIONS.md](50-decisions/10-DECISIONS.md) | Decisions D001+, each with its rationale and the rejected alternative | before reversing or "simplifying" a choice |
+| [60-research/10-JOURNAL.md](60-research/10-JOURNAL.md) | Research journal: experiments on the cost model, their facts and conclusions, unchecked assumptions | choosing cost parameters; before claiming the model does something |

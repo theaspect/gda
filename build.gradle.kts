@@ -39,5 +39,20 @@ application {
 }
 
 tasks.test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags("experiment")
+    }
+}
+
+// Research experiments (.claude/specs/60-research): slow, print their results, assert nothing.
+tasks.register<Test>("experiment") {
+    description = "Runs the research experiments."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        includeTags("experiment")
+    }
+    testLogging.showStandardStreams = true
+    outputs.upToDateWhen { false }
 }

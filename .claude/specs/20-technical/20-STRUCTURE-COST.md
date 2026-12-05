@@ -78,8 +78,8 @@ modifiers: it measures the visibility that is actually needed.
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `levelBase` | how much dearer each level is than the one below | 10 |
-| `sizeBase` | how much each extra atom in a group costs | 1.02 (proposed; tune on a real project) |
+| `levelBase` | how much dearer each level is than the one below | 10 (an unchecked guess, see the journal) |
+| `sizeBase` | how much each extra atom in a group costs | 1.02 (an unchecked guess, see the journal) |
 | `λ` | weight of the interface term against the edge term | 1 (proposed; tune on a real project) |
 
 | Group size | 1.01^size | 1.02^size | 1.05^size |
@@ -177,6 +177,27 @@ An interface for a single class only retargets the same client edges and adds an
 exposed element. One for two implementations wins once it hides the wiring or serves enough clients, each holding
 one edge instead of two.
 
+## Declared dependencies (planned, D037–D041)
+
+A second layer next to the class graph: what each module **declares** (module → module or external module, `api` or
+`implementation`), against what its bytecode **uses**.
+
+- **Optimization depth is a run setting** (D037), not a property of the code: a first quick run looks at modules
+  only; a deeper one (packages, classes, methods) costs more. The adapter collapses the levels below the chosen depth.
+- **Rules for declarations** (D038), deterministic, as R009/R010:
+  - used directly but only arriving transitively → declare it;
+  - declared but not used directly → remove it; if the classes it brings in need it, it still arrives transitively;
+  - its types appear in the module's public API → `api`, otherwise `implementation`.
+- **External modules** (D039) are pinned groups of pinned atoms: their classes never move, but edges to them count,
+  so moving a class that uses a library into a module without it needs a new declaration. What can change is which
+  module declares a library, or dropping it. Every declaration costs something in the optimizer.
+- **Dragged dependencies** (D040): a module pays for what sits on its compile classpath beyond what it uses directly.
+  An interface whose signatures reference types of module X drags X onto every client's classpath, even one that calls
+  a single method; this term makes `InlineInterface` (depend on the class directly and drop its `implements`) win
+  exactly when the interface drags in more than it hides: the interface segregation principle.
+- **`SplitInterface(I)`** (D041), next to D035's moves: split `I` by what each client uses, the interface segregation
+  principle proper.
+
 ## Optimizer
 
 The first implementation is greedy local search from the current structure: apply the allowed move with the most
@@ -235,7 +256,9 @@ a module shows up as a net cost.
   groups costs more than one inside, and the size factor only bites on edges whose LCA is that group, so a group with
   little own `W` (a module whose packages don't talk to each other) has nothing arguing for it. Options: a larger
   `sizeBase`, the size factor on every edge inside a group rather than only its own, or pinning groups that exist for
-  other reasons (deployment). Decide on a real project.
+  other reasons (deployment). First experiments: E001, E002 in the
+  [research journal](../60-research/10-JOURNAL.md): `levelBase = 10` never keeps the planted packages, `levelBase = 2`
+  with `sizeBase` 1.05–1.1 always does, on synthetic data.
 
 - **Top-level edges dominate.** The root always holds every atom, so its size factor is the same for every solution
   and huge: with 5 000 atoms at 1.02, one edge across modules outweighs any number of edges inside packages. One

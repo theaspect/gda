@@ -16,6 +16,7 @@ package `me.blzr.gda`.
 ./gradlew test                                   # all tests (the extractor tests run Gradle on a fixture)
 ./gradlew run --args="analyze -p <dir> tree"     # the CLI against a project
 ./gradlew installDist                            # build/install/gda/bin/gda
+./gradlew experiment                             # research experiments; results go to the journal
 ```
 
 ## Specs Are the Source of Truth
@@ -27,6 +28,10 @@ accurate as you go.
 **Number every question uniquely across the whole conversation** (Q1, Q2, ... and keep counting; never restart at 1
 in a new message). The user reads top to bottom and answers by number, so a reused number gets an answer meant for a
 different question.
+
+**Research journal** ([60-research/10-JOURNAL](specs/60-research/10-JOURNAL.md)): every experiment on the cost
+model gets an entry with its setup, the facts it printed and the conclusions drawn, kept apart. Record a guessed
+parameter as an unchecked assumption, not as a fact.
 
 When documenting a decision, lead with the rationale and name the rejected alternative, in one terse *Why* line. The
 code shows what; only the spec keeps why.
