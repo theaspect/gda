@@ -2,21 +2,27 @@
 
 ## What This Is
 
-gda (Gradle dependency analyzer) is a Kotlin CLI that points at a Gradle multi-module project and extracts its
-resolved dependency graph (declared and transitive, per configuration) through the Gradle Tooling API, without
-changing any file of that project. It renders the graph as a tree, exports it as JSON and Graphviz DOT, and
-recommends dependency changes from bytecode analysis.
+gda (Gradle dependency analyzer) is a Kotlin CLI that reads a Gradle multi-module build through the Gradle Tooling
+API, without changing any file of it. It renders the resolved dependency graph as a tree, and it holds a **structure
+optimizer**:
 
-**Stack**: Kotlin 2.5, Gradle 9.9 (Kotlin DSL), Clikt (`clikt-core`), Gradle Tooling API, JUnit 6. Single module,
-package `me.blzr.gda`.
+- **The move analyzer** reads every class's bytecode, and each move's report shows its cost terms, ties, partners
+  and module dependencies.
+- **The move planner** does a greedy, verified search over class, package, cluster and consumer moves.
+- **The repository weigher** reads the git history: change frequency (rebuild cost) and team ownership (Conway).
+- **Plain metrics** compare a build before and after a pull request.
+
+**Stack**: Kotlin 2.5, Gradle 9.9 (Kotlin DSL), Clikt (`clikt-core`), Gradle Tooling API, ASM, JUnit 6. Single
+module, package `me.blzr.gda`.
 
 **Platform**: Windows. Use the syntax of the shell you're in: in Git Bash `./gradlew`, in PowerShell `.\gradlew`.
 
 ```bash
 ./gradlew test                                   # all tests (the extractor tests run Gradle on a fixture)
-./gradlew run --args="analyze -p <dir> tree"     # the CLI against a project
 ./gradlew installDist                            # build/install/gda/bin/gda
-./gradlew experiment                             # research experiments; results go to the journal
+build/install/gda/bin/gda analyze optimize --config <run>.properties            # a run; writes <run>.report.md
+build/install/gda/bin/gda analyze optimize --config <run>.properties --metrics  # plain metrics; --baseline <file>
+./gradlew experiment                             # synthetic experiments; results go to the journal
 ```
 
 ## Specs Are the Source of Truth
@@ -29,39 +35,115 @@ accurate as you go.
 in a new message). The user reads top to bottom and answers by number, so a reused number gets an answer meant for a
 different question. Log each question, its answer and the decision it led to in
 [50-decisions/20-QUESTIONS](specs/50-decisions/20-QUESTIONS.md),
-newest on top, so its head is enough to read.
+newest on top, so its head is enough to read. A request without a question (a direction, "make X configurable")
+gets an unnumbered row too.
 
 **Research journal** ([60-research/10-JOURNAL](specs/60-research/10-JOURNAL.md)): every experiment on the cost
 model gets an entry with its setup, the facts it printed and the conclusions drawn, kept apart. Record a guessed
 parameter as an unchecked assumption, not as a fact.
 
 **Keep the logs current as you go**, in the same commit as the work: a decision → `10-DECISIONS.md`; a question and
-its answer → `20-QUESTIONS.md`; an experiment or run → the journal (anonymized for real projects). Never let them
-lag behind the code.
+its answer → `20-QUESTIONS.md`; an experiment or run → the journal (anonymized for real projects); a new weight →
+the weights table in `20-STRUCTURE-COST.md`. Never let them lag behind the code.
 
 When documenting a decision, lead with the rationale and name the rejected alternative, in one terse *Why* line. The
 code shows what; only the spec keeps why.
 
+## The Research Cycle
+
+The cost model is a hypothesis tuned against expert judgment. One cycle per run, on a real target:
+
+1. **Configure.** Copy the previous run to `runs/R0NN-<target>-<what>.properties`. A header comment says what
+   changed and why. Each guessed weight gets a comment saying it is a guess and what it is meant to equal
+   ("a 200-class module dragged in costs 600"). Classes another project uses are pinned, or better, modelled as a
+   consumer.
+2. **Run** in the background:
+   `build/install/gda/bin/gda analyze optimize --config R0NN-….properties > R0NN.log 2>&1`.
+   - Report progress about once a minute with a Monitor on the log. Its end condition must match only
+     `^Report:|Exception in thread|^Error:`: config lines echoed into the log contain words like "Exception".
+   - Read the report: the moves table, the per-move terms, the planned consumers, copies, metrics.
+   - Run two variants in sequence when a question compares options (Q50).
+   - Use `--max-moves 0 --report <other file>` for a quick look at the start alone.
+3. **Assess with an agent.** Spawn a subagent with the target's context: read-only on the target, git-ignored files
+   only.
+   - It judges every move Agree/Partly/Disagree with reasons, writes its verdict under each move in the report, and
+     adds findings.
+   - Verify its tallies yourself (grep the verdict lines' first word); don't relay them unchecked.
+   - Record agreement over runs: R001 1/6/13 → R014 9/5/6 → R016 13/6/1.
+4. **Register.** One commit, with the code change if there was one:
+   - an anonymized journal entry: setup, facts, conclusions; private details in `runs/JOURNAL-private.md`;
+   - decisions and questions;
+   - findings in `runs/findings/`.
+5. **Conclude.** Each disagreement names knowledge the model lacks: tests, applications, contracts, history, teams,
+   consumers…
+   - Add it as a new input or cost term (below), then rerun.
+   - Penalties, never bans: a ban hides what it costs.
+   - Measure before deciding: count what an option would carry (Q48) rather than argue it.
+   - When greedy single moves miss a gain that only a joint move reaches, add a move generator (`ConsumerMoves`).
+
+**Facts about a target come from its sources, read-only**: `git grep`, `git log`, `git shortlog`, reading files.
+Never run another project's build (Safety). A sibling project is compared from its sources (`Copies`), not built. A
+fact from memory, not checked (a framework's migration notes), is labelled unverified.
+
+## Adding a Cost Term or Input
+
+The checklist. Each item has bitten before.
+
+1. **Model:** a field in `Problem` (its own data class, documented: what, why, which level).
+2. **Weight:**
+   - the method and the field in `CostFunction`/`StructureCost`, default 0, so old runs are unchanged;
+   - in `RunConfig`: the `describe()` line, `load()`, and the `COST_KEYS` list;
+   - extend `RunConfigTest`'s `everything`: its reflection check fails on a field the config doesn't write.
+3. **`Layout`:**
+   - an incremental counter, updated in init and on both sides of a move, wherever `countChanges` is;
+   - the same term from scratch in `costFromScratch`;
+   - a hand-computed `LayoutTest` asserting the total, `costFromScratch() == total`, and one move's delta.
+4. **Adapter:** `StructureAdapter.problem(...)` builds it from the read; a fixture test when it reads bytecode.
+5. **Wiring:** `OptimizeCommand` passes the input (read the history and teams for `--metrics` too). The report
+   section and a `Metrics` count, when the term is countable.
+6. **Logs:** a D-number decision, the weights table in `20-STRUCTURE-COST.md`, the question row.
+
+## Findings
+
+Verified refactorings for a target go to `runs/findings/` (git-ignored), one file per self-contained pull request,
+indexed by `findings/README.md` (ID, title, summary, status, team).
+
+- **Name** a file by what it does, not only its number: `F001-move-billing-service-to-its-app.md`. Prefixes:
+  `F…` the target, `RC…` a sibling project, `B…` blockers.
+- **Each file has:**
+  - **Summary** (one or two sentences);
+  - **Team**, by who committed most to its files in the last year, with the counts;
+  - **Status**: ready, follow-up or idea;
+  - **Source**: optimizer, agent, copies or owner;
+  - then Why (evidence with paths), Change, What follows, Checks.
+- **Ready** means checked against the target's sources: imports, users per module, build-file dependencies, the
+  version catalog. An agent's or the optimizer's claim alone is an idea.
+- **A blocker** says what it blocks, its verified facts, and the unverified ones apart.
+
 ## Public Repository
 
 This repository will be published. **Never commit details of a project gda analyzes**: its name, paths, module,
-package or class names, vendors, or run reports. Run configurations, reports and unanonymized notes go to
-`.claude/specs/60-research/runs/`, which `.gitignore` excludes; journal entries about real runs are anonymized summaries (VendorA, "a service", "a shared library").
-Agents' findings about a target project are reported to the user, not committed. Verified refactorings for a target project go to `runs/findings/` (git-ignored), one file per self-contained pull
-request, named by what it does (`F001-move-billing-service-to-its-app.md`; `RC…` for a sibling project, `B…` for blockers):
-a short summary, the team to implement it (by who changed its files most), evidence, the change, what follows, and
-checks; `findings/README.md` indexes them.
+package or class names, vendors, people, or run reports. Run configurations (with team members' names and emails),
+reports, findings and unanonymized notes go to `.claude/specs/60-research/runs/`, which `.gitignore` excludes.
+Journal entries about real runs are anonymized summaries ("VendorA", "a service", "a shared library", "the sibling
+service"). Agents' findings about a target project are reported to the user, not committed.
+
+**Before every commit**, grep the staged diff for the target's terms: project, module and package names, class
+names from the run, people, vendors. Test fixtures and examples use neutral names (`other`, `alpha`,
+`com.example`), even in a test about a feature the target inspired.
 
 ## Safety
 
 **Analyzing a project runs its build scripts** in a Gradle daemon. Run gda only against projects you trust: this
-repository, its fixtures, and a private project the user approved for structure runs (2026-12-06).
+repository, its fixtures, and a private project the user approved for structure runs (2026-12-06). Sibling projects
+are read as source only.
 
 ## Dependencies
 
 Every dependency, plugin, tool or download needs the user's yes first, with a trust analysis (global CLAUDE.md §New
 dependencies). Approved ranges: [ALLOWLIST.md](ALLOWLIST.md); a new yes is recorded there and in
-`~/.claude/ALLOWLIST.md`. The Gradle wrapper pins `distributionSha256Sum`: a Gradle upgrade changes it too.
+`~/.claude/ALLOWLIST.md`. The Gradle wrapper pins `distributionSha256Sum`: a Gradle upgrade changes it too. Without
+a needed library (kotlin-reflect), use the JDK (Java reflection).
 
 ## Version Control
 
@@ -77,3 +159,15 @@ dependencies). Approved ranges: [ALLOWLIST.md](ALLOWLIST.md); a new yes is recor
   shapes that `DependencyExtractor.kt` parses. Change both together.
 - Test against fixtures in `src/test/resources/fixtures/`, never against a mock of Gradle: a fixture is a small real
   build whose expected graph is known ([30-testing](specs/30-testing/10-FIXTURES.md)).
+- The read cache (`~/.gda/cache`, `StructureCache.VERSION`) must change version when the read's shape changes.
+
+## Tooling Notes (Windows, Git Bash)
+
+- **Multi-line edits.** Write a Python script to the scratchpad with the Write tool and run it with `python -I`.
+  Python inside a bash heredoc turns `\n` and `\t` into real newlines and tabs, and `perl -pi` mangles `\u`.
+  Check escapes afterwards (`od -c`), or make small fixes with the Edit tool.
+- **`installDist` while a run is going.** Windows locks the jars of a running run: wait for it to end.
+- **Git output formats.** `git log --format=@` is invalid; use `--format=tformat:…`. An email holds `@`, so mark
+  commits with `%x01`. msys rewrites `refs/...:path` arguments; use a hash.
+- **Test results.** Read `build/test-results/test/*.xml` for counts and failure messages; `./gradlew test -q` prints
+  little.
