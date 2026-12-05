@@ -76,7 +76,8 @@ object MoveReport {
             val lookups = atoms.filter { it.substringBefore('@') in reflective }.sorted()
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
                 (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, Assessments.lines(key, sources, known) + risk)
+            val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, triage + risk)
         }
         appendLine()
         appendLine(
@@ -84,7 +85,9 @@ object MoveReport {
                 "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(assessments, currentKeys)}",
         )
         appendLine()
-        append(Assessments.droppedSection(assessments, currentKeys))
+        append(Assessments.droppedSection(assessments, currentKeys) { replayed ->
+            runCatching { if (layout.allows(replayed)) layout.delta(replayed) else null }.getOrNull()
+        })
         appendLine("## Metrics")
         appendLine()
         appendLine("Plain counts, no weights (D070), before and after all the moves above.")
