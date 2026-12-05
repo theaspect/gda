@@ -101,4 +101,13 @@ class AssessmentsTest {
         assertEquals(true, "a term fights it (delta +30)" in section)
         assertEquals(true, "can't replay (classes or target gone)" in section)
     }
+
+    @Test
+    fun `collapses chains of moves into where classes end`() {
+        // A went :a → new-1 → :c (net :a → :c); B went :a → :b and back (no net move); C went :a → :c directly.
+        val start = mapOf("x.A" to ":a", "x.B" to ":a", "x.C" to ":a", "y.D" to ":b")
+        val end = mapOf("x.A" to ":c", "x.B" to ":a", "x.C" to ":c", "y.D" to ":b")
+
+        assertEquals(listOf(Triple(":a", ":c", listOf("x.A", "x.C"))), MoveReport.netMoves(start, end))
+    }
 }
