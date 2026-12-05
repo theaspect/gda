@@ -41,8 +41,8 @@ code shows what; only the spec keeps why.
 ## Public Repository
 
 This repository will be published. **Never commit details of a project gda analyzes**: its name, paths, module,
-package or class names, vendors, or run reports. Run configurations and reports go to `~/.gda/runs/`, outside the
-repository; journal entries about real runs are anonymized summaries (VendorA, "a service", "a shared library").
+package or class names, vendors, or run reports. Run configurations, reports and unanonymized notes go to
+`.claude/specs/60-research/runs/`, which `.gitignore` excludes; journal entries about real runs are anonymized summaries (VendorA, "a service", "a shared library").
 Agents' findings about a target project are reported to the user, not committed.
 
 ## Safety

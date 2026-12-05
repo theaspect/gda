@@ -6,8 +6,8 @@ and what it led to. Newest entry first. Entries are never rewritten: a later ent
 Each entry: the question, the setup (reproducible: code and command), the facts observed, the conclusions drawn
 from them, and what stays open. **E** entries are synthetic experiments (`MergingExperiment`); **R** entries are runs
 on real projects. This repository is public: a real project's names, modules, classes and reports stay out of it.
-Run configurations and reports live outside the repository (`~/.gda/runs/`), and R entries here are anonymized
-summaries. **Facts** are what the run printed; **conclusions** are our reading of them and may be wrong.
+Run configurations, reports and unanonymized notes live in [runs/](runs/), which git ignores, and R entries here
+are anonymized summaries. **Facts** are what the run printed; **conclusions** are our reading of them and may be wrong.
 
 ## Assumptions not yet checked
 

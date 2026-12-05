@@ -21,3 +21,6 @@ Thumbs.db
 *.log
 .env
 .env.*
+
+# Research on private target projects: run configurations, reports, unanonymized notes (never published)
+.claude/specs/60-research/runs/
