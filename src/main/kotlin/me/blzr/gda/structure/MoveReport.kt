@@ -88,7 +88,7 @@ object MoveReport {
         appendLine()
         append(netSection(netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })))
         append(Assessments.droppedSection(assessments, currentKeys) { replayed ->
-            runCatching { if (layout.allows(replayed)) layout.delta(replayed) else null }.getOrNull()
+            runCatching { if (layout.allows(replayed)) layout.delta(replayed) else Double.NaN }.getOrNull()
         })
         appendLine("## Metrics")
         appendLine()
