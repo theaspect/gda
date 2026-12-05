@@ -16,6 +16,11 @@ Gradle. A fixture is the oracle: its expected graph is known and written down he
 - **No sources unless a test needs them:** resolution doesn't compile. S05's bytecode fixtures will need classes.
 - **One Gradle run per test class** where possible: extract once into a shared `lazy` value. A run costs seconds.
 - **Timeout:** 3 minutes per test class; the first run may download the distribution.
+- **`useJUnitPlatform()` must stay in `build.gradle.kts`:** without it Gradle looks for JUnit 4 tests, finds none, and
+  the build passes with 0 tests run. Check the count in `build/test-results/test/*.xml` (`tests="…"`) after changing
+  the test setup.
+- **Renderers are tested without Gradle:** build a `ProjectInfo` by hand and compare the text
+  (`TreeRendererTest`). Only the extractor needs a fixture.
 
 ## dep-tree
 
@@ -30,8 +35,9 @@ flowchart LR
 | Full transitive depth | `:app` → alpha → beta → gamma: three levels below the declared dependency |
 | Project edges | `:app` → `project(':lib')` → gamma |
 | A component reached by two paths, recorded once | gamma, through beta and through `:lib` (in `runtimeClasspath`) |
-| Configuration filter | `--configurations compileClasspath` returns only that configuration |
+| Configuration filter | `--configurations compileClasspath` returns only that configuration; an unknown name returns no graphs and no failures |
 | Root name from Gradle | `rootProject.name = "dep-tree"` |
+| Both script languages (R003) | `:app` has `build.gradle.kts` (Kotlin DSL), `:lib` has `build.gradle` (Groovy DSL) |
 
 **Expected `:app` `runtimeClasspath`:** direct `[alpha, :lib]`; edges alpha → `[beta]`, beta → `[gamma]`,
 gamma → `[]`, `:lib` → `[gamma]`; all = `{alpha, beta, gamma, :lib}`.

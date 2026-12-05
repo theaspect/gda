@@ -9,7 +9,7 @@ The capability contract. Status: **done** (implemented and covered by tests), **
 | --- | --- | --- | --- |
 | R001 | **CLI with subcommands.** `gda analyze tree / recommend / export`; `--help` and `--version` work. | S01 | done |
 | R002 | **Tooling API connection.** Connects to the target with `GradleConnector`, using the target's own Gradle wrapper, and changes no file of the target. Per-configuration resolution comes from an injected init script ([D010](../50-decisions/10-DECISIONS.md)). | S02 | done |
-| R003 | **Multi-module model.** Discovers every project of the build (`:`, `:app`, ...) and the dependencies of each, Groovy and Kotlin DSL builds alike. | S02 | done |
+| R003 | **Multi-module model.** Discovers every project of the build (`:`, `:app`, ...) and the dependencies of each, Groovy and Kotlin DSL builds alike (the `dep-tree` fixture mixes both). | S02 | done |
 | R004 | **Configuration scope.** All resolvable configurations by default; `--configurations a,b` limits extraction to the named ones, filtered inside the daemon so the others are never resolved. | S02 | done |
 | R005 | **Dependency tree per project.** One tree per project, merged across its configurations ([D020](../50-decisions/10-DECISIONS.md)): declared dependencies at the top, transitive below, so the chain that brings each one in (A → B → C) reads top-down. Each node is tagged with the configurations holding that edge. | S03 | done |
 | R006 | **Terminal output.** The tree drawn in ASCII (`+---`, `\---`, `\|`), colored when the terminal is interactive (`--color auto\|always\|never`). A subtree already printed is marked `(*)`, a cycle `(cycle)`. | S03 | done |
@@ -34,6 +34,12 @@ The capability contract. Status: **done** (implemented and covered by tests), **
 **M001 is complete when:** the CLI runs against a real (non-fixture) multi-module project and prints a valid tree and
 recommendations; a fixture test proves an unused dependency is found and recommended for removal; the JSON export
 round-trips into the same model.
+
+### Open for S04
+
+- **How to write JSON (R007, R011):** kotlinx.serialization (a compiler plugin plus a runtime library) or Jackson, both
+  new dependencies that need a trust analysis and the user's yes, or a small hand-written writer for the model's few
+  types. Decide before starting S04.
 
 ### Risks
 

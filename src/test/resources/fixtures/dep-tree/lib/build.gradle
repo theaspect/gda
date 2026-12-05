@@ -1,0 +1,8 @@
+// Groovy DSL on purpose: the fixture mixes both script languages (:app is Kotlin DSL).
+plugins {
+    id 'java'
+}
+
+dependencies {
+    implementation 'com.example:gamma:1.0'
+}

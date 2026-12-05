@@ -58,6 +58,24 @@ class DependencyExtractorTest {
     }
 
     @Test
+    fun `reads a Groovy DSL build script`() {
+        // :lib's build script is build.gradle; :app's is build.gradle.kts.
+        val graph = graph(":lib", "runtimeClasspath")
+
+        assertEquals(listOf(gamma), graph.direct)
+        assertEquals(setOf(gamma), graph.all)
+    }
+
+    @Test
+    fun `returns no graphs for a configuration name the build doesn't have`() {
+        val filtered = DependencyExtractor().extract(fixtureDir, listOf("noSuchConfiguration"))
+
+        assertEquals(listOf(":", ":app", ":lib"), filtered.projects.map { it.path })
+        assertEquals(emptyList<ProjectInfo>(), filtered.projects.filter { it.configurations.isNotEmpty() })
+        assertEquals(emptyList<ProjectInfo>(), filtered.projects.filter { it.failures.isNotEmpty() })
+    }
+
+    @Test
     fun `rejects an invalid configuration name before running Gradle`() {
         assertThrows<IllegalArgumentException> {
             DependencyExtractor().extract(fixtureDir, listOf("compile Classpath"))

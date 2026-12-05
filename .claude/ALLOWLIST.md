@@ -37,7 +37,8 @@ which matters to a tool that opens arbitrary target projects.
 
 **Trust analysis (2026-12-05):** JetBrains, https://github.com/JetBrains/kotlin,
 https://central.sonatype.com/artifact/org.jetbrains.kotlin/kotlin-gradle-plugin/2.5.0. Since 2012, 54k stars,
-Apache-2.0. Brings `kotlin-stdlib` 2.5.0. OSV: none for the plugin or the stdlib.
+Apache-2.0. Brings `kotlin-stdlib` 2.5.0, which brings `org.jetbrains:annotations` 13.0 (compile-time annotations;
+found in the distribution's `lib/`, 2026-12-05). OSV: none for any of the three.
 
 ## clikt-core
 

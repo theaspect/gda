@@ -4,6 +4,8 @@
 //   :app  -> com.example:alpha:1.0 -> beta:1.0 -> gamma:1.0
 //   :app  -> project(':lib')
 //   :lib  -> com.example:gamma:1.0
+//
+// :app's build script is Kotlin DSL, :lib's Groovy DSL, so one run covers both.
 rootProject.name = "dep-tree"
 include(":app", ":lib")
 
