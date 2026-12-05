@@ -41,20 +41,27 @@ interface CostFunction {
 }
 
 /**
- * Defaults from experiments E001, E002 (D042). Exponential in both level and size (D023); the interface term is linear in `exposed` (D027); a node costs
- * `nodeWeight × levelBase^level` (D031).
+ * The structure cost. By default (D043, experiments E006, E007) modularity with a resolution falling per level
+ * (γ 2 at level 1, 0.5 at level 2), a light interface term and a node cost; the level-and-size edge term (D023) is
+ * off (`edgeWeight = 0`).
+ *
+ * - Edge term: `edgeWeight × levelBase^level × sizeBase^size`, exponential in both level and size (D023, D042).
+ * - Interface term: `lambda × levelBase^level × exposed` (D027).
+ * - Node cost: `nodeWeight × levelBase^level` (D031).
+ * - Modularity: `modularityWeight × modularityBase^(level − 1)` per group, with γ =
+ *   `resolution × resolutionBase^(level − 1)`.
  */
-data class ExponentialCost(
+data class StructureCost(
     val levelBase: Double = 2.0,
     val sizeBase: Double = 1.05,
-    val lambda: Double = 1.0,
+    val lambda: Double = 0.1,
     val nodeWeight: Double = 1.0,
     override val sizeMeasure: SizeMeasure = SizeMeasure.LCA,
-    val edgeWeight: Double = 1.0,
-    val modularityWeight: Double = 0.0,
+    val edgeWeight: Double = 0.0,
+    val modularityWeight: Double = 1.0,
     val modularityBase: Double = 1.0,
-    val resolution: Double = 1.0,
-    val resolutionBase: Double = 1.0,
+    val resolution: Double = 2.0,
+    val resolutionBase: Double = 0.25,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0

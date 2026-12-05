@@ -4,13 +4,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.math.abs
 
 /**
  * Level costs only (sizeBase 1, λ 0, no node cost) unless a test says otherwise: 10 per package, 100 per module, 1000
  * above.
  */
 class GreedyOptimizerTest {
-    private val levelsOnly = ExponentialCost(levelBase = 10.0, sizeBase = 1.0, lambda = 0.0, nodeWeight = 0.0)
+    private val levelsOnly = StructureCost(levelBase = 10.0, sizeBase = 1.0, lambda = 0.0, nodeWeight = 0.0, edgeWeight = 1.0,
+        modularityWeight = 0.0)
 
     private fun Result.summary() = moves.map { it.nodes to it.to }
 
@@ -136,7 +138,8 @@ class GreedyOptimizerTest {
         edge("C1", "C2", weight = 100)
     }
 
-    private val sizeTwo = ExponentialCost(levelBase = 10.0, sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0)
+    private val sizeTwo = StructureCost(levelBase = 10.0, sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0, edgeWeight = 1.0,
+        modularityWeight = 0.0)
 
     @Test
     fun `moves a package to the module that uses it`() {
@@ -179,13 +182,13 @@ class GreedyOptimizerTest {
     fun `reunites scrambled atoms with their planted packages`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 5, scrambled = 8, seed = 7)
 
-        val result = GreedyOptimizer().optimize(planted.problem, ExponentialCost())
+        val result = GreedyOptimizer().optimize(planted.problem, StructureCost())
 
         val split = planted.ideal.entries.groupBy({ it.value }, { it.key })
             .filterValues { atoms -> atoms.map { result.atoms.getValue(it) }.toSet().size > 1 }
         assertEquals(emptyMap<String, List<String>>(), split)
-        val plantedCost = Layout(planted.problem.copy(atoms = planted.ideal), ExponentialCost()).total
+        val plantedCost = Layout(planted.problem.copy(atoms = planted.ideal), StructureCost()).total
         // The incremental total drifts by float noise, so equal costs may differ in the last digits.
-        assertTrue(result.endCost <= plantedCost * (1 + 1e-9)) { "${result.endCost} > planted $plantedCost" }
+        assertTrue(result.endCost <= plantedCost + 1e-9 * abs(plantedCost)) { "${result.endCost} > planted $plantedCost" }
     }
 }

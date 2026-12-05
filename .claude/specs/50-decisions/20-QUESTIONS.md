@@ -8,7 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| Q20 | Make modularity the basis of the cost instead of the level-and-size edge term? | decide after E007 | pending |
+| Q21 | Nested packages (`com.a` ⊃ `com.a.b`): synthetic groups and a search-time experiment now, or flat packages until a real project? | postpone; flat for now | deferred until the adapter (R014) |
+| Q20 | Make modularity the basis of the cost instead of the level-and-size edge term? | yes, after E007 | D043 |
 | Q19 | E007: a generator with module structure, and a resolution γ? | yes | E007 in the journal |
 | Q18 | Next: (a) E006, a cost relative to a null model (modularity), or (b) interfaces and declarations first? | (a); "a dense closed class with few public methods should be rewarded, like a module" | E006 in the journal |
 | Q17 | Next experiments: (a) other densities, (b) joined size, (c) why 1.2 degrades? | all three | E003, E004, E005 in the journal |

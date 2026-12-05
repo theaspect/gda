@@ -17,7 +17,38 @@ be wrong.
 | A4 | The planted layout (dense packages, sparse edges between) is the "right" structure | a human judgment, the premise of the planted-partition test | open; E003 shows the cost disagrees as soon as packages vary in size or talk more |
 | A5 | `levelBase = 2`, `sizeBase = 1.05` | best in E002, on one synthetic generator | holds only for that generator: fails every other shape in E003 |
 | A6 | The LCA's size is the right size for an edge | D023 | the joined size (E004) is worse; the LCA's size makes the root dominate (E005) |
-| A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; a generator with module structure is needed |
+| A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
+| A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
+
+## E007 follow-up: the interface and node terms on the best setting; the new default (2026-12-06)
+
+**Question** (Q20). Before modularity with γ 2 → 0.5 becomes the default: do the interface term and the node cost
+hurt it? Both should stay on if they can (the user asked for the interface reward, D027).
+
+**Setup.** `MergingExperiment.E007` with three more configurations on γ 2 → 0.5: λ 0.1, λ 1, node weight 1; then the
+new default `StructureCost()` (D043: γ 2 → 0.5, λ 0.1, node weight 1, edge term off).
+
+**Facts.** Exact packages / exact modules, out of 5:
+
+| sibling, cross, spread | γ 2 → 0.5 | + λ 0.1 | + λ 1 | + node 1 | D043 (λ 0.1 and node 1) |
+| --- | --- | --- | --- | --- | --- |
+| 2, 1, 0 | 5 / 5 | 5 / 5 | 2 / 5 | 5 / 5 | 5 / 5 |
+| 2, 1, 3 | 0 / 2 | 0 / 4 | 0 / 5 | 0 / 4 | 0 / 5 |
+| 2, 3, 0 | 4 / 5 | 4 / 5 | 2 / 5 | 4 / 5 | 4 / 5 |
+| 2, 3, 3 | 0 / 2 | 0 / 3 | 0 / 0 | 0 / 4 | 0 / 5 |
+| 4, 1, 0 | 3 / 5 | 3 / 5 | 0 / 5 | 3 / 5 | 3 / 5 |
+| 4, 1, 3 | 0 / 5 | 0 / 5 | 0 / 5 | 0 / 5 | 0 / 5 |
+| 4, 3, 0 | 3 / 5 | 3 / 5 | 1 / 4 | 3 / 5 | 3 / 5 |
+| 4, 3, 3 | 0 / 5 | 0 / 5 | 0 / 2 | 0 / 5 | 0 / 5 |
+
+On the spread-3 shapes D043 ended with 5.0–5.8 of 9 packages, against 5.8–7.0 for γ 2 → 0.5 alone.
+
+**Conclusions.**
+
+1. **λ 0.1 and the node cost don't hurt on equal-sized packages and help modules on varied ones**; together (D043)
+   they recover the planted modules in all 40 runs.
+2. **λ 1 hurts**: it merges packages (sibling 4: 3.0 of 9) and loses modules on the densest varied shape.
+3. **The price: more small packages merge** when sizes vary. A4 stays open.
 
 ## E007: planted modules, and a resolution per level (2026-12-06)
 

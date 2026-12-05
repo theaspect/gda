@@ -3,6 +3,7 @@ package me.blzr.gda.optimize
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.math.abs
 import kotlin.random.Random
 
 /** Costs worked out by hand; level costs are 10 for a package, 100 for a module, 1000 for the project. */
@@ -16,7 +17,8 @@ class LayoutTest {
     }
 
     private fun cost(sizeBase: Double = 1.0, lambda: Double = 0.0, nodeWeight: Double = 0.0) =
-        ExponentialCost(levelBase = 10.0, sizeBase = sizeBase, lambda = lambda, nodeWeight = nodeWeight)
+        StructureCost(levelBase = 10.0, sizeBase = sizeBase, lambda = lambda, nodeWeight = nodeWeight, edgeWeight = 1.0,
+            modularityWeight = 0.0)
 
     @Test
     fun `charges each edge by the level of its LCA`() {
@@ -43,8 +45,7 @@ class LayoutTest {
         // By LCA: A → B 10 × 2² = 40; A → C in the root of 4 atoms: 1000 × 2⁴ × 3 = 48 000.
         assertEquals(48040.0, Layout(problem, cost(sizeBase = 2.0)).total)
         // Joined: A → B joins two atoms: 40; A → C joins m1 (2) and m2 (1): 1000 × 2³ × 3 = 24 000.
-        val joined = ExponentialCost(levelBase = 10.0, sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0,
-            sizeMeasure = SizeMeasure.JOINED)
+        val joined = cost(sizeBase = 2.0).copy(sizeMeasure = SizeMeasure.JOINED)
         assertEquals(24040.0, Layout(problem, joined).total)
     }
 
@@ -59,7 +60,7 @@ class LayoutTest {
             edge("C", "D")
             edge("B", "C")
         }
-        val modularityOnly = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0)
+        val modularityOnly = StructureCost(lambda = 0.0, nodeWeight = 0.0, resolution = 1.0, resolutionBase = 1.0)
 
         // m = 3. p1: L 1, out A + B = 2, in B = 1: 1 − 2/3. p2: L 1, out C = 1, in C + D = 2: 1 − 2/3. m1 and the
         // root hold everything: 3 − 3 × 3 / 3 = 0.
@@ -77,8 +78,7 @@ class LayoutTest {
             edge("C", "D")
             edge("B", "C")
         }
-        val cost = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0,
-            resolution = 2.0)
+        val cost = StructureCost(lambda = 0.0, nodeWeight = 0.0, resolution = 2.0, resolutionBase = 1.0)
 
         // p1, p2: 1 − 2 × 2/3 each; m1 and the root: 3 − 2 × 3 = −3 each, so they earn −3: a cost of 3 each.
         assertEquals(-2 * (1 - 4.0 / 3) + 6.0, Layout(problem, cost).total, 1e-12)
@@ -148,12 +148,12 @@ class LayoutTest {
     fun `keeps the incremental cost equal to the cost from scratch`() {
         val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 1)
             .problem
-        val layout = Layout(problem, ExponentialCost())
+        val layout = Layout(problem, StructureCost())
         val random = Random(2)
 
         repeat(300) {
             layout.apply(randomMove(layout, random) ?: return@repeat)
-            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * layout.total)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
         }
     }
 
@@ -161,12 +161,12 @@ class LayoutTest {
     fun `keeps the incremental joined cost equal to the cost from scratch`() {
         val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 3)
             .problem
-        val layout = Layout(problem, ExponentialCost(sizeMeasure = SizeMeasure.JOINED))
+        val layout = Layout(problem, StructureCost(edgeWeight = 1.0, sizeMeasure = SizeMeasure.JOINED))
         val random = Random(4)
 
         repeat(300) {
             layout.apply(randomMove(layout, random) ?: return@repeat)
-            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * layout.total)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
         }
     }
 
@@ -174,18 +174,18 @@ class LayoutTest {
     fun `keeps the incremental modularity equal to the cost from scratch`() {
         val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 5,
             crossEdges = 3, sizeSpread = 2).problem
-        val layout = Layout(problem, ExponentialCost(modularityWeight = 1.0, modularityBase = 2.0))
+        val layout = Layout(problem, StructureCost(modularityWeight = 1.0, modularityBase = 2.0))
         val random = Random(6)
 
         repeat(300) {
             layout.apply(randomMove(layout, random) ?: return@repeat)
-            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * kotlin.math.abs(layout.total))
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
         }
     }
 
     @Test
     fun `leaves the layout unchanged when computing a delta`() {
-        val layout = Layout(twoModules, ExponentialCost())
+        val layout = Layout(twoModules, StructureCost())
         val total = layout.total
         val groups = layout.groups()
 

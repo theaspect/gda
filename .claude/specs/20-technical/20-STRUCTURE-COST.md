@@ -25,7 +25,7 @@ Move(atom, to)   move one atom into another group at level 1
 Optimizer        optimize(problem, cost) → Result(startCost, endCost, moves: [Move with its delta], atoms)
 ```
 
-Code: `Problem.kt`, `CostFunction.kt`, `Layout.kt` (the hierarchy, the assignment and the incremental counters),
+Code: `Problem.kt`, `CostFunction.kt` (`StructureCost`), `Layout.kt` (the hierarchy, the assignment and the incremental counters),
 `Moves.kt` (`Relocate` and the candidate generators), `Optimizer.kt` (`GreedyOptimizer`). Tests build problems with `ProblemDsl.kt` and `PlantedPartition.kt`.
 
 - **Any number of levels.** Module / package / class is one case; a model can try 2 or 5.
@@ -35,10 +35,13 @@ Code: `Problem.kt`, `CostFunction.kt`, `Layout.kt` (the hierarchy, the assignmen
 ## Cost
 
 ```
-total = Σ_g  W_g × f(level_g, size_g)   +   Σ_g  h(level_g, exposed_g)
+total = Σ_g [ node(level_g)  +  h(level_g, exposed_g)  −  μ(level_g) × (L_g − γ(level_g) × Dout_g × Din_g / m)
+             +  W_g × f(level_g, size_g) ]
 ```
 
-The sum runs over every group and every atom (an atom is the group at level 0).
+The sum runs over every non-empty group and every atom (an atom is the group at level 0). By default (D043) the
+modularity term (μ, γ) carries the structure, the interface term `h` and the node cost are light, and the edge term
+`W × f` is off; each is described below.
 
 ### Edge term
 
@@ -54,13 +57,13 @@ size: an oversized group costs more than a small one, which removes the trivial 
 `sizeBase = 1` gives the level-only model. `sizeMeasure = JOINED` passes the atoms of the two groups just below the LCA that hold
 the two ends instead of the LCA's size (E004 in the journal: it splits every package into its own module).
 
-### Modularity term (experimental)
+### Modularity term (the default, D043)
 
 `modularityWeight > 0` adds a reward per group at level ℓ ≥ 1: `modularity(ℓ) × (L − Dout × Din / m)`, its inside edges
 (all of them, `L`) beyond those expected by chance given its atoms' summed out- and in-weights (Newman's directed
 modularity, unnormalized). It has no trivial optimum either way: one giant group earns 0, singletons earn less.
-`edgeWeight = 0` turns the edge term off. Off by default until experiments settle it (E006 in the journal: it keeps
-packages where the edge term merges them).
+`edgeWeight = 0` turns the edge term off. **The default since D043**, with the edge term off (E006, E007 in the
+journal: it keeps packages where the edge term merges them).
 
 The expected edges are weighted by a resolution γ per level (Reichardt–Bornholdt), `resolution × resolutionBase^(ℓ−1)`:
 `L − γ × Dout × Din / m`. One γ for every level lays the same partition at every level; a γ falling with the level
@@ -89,11 +92,17 @@ modifiers: it measures the visibility that is actually needed.
 
 ### Parameters
 
-| Parameter | Meaning | Default |
+| Parameter | Meaning | Default (D043) |
 | --- | --- | --- |
-| `levelBase` | how much dearer each level is than the one below | 2 (E001, E002 in the journal; D042) |
-| `sizeBase` | how much each extra atom in a group costs | 1.05 (E001, E002 in the journal; D042) |
-| `λ` | weight of the interface term against the edge term | 1 (proposed; tune on a real project) |
+| `modularityWeight` | weight of the modularity term | 1 |
+| `modularityBase` | its growth per level | 1 |
+| `resolution`, `resolutionBase` | γ at level ℓ: `resolution × resolutionBase^(ℓ−1)` | 2, 0.25 (2 at packages, 0.5 at modules) |
+| `lambda` (`λ`) | weight of the interface term | 0.1 |
+| `nodeWeight` | weight of the node cost | 1 |
+| `levelBase` | how much dearer each level is, for the interface term, the node cost and the edge term | 2 |
+| `edgeWeight` | weight of the level-and-size edge term | 0 (off) |
+| `sizeBase` | the edge term's growth per atom in a group | 1.05 (D042) |
+| `sizeMeasure` | the edge term's size: the LCA's or the two joined groups' | LCA |
 
 | Group size | 1.01^size | 1.02^size | 1.05^size |
 | --- | --- | --- | --- |

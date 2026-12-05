@@ -1,6 +1,6 @@
 package me.blzr.gda.optimize.experiments
 
-import me.blzr.gda.optimize.ExponentialCost
+import me.blzr.gda.optimize.StructureCost
 import me.blzr.gda.optimize.GreedyOptimizer
 import me.blzr.gda.optimize.Layout
 import me.blzr.gda.optimize.PlantedPartition
@@ -21,6 +21,21 @@ import java.util.Locale
 class MergingExperiment {
     private val seeds = 1L..5L
 
+    /** The level-and-size edge cost as E001–E005 ran it; their results only reproduce with these settings. */
+    private fun edgeCost(
+        levelBase: Double,
+        sizeBase: Double,
+        lambda: Double,
+        nodeWeight: Double,
+        sizeMeasure: SizeMeasure = SizeMeasure.LCA,
+    ) = StructureCost(levelBase, sizeBase, lambda, nodeWeight, sizeMeasure, edgeWeight = 1.0, modularityWeight = 0.0)
+
+    /** The defaults of D042, before modularity. */
+    private val d042 = edgeCost(2.0, 1.05, 1.0, 1.0)
+
+    /** Modularity alone at one resolution, as E006 and E007 started from. */
+    private val modularity = StructureCost(lambda = 0.0, nodeWeight = 0.0, resolution = 1.0, resolutionBase = 1.0)
+
     /** The generator's knobs: edges from each package to others, and how much package sizes vary. */
     private data class Shape(val crossEdges: Int = 1, val sizeSpread: Int = 0, val siblingEdges: Int = 0)
 
@@ -28,7 +43,7 @@ class MergingExperiment {
     fun `E001 merging across sizeBase, nodeWeight and lambda`() {
         val configs = listOf(1.0, 1.02, 1.05, 1.1, 1.2, 1.3).flatMap { sizeBase ->
             listOf(0.0, 1.0).flatMap { nodeWeight ->
-                listOf(0.0, 1.0).map { lambda -> ExponentialCost(10.0, sizeBase, lambda, nodeWeight) }
+                listOf(0.0, 1.0).map { lambda -> edgeCost(10.0, sizeBase, lambda, nodeWeight) }
             }
         }
         table(configs.map { Shape() to it })
@@ -37,7 +52,7 @@ class MergingExperiment {
     @Test
     fun `E002 merging across levelBase and sizeBase`() {
         val configs = listOf(2.0, 3.0, 5.0, 10.0).flatMap { levelBase ->
-            listOf(1.0, 1.02, 1.05, 1.1, 1.2).map { sizeBase -> ExponentialCost(levelBase, sizeBase, 1.0, 1.0) }
+            listOf(1.0, 1.02, 1.05, 1.1, 1.2).map { sizeBase -> edgeCost(levelBase, sizeBase, 1.0, 1.0) }
         }
         table(configs.map { Shape() to it })
     }
@@ -46,7 +61,7 @@ class MergingExperiment {
     fun `E003 other densities and package sizes`() {
         val shapes = listOf(1, 3, 5).flatMap { cross -> listOf(0, 3).map { Shape(cross, it) } }
         val costs = listOf(2.0 to 1.05, 2.0 to 1.1, 3.0 to 1.05, 10.0 to 1.05)
-            .map { (levelBase, sizeBase) -> ExponentialCost(levelBase, sizeBase, 1.0, 1.0) }
+            .map { (levelBase, sizeBase) -> edgeCost(levelBase, sizeBase, 1.0, 1.0) }
         table(shapes.flatMap { shape -> costs.map { shape to it } })
     }
 
@@ -54,7 +69,7 @@ class MergingExperiment {
     fun `E004 joined size against LCA size`() {
         val configs = listOf(2.0, 3.0, 5.0, 10.0).flatMap { levelBase ->
             listOf(1.02, 1.05, 1.1, 1.2).flatMap { sizeBase ->
-                SizeMeasure.entries.map { ExponentialCost(levelBase, sizeBase, 1.0, 1.0, it) }
+                SizeMeasure.entries.map { edgeCost(levelBase, sizeBase, 1.0, 1.0, it) }
             }
         }
         table(configs.map { Shape() to it })
@@ -67,14 +82,14 @@ class MergingExperiment {
     @Test
     fun `E006 modularity`() {
         val shapes = listOf(1, 3, 5).flatMap { cross -> listOf(0, 3).map { Shape(cross, it) } }
-        val modularityOnly = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0)
+        val modularityOnly = modularity
         val configs = listOf(
-            "default (D042)" to ExponentialCost(),
+            "default (D042)" to d042,
             "modularity" to modularityOnly,
             "modularity, base 2" to modularityOnly.copy(modularityBase = 2.0),
             "modularity, λ 0.1" to modularityOnly.copy(lambda = 0.1),
             "modularity, λ 1" to modularityOnly.copy(lambda = 1.0),
-            "default + modularity" to ExponentialCost(modularityWeight = 1.0),
+            "default + modularity" to d042.copy(modularityWeight = 1.0),
         )
         println("| cross edges | size spread | cost | packages | modules | exact | split | end − planted |")
         println("| --- | --- | --- | --- | --- | --- | --- | --- |")
@@ -99,9 +114,8 @@ class MergingExperiment {
         val shapes = listOf(2, 4).flatMap { sibling ->
             listOf(1, 3).flatMap { cross -> listOf(0, 3).map { Shape(cross, it, sibling) } }
         }
-        val modularity = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0)
         val configs = listOf(
-            "default (D042)" to ExponentialCost(),
+            "default (D042)" to d042,
             "modularity γ 1" to modularity,
             "modularity γ 1.5" to modularity.copy(resolution = 1.5),
             "modularity γ 2" to modularity.copy(resolution = 2.0),
@@ -109,6 +123,10 @@ class MergingExperiment {
             "modularity γ 1.5 → 0.75" to modularity.copy(resolution = 1.5, resolutionBase = 0.5),
             "modularity γ 2 → 1" to modularity.copy(resolution = 2.0, resolutionBase = 0.5),
             "modularity γ 2 → 0.5" to modularity.copy(resolution = 2.0, resolutionBase = 0.25),
+            "γ 2 → 0.5, λ 0.1" to modularity.copy(resolution = 2.0, resolutionBase = 0.25, lambda = 0.1),
+            "γ 2 → 0.5, λ 1" to modularity.copy(resolution = 2.0, resolutionBase = 0.25, lambda = 1.0),
+            "γ 2 → 0.5, node 1" to modularity.copy(resolution = 2.0, resolutionBase = 0.25, nodeWeight = 1.0),
+            "default (D043)" to StructureCost(),
         )
         println("| sibling edges | cross edges | size spread | cost | packages | modules | exact packages | exact modules | split |")
         println("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
@@ -127,7 +145,7 @@ class MergingExperiment {
     @Test
     fun `E005 the moves where sizeBase 1·2 misses`() {
         for (levelBase in listOf(3.0, 5.0)) for (measure in SizeMeasure.entries) {
-            val cost = ExponentialCost(levelBase, 1.2, 1.0, 1.0, measure)
+            val cost = edgeCost(levelBase, 1.2, 1.0, 1.0, measure)
             for (seed in seeds) {
                 val planted = planted(seed, Shape())
                 val result = GreedyOptimizer().optimize(planted.problem, cost)
@@ -145,7 +163,7 @@ class MergingExperiment {
         }
     }
 
-    private fun table(configs: List<Pair<Shape, ExponentialCost>>) {
+    private fun table(configs: List<Pair<Shape, StructureCost>>) {
         println("| cross edges | size spread | levelBase | sizeBase | size | nodeWeight | λ | packages | modules | exact | split | end / planted |")
         println("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for ((shape, cost) in configs) {
@@ -176,7 +194,7 @@ class MergingExperiment {
         crossEdges = shape.crossEdges, sizeSpread = shape.sizeSpread, siblingEdges = shape.siblingEdges,
     )
 
-    private fun run(seed: Long, shape: Shape, cost: ExponentialCost): Run {
+    private fun run(seed: Long, shape: Shape, cost: StructureCost): Run {
         val planted = planted(seed, shape)
         val result = GreedyOptimizer().optimize(planted.problem, cost)
         val plantedCost = Layout(planted.problem.copy(atoms = planted.ideal), cost).total

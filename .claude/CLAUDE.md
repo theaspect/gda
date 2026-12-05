@@ -51,10 +51,11 @@ dependencies). Approved ranges: [ALLOWLIST.md](ALLOWLIST.md); a new yes is recor
 
 ## Version Control
 
-- **Never run git commands that change state**: no `commit`, `branch`, `rebase`, `push`, `merge`. Read-only
-  inspection (`git status`, `git diff`, `git log`) is fine; staging is allowed when the staging area is empty.
-- When a logical unit of work is done, say it's a good checkpoint and give a recommended commit message in a fenced
-  block: imperative subject under ~72 chars, optionally a blank line and a short body saying *why*.
+- **Commit on your own** when a logical unit of work is done and the tests pass (the user's standing permission for
+  this project, 2026-12-06; it overrides the global rule against committing). Message: imperative subject under ~72
+  chars, optionally a blank line and a short body saying *why*. Say in the reply what was committed.
+- **No other state-changing git commands**: no `branch`, `rebase`, `push`, `merge`, `commit --amend`. Read-only
+  inspection (`git status`, `git diff`, `git log`) is fine.
 
 ## Code
 
