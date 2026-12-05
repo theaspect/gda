@@ -49,6 +49,24 @@ class LayoutTest {
     }
 
     @Test
+    fun `rewards inside edges beyond those expected by chance`() {
+        val problem = problem {
+            group("m1") {
+                group("p1") { atoms("A", "B") }
+                group("p2") { atoms("C", "D") }
+            }
+            edge("A", "B")
+            edge("C", "D")
+            edge("B", "C")
+        }
+        val modularityOnly = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0)
+
+        // m = 3. p1: L 1, out A + B = 2, in B = 1: 1 − 2/3. p2: L 1, out C = 1, in C + D = 2: 1 − 2/3. m1 and the
+        // root hold everything: 3 − 3 × 3 / 3 = 0.
+        assertEquals(-2.0 / 3, Layout(problem, modularityOnly).total, 1e-12)
+    }
+
+    @Test
     fun `charges every element seen from outside its group`() {
         // Edges 3010; atoms B and C expose one member each: 1 + 1; C is exposed by p2: 10 and by m2: 100.
         assertEquals(3122.0, Layout(twoModules, cost(lambda = 1.0)).total)
@@ -131,6 +149,19 @@ class LayoutTest {
         repeat(300) {
             layout.apply(randomMove(layout, random) ?: return@repeat)
             assertEquals(layout.costFromScratch(), layout.total, 1e-9 * layout.total)
+        }
+    }
+
+    @Test
+    fun `keeps the incremental modularity equal to the cost from scratch`() {
+        val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 5,
+            crossEdges = 3, sizeSpread = 2).problem
+        val layout = Layout(problem, ExponentialCost(modularityWeight = 1.0, modularityBase = 2.0))
+        val random = Random(6)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * kotlin.math.abs(layout.total))
         }
     }
 

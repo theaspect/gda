@@ -60,6 +60,35 @@ class MergingExperiment {
         table(configs.map { Shape() to it })
     }
 
+    /**
+     * A cost relative to a null model: each group earns its inside edges beyond those expected by chance, with or
+     * without the interface term and the edge term. Costs can be negative, so the table shows end − planted.
+     */
+    @Test
+    fun `E006 modularity`() {
+        val shapes = listOf(1, 3, 5).flatMap { cross -> listOf(0, 3).map { Shape(cross, it) } }
+        val modularityOnly = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0)
+        val configs = listOf(
+            "default (D042)" to ExponentialCost(),
+            "modularity" to modularityOnly,
+            "modularity, base 2" to modularityOnly.copy(modularityBase = 2.0),
+            "modularity, λ 0.1" to modularityOnly.copy(lambda = 0.1),
+            "modularity, λ 1" to modularityOnly.copy(lambda = 1.0),
+            "default + modularity" to ExponentialCost(modularityWeight = 1.0),
+        )
+        println("| cross edges | size spread | cost | packages | modules | exact | split | end − planted |")
+        println("| --- | --- | --- | --- | --- | --- | --- | --- |")
+        for (shape in shapes) for ((label, cost) in configs) {
+            val runs = seeds.map { run(it, shape, cost) }
+            println(
+                "| ${shape.crossEdges} | ${shape.sizeSpread} | $label " +
+                    "| ${runs.mean { it.packages }} / ${runs.mean { it.plantedPackages }} | ${runs.mean { it.modules }} " +
+                    "| ${runs.count { it.exact }}/${runs.size} | ${runs.count { it.split }}/${runs.size} " +
+                    "| ${ratio(runs.map { it.difference }.average())} |",
+            )
+        }
+    }
+
     /** Why recovery degrades at sizeBase 1.2: the moves of every run that missed the planted layout. */
     @Test
     fun `E005 the moves where sizeBase 1·2 misses`() {
@@ -104,6 +133,7 @@ class MergingExperiment {
         val exact: Boolean,
         val split: Boolean,
         val ratio: Double,
+        val difference: Double,
     )
 
     private fun planted(seed: Long, shape: Shape) = PlantedPartition(
@@ -124,6 +154,7 @@ class MergingExperiment {
             exact = finalPackages == plantedPackages,
             split = plantedPackages.any { together -> together.map { result.atoms.getValue(it) }.toSet().size > 1 },
             ratio = result.endCost / plantedCost,
+            difference = result.endCost - plantedCost,
         )
     }
 

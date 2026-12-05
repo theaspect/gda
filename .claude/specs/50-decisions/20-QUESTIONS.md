@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q18 | Next: (a) E006, a cost relative to a null model (modularity), or (b) interfaces and declarations first? | (a); "a dense closed class with few public methods should be rewarded, like a module" | E006 in the journal |
 | Q17 | Next experiments: (a) other densities, (b) joined size, (c) why 1.2 degrades? | all three | E003, E004, E005 in the journal |
 | Q16 | New defaults `levelBase = 2`, `sizeBase = 1.05`? | yes | D042 |
 | Q15 | A `SplitInterface` move? | yes | D041 |

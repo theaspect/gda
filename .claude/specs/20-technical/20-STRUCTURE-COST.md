@@ -54,6 +54,14 @@ size: an oversized group costs more than a small one, which removes the trivial 
 `sizeBase = 1` gives the level-only model. `sizeMeasure = JOINED` passes the atoms of the two groups just below the LCA that hold
 the two ends instead of the LCA's size (E004 in the journal: it splits every package into its own module).
 
+### Modularity term (experimental)
+
+`modularityWeight > 0` adds a reward per group at level ℓ ≥ 1: `modularity(ℓ) × (L − Dout × Din / m)`, its inside edges
+(all of them, `L`) beyond those expected by chance given its atoms' summed out- and in-weights (Newman's directed
+modularity, unnormalized). It has no trivial optimum either way: one giant group earns 0, singletons earn less.
+`edgeWeight = 0` turns the edge term off. Off by default until experiments settle it (E006 in the journal: it keeps
+packages where the edge term merges them).
+
 ### Interface term
 
 `exposed_g` counts the elements inside `g` that something outside `g` references:

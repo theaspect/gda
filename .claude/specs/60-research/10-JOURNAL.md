@@ -17,6 +17,58 @@ be wrong.
 | A4 | The planted layout (dense packages, sparse edges between) is the "right" structure | a human judgment, the premise of the planted-partition test | open; E003 shows the cost disagrees as soon as packages vary in size or talk more |
 | A5 | `levelBase = 2`, `sizeBase = 1.05` | best in E002, on one synthetic generator | holds only for that generator: fails every other shape in E003 |
 | A6 | The LCA's size is the right size for an edge | D023 | the joined size (E004) is worse; the LCA's size makes the root dominate (E005) |
+| A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; a generator with module structure is needed |
+
+## E006: a cost relative to a null model (modularity) (2026-12-06)
+
+**Question** (Q18). Does a term that rewards a group's inside edges beyond those expected by chance keep the planted
+packages where the level-and-size cost merges them (E003)? The user's framing: a dense, closed class with few public
+methods should be rewarded, like a module.
+
+**Setup.** New cost term (`ExponentialCost.modularityWeight`, `modularityBase`): every group at level ℓ ≥ 1 earns
+`weight(ℓ) × (L − Dout × Din / m)`, where `L` is the weight of all edges inside it, `Dout`, `Din` the summed out- and
+in-weights of its atoms, `m` the total weight: Newman's directed modularity, unnormalized, at every level. The
+interface term stays as it was. `MergingExperiment.E006`, all six shapes of E003, 5 seeds. Costs can be negative, so
+the table compares end − planted instead of a ratio.
+
+**Facts** (exact recoveries; final packages / modules):
+
+| shape: cross edges, spread | default (D042) | modularity only | modularity, base 2 | modularity, λ 0.1 | modularity, λ 1 | default + modularity |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1, 0 | 5/5; 9.0 / 3.0 | 4/5; 8.8 / 8.8 | 5/5; 9.0 / 9.0 | 4/5; 8.8 / 8.8 | 4/5; 8.8 / 5.0 | 5/5; 9.0 / 3.0 |
+| 1, 3 | 0/5; 6.8 / 2.8 | 0/5; 7.0 / 7.0 | 0/5; 6.8 / 6.8 | 0/5; 7.0 / 6.4 | 0/5; 5.8 / 4.8 | 0/5; 6.8 / 2.4 |
+| 3, 0 | 0/5; 6.6 / 1.8 | 3/5; 8.6 / 8.6 | 2/5; 8.4 / 8.4 | 3/5; 8.6 / 8.6 | 0/5; 7.4 / 4.8 | 0/5; 6.6 / 1.8 |
+| 3, 3 | 0/5; 4.2 / 1.2 | 0/5; 6.2 / 6.2 | 0/5; 6.0 / 6.0 | 0/5; 5.8 / 5.8 | 0/5; 4.6 / 4.2 | 0/5; 4.6 / 1.6 |
+| 5, 0 | 0/5; 4.0 / 1.2 | 4/5; 8.8 / 8.8 | 3/5; 8.6 / 8.6 | 3/5; 8.6 / 8.6 | 0/5; 6.6 / 4.4 | 0/5; 4.2 / 1.4 |
+| 5, 3 | 0/5; 3.6 / 1.2 | 0/5; 6.0 / 6.0 | 0/5; 5.6 / 5.6 | 0/5; 5.8 / 5.8 | 0/5; 5.2 / 4.0 | 0/5; 3.6 / 1.2 |
+
+End − planted was negative in every cell but two (0.00 for the default and default + modularity on shape 1, 0): the
+optimizer's layout is cheaper than the planted one under every cost. Planted packages were split in 1 of 5 runs in
+six cells, all with spread 3 and a modularity term.
+
+**Conclusions.**
+
+1. **Modularity keeps packages where the old cost merged them.** With 3 or 5 edges between packages (spread 0),
+   modularity alone ends with 8.6–8.8 of 9 packages and recovers them exactly in 3–4 of 5 runs; the default ends with
+   4.0–6.6 and never recovers. The main symptom of E003 is gone on equal-sized packages.
+2. **Modularity puts every package in a module of its own.** In the generator, a module's packages talk to each
+   other no more than to packages of other modules (a chain plus random edges), so grouping them earns nothing at the
+   module level and the expected-edges term makes it cost. Read this way, the planted modules are arbitrary and the
+   cost is right to dissolve them; the generator, not the cost, lacks module structure. Untested until a generator
+   plants modules too.
+3. **Varied package sizes stay unsolved.** With spread 3 no cost recovers the planted packages; modularity keeps more
+   (5.8–7.0 of 9) than the default (3.6–6.8). Whether merging a package of 2 into a neighbor is wrong at all is A4.
+4. **The interface term at λ = 1 works against modularity**: more merging, fewer modules. At λ = 0.1 it barely
+   changes anything. Its scale relative to the modularity term is untuned.
+5. **Adding modularity to the default changes almost nothing**: the edge term's scale dominates it.
+6. **Base 2 (more weight on higher levels) is no better than base 1.**
+
+**Open.**
+
+- A hierarchical generator: packages dense inside, modules denser between their own packages than across. Only it
+  can tell whether modularity also recovers modules (E007).
+- Package sizes: does the null model need a resolution parameter (Reichardt–Bornholdt `γ`) so small groups survive?
+- Scaling the interface term against the modularity term.
 
 ## E003, E004, E005: other shapes, joined size, why 1.2 degrades (2026-12-06)
 

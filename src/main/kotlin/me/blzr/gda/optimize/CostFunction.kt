@@ -25,6 +25,12 @@ interface CostFunction {
     /** The price of one non-empty group, or of one atom at level 0 (D031, D036). */
     fun node(level: Int): Double
 
+    /**
+     * The weight of a group's modularity at [level] ≥ 1: the group earns `weight × (L − Dout × Din / m)`, its inside
+     * edges beyond those expected by chance (Newman's directed modularity, unnormalized). 0 turns it off.
+     */
+    fun modularity(level: Int): Double = 0.0
+
     val sizeMeasure: SizeMeasure get() = SizeMeasure.LCA
 }
 
@@ -38,11 +44,16 @@ data class ExponentialCost(
     val lambda: Double = 1.0,
     val nodeWeight: Double = 1.0,
     override val sizeMeasure: SizeMeasure = SizeMeasure.LCA,
+    val edgeWeight: Double = 1.0,
+    val modularityWeight: Double = 0.0,
+    val modularityBase: Double = 1.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
-        if (level == 0) return 0.0
-        return levelBase.pow(level) * sizeBase.pow(size)
+        if (level == 0 || edgeWeight == 0.0) return 0.0
+        return edgeWeight * levelBase.pow(level) * sizeBase.pow(size)
     }
+
+    override fun modularity(level: Int) = modularityWeight * modularityBase.pow(level - 1)
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

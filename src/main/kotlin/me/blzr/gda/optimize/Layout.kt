@@ -29,6 +29,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
      */
     private val weight = mutableMapOf<String, MutableMap<Pair<String, String>, Long>>()
 
+    /** For the modularity term: the total weight, each atom's out- and in-weight, and per group their sums and the
+     * weight of every edge inside it. */
+    private val totalWeight = edges.sumOf { it.weight.toLong() }
+    private val outWeight = edges.groupBy { it.from.atom }.mapValues { (_, e) -> e.sumOf { it.weight.toLong() } }
+    private val inWeight = edges.groupBy { it.to.atom }.mapValues { (_, e) -> e.sumOf { it.weight.toLong() } }
+    private val groupOut = mutableMapOf<String, Long>()
+    private val groupIn = mutableMapOf<String, Long>()
+    private val inside = mutableMapOf<String, Long>()
+
     /** Per group: each element inside it → the number of edges reaching it from outside the group. */
     private val inbound = mutableMapOf<String, MutableMap<Any, Int>>()
 
@@ -41,7 +50,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         private set
 
     init {
-        for (group in atomGroup.values) chain(group).forEach { size.merge(it, 1, Int::plus) }
+        for ((atom, group) in atomGroup) {
+            chain(group).forEach { size.merge(it, 1, Int::plus) }
+            addDegrees(atom, 0, group, +1)
+        }
         edges.indices.forEach { count(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution)
     }
@@ -113,6 +125,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 .filter { it.to.atom in atoms && it.from.atom !in atoms }
                 .map { key(groupLevel, it.to) }.toSet().size
             result += cost.exposure(groupLevel, exposed) + cost.node(groupLevel)
+            val insideWeight = edges.filter { it.from.atom in atoms && it.to.atom in atoms }.sumOf { it.weight.toLong() }
+            result -= modularityGain(groupLevel, insideWeight, atoms.sumOf { outWeight[it] ?: 0L },
+                atoms.sumOf { inWeight[it] ?: 0L })
         }
         return result
     }
@@ -172,9 +187,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         touched.forEach { count(it, -1) }
         for ((node, to) in placement) {
             val atomCount = if (nodeLevel == 0) 1 else size.getOrDefault(node, 0)
-            chain(parentOf(node, nodeLevel)).forEach { size.merge(it, -atomCount, Int::plus) }
+            val from = parentOf(node, nodeLevel)
+            chain(from).forEach { size.merge(it, -atomCount, Int::plus) }
+            addDegrees(node, nodeLevel, from, -1)
             if (nodeLevel == 0) atomGroup[node] = to else parent[node] = to
             chain(to).forEach { size.merge(it, atomCount, Int::plus) }
+            addDegrees(node, nodeLevel, to, +1)
         }
         touched.forEach { count(it, +1) }
 
@@ -191,7 +209,20 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return removed
     }
 
+    /** Adds ([sign] = +1) or removes (-1) [node]'s out- and in-weight to [under] and every group above it. */
+    private fun addDegrees(node: String, nodeLevel: Int, under: String, sign: Int) {
+        val out = if (nodeLevel == 0) outWeight[node] ?: 0L else groupOut.getOrDefault(node, 0L)
+        val `in` = if (nodeLevel == 0) inWeight[node] ?: 0L else groupIn.getOrDefault(node, 0L)
+        for (group in chain(under)) {
+            groupOut.merge(group, sign * out, Long::plus)
+            groupIn.merge(group, sign * `in`, Long::plus)
+        }
+    }
+
     private fun deleteGroup(group: String) {
+        groupOut.remove(group)
+        groupIn.remove(group)
+        inside.remove(group)
         level.remove(group)
         parent.remove(group)
         size.remove(group)
@@ -209,7 +240,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val groupSize = size.getOrDefault(group, 0)
         if (groupSize == 0) return 0.0
         val groupLevel = level.getValue(group)
-        val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0)
+        val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0) -
+            modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
+                groupIn.getOrDefault(group, 0L))
         // Pairs with no weight are dropped, so an overflowed size factor never meets a zero weight (NaN).
         val pairs = weight[group] ?: return own
         return own + when (cost.sizeMeasure) {
@@ -227,6 +260,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val source = chain(atomGroup.getValue(edge.from.atom))
         val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
+        for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
         val children = if (lca == 0) edge.from.atom to edge.to.atom else source[lca - 1] to target[lca - 1]
         val pairs = weight.getOrPut(target[lca]) { mutableMapOf() }
         val key = if (children.first <= children.second) children else children.second to children.first
@@ -239,6 +273,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val count = counters.getOrDefault(element, 0) + sign
             if (count == 0) counters.remove(element) else counters[element] = count
         }
+    }
+
+    private fun modularityGain(groupLevel: Int, insideWeight: Long, out: Long, `in`: Long): Double {
+        val weight = cost.modularity(groupLevel)
+        if (weight == 0.0 || totalWeight == 0L) return 0.0
+        return weight * (insideWeight - out.toDouble() * `in` / totalWeight)
     }
 
     private fun key(keyLevel: Int, member: Member): Any = when (problem.levels[keyLevel].exposureUnit) {
