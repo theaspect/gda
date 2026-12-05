@@ -47,6 +47,27 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S006: the price of a new module, expected and actual (2026-12-06)
+
+**Expected:** effort **S** (a count of non-original modules); value **high** (R016's assessment: three moves created
+single-user modules where an existing vendor module fit).
+
+**Setup.** R029: R028 (40 moves) plus `newModuleWeight` 500 (guessed: a module must earn its build file, CI and
+publishing).
+
+**Facts.**
+
+- Effort: S, one wrinkle: a move creates its target before moving into it, so only non-empty new modules count.
+- New modules created: 4 in R028, 2 in R029. Modules after the moves: 33 in R028, 30 in R029. Module dependencies
+  after the moves: 151 in R028, **137 in R029, as many as before**. Vendor misplacements: 599 in both.
+- The vendor parsers end where R016's assessment wanted them: one vendor's straight into its module, the other's
+  first into a new module (move 2, its gain then exceeding 500) and later, as a whole, into the vendor's module
+  (move 30).
+- Triage counts unchanged: Agree kept 13 of 17.
+
+**Conclusions.** Effort and value as expected. The greedy path can pass through a temporary module: a finding
+should state the net result (where classes end, not every step), so the report needs a net-moves section (plan A4).
+
 ## R023–R028: the co-change fix, tuning by the assessment, inlined constants, the move budget (2026-12-06)
 
 **Setup.** The private build, one change per run against the previous one:

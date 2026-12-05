@@ -42,6 +42,7 @@ target (CLAUDE.md, Safety).
 | K5 Runtime lookups (bytecode) | Classes finding classes or beans at runtime | S / medium | S / low on the real target: 5 bean lookups, no `Class.forName` | D079 |
 | K4 Package cycles (bytecode) | Packages of a module in a reference loop | S / medium | see S004 | D080 |
 | A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | S / pending the next run with specs | D072 |
+| A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | — |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -98,7 +99,7 @@ target (CLAUDE.md, Safety).
 | --- | --- | --- | --- |
 | Q1 | Assess R017–R020 with an agent, through the triage file (D072); R021 done (4/2/2 on its 8 new moves) | The team, consumer, copy and coupling terms are unassessed; their weights are guesses | S / high: the only check on four new terms |
 | Q2 | ~~A constants-only class travels with its package or file~~ done with Q6 (D075) | Pinning it (D060) leaves inlined constants behind: the moves don't compile (R016) | S / high: turns non-compiling findings into ready ones |
-| Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high → `newModuleWeight` (D078); actual: see S006 |
+| Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high → `newModuleWeight` (D078); actual S / high: module arcs stay at 137 (151 without), vendor parsers end in vendor modules (S006) |
 | Q4 | See test fixtures extending a moved class, Kotlin `internal` across the new bound, re-exports through a removed module's `api(...)` | Ready findings needed extra steps for each (R016) | M / medium |
 | Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual S / high (S005) |
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
