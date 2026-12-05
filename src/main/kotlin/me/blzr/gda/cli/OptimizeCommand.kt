@@ -66,18 +66,23 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         run.describe().forEach { echo("  $it") }
 
         val clock = TimeSource.Monotonic.markNow()
-        val cache = StructureCache.fileFor(projectDir, run.include)
-        val (projects, bytecode) = if (StructureCache.isCurrent(cache) && !refresh) {
+        // The whole build is read: projects outside the include still use classes that might move.
+        val cache = StructureCache.fileFor(projectDir, null)
+        val read = if (StructureCache.isCurrent(cache) && !refresh) {
             progress("using the cached read $cache (from ${java.time.Instant.ofEpochMilli(cache.lastModified())}); --refresh reads again")
             StructureCache.load(cache)
         } else {
-            read(projectDir, run.include).also { (projects, bytecode) ->
-                StructureCache.save(cache, projects, bytecode)
+            read(projectDir).also {
+                StructureCache.save(cache, it)
                 progress("cached the read in $cache")
             }
         }
+        val (projects, bytecode) = read
+        val outOfScope = read.outOfScope(run.include)
+        if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
+        val frozen = run.freeze.toSet() + outOfScope
         val structure = StructureAdapter.problem(
-            projects, bytecode, run.depth, run.freeze.toSet(), run.skipGenerated, run.pin.toSet(),
+            projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors,
         )
         val problem = structure.problem
         echo(
@@ -119,19 +124,26 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
     }
 
-    /** Extracts, compiles and reads [include] and the projects it depends on. Runs the target's build. */
-    private fun read(projectDir: java.io.File, include: String?): Pair<List<me.blzr.gda.model.ProjectInfo>, Map<String, me.blzr.gda.structure.Bytecode>> {
+    /** Extracts, compiles and reads every project of the build. Runs the target's build. */
+    private fun read(projectDir: java.io.File): StructureCache.Read {
         val extractor = DependencyExtractor()
         progress("extracting the dependency graph of $projectDir")
         val build = extractor.extract(projectDir, listOf("compileClasspath"))
-        val projects = StructureAdapter.selectProjects(build, include).filter { it.classesDirs.isNotEmpty() }
+        val projects = build.projects.filter { it.classesDirs.isNotEmpty() }
         progress("compiling ${projects.size} projects")
-        extractor.compile(projectDir, projects.map { it.path })
+        try {
+            extractor.compile(projectDir, projects.map { it.path })
+        } catch (e: org.gradle.tooling.GradleConnectionException) {
+            progress("some projects failed to compile; reading what was compiled: ${e.message?.lineSequence()?.firstOrNull()}")
+        }
         val bytecode = projects.withIndex().associate { (i, project) ->
             progress("reading bytecode ${i + 1}/${projects.size}: ${project.path}")
             project.path to BytecodeReader.read(project.classesDirs)
         }
-        return projects to bytecode
+        val dependsOn = projects.associate { project ->
+            project.path to StructureAdapter.selectProjects(build, project.path).map { it.path }.toSet() - project.path
+        }
+        return StructureCache.Read(projects, bytecode, dependsOn)
     }
 
     /** A timestamped line on stderr, so it doesn't mix with the results. */

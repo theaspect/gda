@@ -59,12 +59,13 @@ data class RunConfig(
         add("cost.modularityBase = ${cost.modularityBase}")
         add("cost.resolution = ${cost.resolution}")
         add("cost.resolutionBase = ${cost.resolutionBase}")
+        add("cost.dependencyWeight = ${cost.dependencyWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`. */
@@ -125,6 +126,7 @@ data class RunConfig(
                     modularityBase = number("cost.modularityBase", defaults.modularityBase),
                     resolution = number("cost.resolution", defaults.resolution),
                     resolutionBase = number("cost.resolutionBase", defaults.resolutionBase),
+                    dependencyWeight = number("cost.dependencyWeight", defaults.dependencyWeight),
                 ),
             )
         }

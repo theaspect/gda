@@ -37,6 +37,9 @@ interface CostFunction {
      */
     fun resolution(level: Int): Double = 1.0
 
+    /** The price of each distinct dependency between two groups at [level] ≥ 1 (an arc A → B, whatever its weight). */
+    fun dependency(level: Int): Double = 0.0
+
     val sizeMeasure: SizeMeasure get() = SizeMeasure.LCA
 }
 
@@ -62,6 +65,8 @@ data class StructureCost(
     val modularityBase: Double = 1.0,
     val resolution: Double = 2.0,
     val resolutionBase: Double = 0.25,
+    /** Per distinct dependency between two groups: `dependencyWeight × levelBase^(level − 1)`; 0 turns it off. */
+    val dependencyWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -72,6 +77,8 @@ data class StructureCost(
 
     /** `resolution × resolutionBase^(level − 1)`: a base below 1 gives higher levels a coarser scale. */
     override fun resolution(level: Int) = resolution * resolutionBase.pow(level - 1)
+
+    override fun dependency(level: Int) = dependencyWeight * levelBase.pow(level - 1)
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

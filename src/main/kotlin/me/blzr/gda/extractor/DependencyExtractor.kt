@@ -53,7 +53,8 @@ class DependencyExtractor {
         GradleConnector.newConnector()
             .forProjectDirectory(projectDir)
             .connect()
-            .use { connection -> connection.newBuild().forTasks(*tasks.toTypedArray()).run() }
+            // --continue compiles every project it can even when one fails, so one broken project doesn't stop a run.
+            .use { connection -> connection.newBuild().forTasks(*tasks.toTypedArray()).withArguments("--continue").run() }
     }
 
     private fun writeInitScript(): File {

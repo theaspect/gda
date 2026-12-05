@@ -72,6 +72,8 @@ object ClusterMoves : MoveGenerator {
         val inside = layout.atoms.filter { layout.parentOf(it, 0) == group && layout.isMovable(it, 0) }.toSet()
         components(layout, inside).filter { it.size >= 2 }.flatMap { cluster ->
             targets(layout, group, cluster, wholeGroup = cluster.size == inside.size)
+                // Nearly all of a group moving to a new one is a rename; the rest moving out says the same thing.
+                .filterNot { it is Target.New && cluster.size * 5 > inside.size * 4 }
                 .map { Relocate(cluster, 0, it) }
         }
     }

@@ -29,6 +29,25 @@ sealed interface Constraint {
      * count.
      */
     data class Frozen(val groups: Set<String>) : Constraint
+
+    /**
+     * Boundaries between labeled parts, such as vendors, at the groups of [level]. An atom with labels A may sit in a
+     * group with labels G only when A ⊆ G or G is empty (an unlabeled atom only in an unlabeled group); a dependency
+     * from a group labeled F to one labeled T is fine when T ⊆ F or every label of T is reachable from F through
+     * [allowed]. A move must not seat an atom where it can't sit nor add weight to dependencies that aren't fine.
+     * New groups are unlabeled.
+     */
+    data class Labels(
+        val level: Int,
+        val atomLabels: Map<String, Set<String>>,
+        val groupLabels: Map<String, Set<String>>,
+        val allowed: Set<Pair<String, String>> = emptySet(),
+    ) : Constraint {
+        fun mayHost(group: Set<String>, atom: Set<String>) = if (group.isEmpty()) true else atom.isNotEmpty() && group.containsAll(atom)
+
+        fun mayDepend(from: Set<String>, to: Set<String>) =
+            to.all { target -> target in from || from.any { (it to target) in allowed } }
+    }
 }
 
 /**
@@ -72,6 +91,7 @@ data class Problem(
                 }
                 is Constraint.AcyclicAt -> require(constraint.level in 1..topLevel) { "No level ${constraint.level}" }
                 is Constraint.Frozen -> require(byId.keys.containsAll(constraint.groups)) { "Unknown frozen group" }
+                is Constraint.Labels -> require(constraint.level in 1 until topLevel) { "No level ${constraint.level} below the root" }
             }
         }
     }

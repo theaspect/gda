@@ -7,7 +7,8 @@ import me.blzr.gda.optimize.Problem
  * vendor-neutral core, which don't know each other.
  *
  * A class or module gets a vendor when one of the vendor's [keywords] equals one of its package segments (module path
- * segments for a module) or starts its simple name, case-insensitive. A class with two vendors is a bridge, such as a
+ * segments for a module), one of the CamelCase words of its simple name, or starts its simple name, case-insensitive
+ * (`JobVendorBPolicyExport` is VendorB's; `VendorAMapsSync` matches `vendoramaps`). A class with two vendors is a bridge, such as a
  * converter from one system to another. [overrides] set a class's vendors explicitly (empty: core). [allowed] are
  * vendor-to-vendor dependencies that are fine, such as `vendora` to `vendorc` (both CompanyA).
  */
@@ -19,8 +20,10 @@ data class Vendors(
     fun ofClass(cls: String): Set<String> {
         overrides[cls]?.let { return it }
         val segments = cls.substringBeforeLast('.', "").split('.').map { it.lowercase() }
-        val simple = cls.substringAfterLast('.').lowercase()
-        return matching { keyword -> keyword in segments || simple.startsWith(keyword) }
+        val name = cls.substringAfterLast('.')
+        val simple = name.lowercase()
+        val words = name.split(Regex("(?<=[a-z0-9])(?=[A-Z])|_")).map { it.lowercase() }
+        return matching { keyword -> keyword in segments || keyword in words || simple.startsWith(keyword) }
     }
 
     fun ofModule(path: String): Set<String> {

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.Assertions.assertFalse
 import kotlin.math.abs
 
 /**
@@ -89,6 +90,45 @@ class GreedyOptimizerTest {
 
         assertEquals(listOf(setOf("B") to "p1", setOf("C") to "p1"), result.summary())
         assertEquals(70.0, result.endCost)
+    }
+
+    /**
+     * VendorA's a1 sits in core m1, used by core c1 five times; it uses VendorA's a2 once. Moving a1 to VendorA's ma
+     * trades one core → vendor reference (a1 → a2) for five (c1 → a1): refused. With c1 using it once, it's allowed.
+     */
+    private fun vendorProblem(coreUses: Int) = problem {
+        group("m1") { group("p1") { atoms("c1", "a1") } }
+        group("ma") { group("pa") { atoms("a2") } }
+        edge("c1", "a1", weight = coreUses)
+        edge("a1", "a2")
+    }.let { problem ->
+        problem.copy(constraints = listOf(Constraint.Labels(
+            level = 2,
+            atomLabels = mapOf("a1" to setOf("vendora"), "a2" to setOf("vendora")),
+            groupLabels = mapOf("ma" to setOf("vendora")),
+        )))
+    }
+
+    @Test
+    fun `refuses a move that adds weight to core-to-vendor dependencies`() {
+        assertFalse(Layout(vendorProblem(coreUses = 5), levelsOnly).allows(Relocate.atom("a1", "pa")))
+        assertTrue(Layout(vendorProblem(coreUses = 1), levelsOnly).allows(Relocate.atom("a1", "pa")))
+    }
+
+    @Test
+    fun `never seats a core class in a vendor module`() {
+        val problem = problem {
+            group("m1") { group("p1") { atoms("c1") } }
+            group("ma") { group("pa") { atoms("a2") } }
+            edge("c1", "a2", weight = 5)
+        }
+        val bounded = problem.copy(constraints = listOf(Constraint.Labels(
+            level = 2, atomLabels = mapOf("a2" to setOf("vendora")), groupLabels = mapOf("ma" to setOf("vendora")),
+        )))
+
+        val result = GreedyOptimizer().optimize(bounded, levelsOnly)
+
+        assertTrue(result.moves.none { "c1" in it.nodes && it.to == "pa" })
     }
 
     @Test

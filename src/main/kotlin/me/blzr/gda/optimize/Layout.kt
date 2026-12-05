@@ -32,6 +32,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Per group: `W`, the sum of [weight]'s pairs, kept so a contribution needs no pass over the pairs. */
     private val weightSum = mutableMapOf<String, Long>()
 
+    /** Levels whose dependencies cost something, and per level and arc (from group, to group) its weight. */
+    private val arcLevels = (1 until problem.topLevel).filter { cost.dependency(it) != 0.0 }.toSet()
+    private val arcWeight = HashMap<Triple<Int, String, String>, Long>()
+    private val arcCount = IntArray(problem.topLevel + 1)
+
+    /** The dependency term: the price of every distinct arc at every level that has one. */
+    private fun dependencyCost() = arcLevels.sumOf { cost.dependency(it) * arcCount[it] }
+
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
 
@@ -61,7 +69,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             addDegrees(atom, 0, group, +1)
         }
         edges.indices.forEach { count(it, +1) }
-        total = atomCost + level.keys.sumOf(::contribution)
+        total = atomCost + level.keys.sumOf(::contribution) + dependencyCost()
     }
 
     fun parentOf(node: String, nodeLevel: Int): String =
@@ -80,7 +88,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     fun atomsIn(node: String, nodeLevel: Int): List<String> = atomsUnder(node, nodeLevel)
 
     /** [total] split by term; the parts sum to it. */
-    data class Terms(val node: Double, val exposure: Double, val modularity: Double, val edge: Double)
+    data class Terms(val node: Double, val exposure: Double, val modularity: Double, val edge: Double, val dependency: Double = 0.0)
 
     fun terms(): Terms {
         val atomNodes = atoms.size * cost.node(0)
@@ -101,7 +109,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge)
+        return Terms(node, exposure, modularity, edge, dependencyCost())
     }
 
     fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
@@ -137,10 +145,35 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     fun allows(move: Relocate): Boolean = problem.constraints.all { constraint ->
         when (constraint) {
             is Constraint.Frozen -> move.nodes.all { isMovable(it, move.level) } && targetIsOpen(move.target)
+            is Constraint.Labels -> keepsLabels(move, constraint)
             is Constraint.Pinned -> move.nodes.none { movesPinned(it, move.level, constraint) }
             // The graph between groups of a level changes only when nodes below that level change parents.
             is Constraint.AcyclicAt -> move.level >= constraint.level || trial(move) { isAcyclicAt(constraint.level) }
         }
+    }
+
+    /** [Constraint.Labels]: every moved atom may sit where it lands, and no dependency that isn't fine gains weight. */
+    private fun keepsLabels(move: Relocate, labels: Constraint.Labels): Boolean {
+        val atomsMoved = move.nodes.flatMap { atomsUnder(it, move.level) }
+        // A move of groups at or above the labeled level keeps every atom's labeled group.
+        if (move.level >= labels.level) return true
+        val landing = when (val target = move.target) {
+            is Target.Existing -> chain(target.id).getOrNull(labels.level - 1 - (level.getValue(target.id) - 1))
+            is Target.New -> null
+        }
+        val hostLabels = landing?.let { labels.groupLabels[it].orEmpty() }.orEmpty()
+        if (landing != null && atomsMoved.any { !labels.mayHost(hostLabels, labels.atomLabels[it].orEmpty()) }) return false
+
+        val touched = atomsMoved.flatMap { incident[it].orEmpty() }.toSet()
+        fun badWeight() = touched.sumOf { index ->
+            val edge = edges[index]
+            val from = chain(atomGroup.getValue(edge.from.atom))[labels.level - 1]
+            val to = chain(atomGroup.getValue(edge.to.atom))[labels.level - 1]
+            val fine = from == to || labels.mayDepend(labels.groupLabels[from].orEmpty(), labels.groupLabels[to].orEmpty())
+            if (fine) 0L else edge.weight.toLong()
+        }
+        val before = badWeight()
+        return trial(move) { badWeight() } <= before
     }
 
     private fun targetIsOpen(target: Target): Boolean = when (target) {
@@ -182,6 +215,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 .filter { it.to.atom in atoms && it.from.atom !in atoms }
                 .map { key(groupLevel, it.to) }.toSet().size
             result += cost.exposure(groupLevel, exposed) + cost.node(groupLevel)
+            if (groupLevel in arcLevels) {
+                val arcs = edges.filter { it.from.atom in atoms && it.to.atom !in atoms }
+                    .map { e -> chain(atomGroup.getValue(e.to.atom))[groupLevel - 1] }.toSet()
+                result += cost.dependency(groupLevel) * arcs.size
+            }
             val insideWeight = edges.filter { it.from.atom in atoms && it.to.atom in atoms }.sumOf { it.weight.toLong() }
             result -= modularityGain(groupLevel, insideWeight, atoms.sumOf { outWeight[it] ?: 0L },
                 atoms.sumOf { inWeight[it] ?: 0L })
@@ -238,7 +276,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun rehang(placement: Map<String, String>, nodeLevel: Int): Double {
         val oldParents = placement.keys.map { parentOf(it, nodeLevel) }
         val affected = (oldParents + placement.values).flatMap(::chain).toSet()
-        val before = affected.sumOf(::contribution)
+        val before = affected.sumOf(::contribution) + dependencyCost()
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
@@ -259,7 +297,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         touched.forEach { count(it, +1) }
 
-        val delta = affected.sumOf(::contribution) - before
+        val delta = affected.sumOf(::contribution) + dependencyCost() - before
         total += delta
         return delta
     }
@@ -329,6 +367,16 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
         for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
+        for (i in 0 until lca) {
+            val arcLevel = i + 1
+            if (arcLevel !in arcLevels) continue
+            val key = Triple(arcLevel, source[i], target[i])
+            val old = arcWeight.getOrDefault(key, 0L)
+            val new = old + sign.toLong() * edge.weight
+            if (new == 0L) arcWeight.remove(key) else arcWeight[key] = new
+            if (old == 0L && new != 0L) arcCount[arcLevel]++
+            if (old != 0L && new == 0L) arcCount[arcLevel]--
+        }
         weightSum.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
         // The pairs are needed only for the joined size above level 1.
         if (lca > 0 && cost.sizeMeasure == SizeMeasure.JOINED) {

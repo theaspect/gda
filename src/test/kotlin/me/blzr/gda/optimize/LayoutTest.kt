@@ -104,6 +104,40 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each distinct dependency between modules`() {
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") } }
+            group("m2") { group("p2") { atoms("C") } }
+            edge("A", "C", weight = 3)
+            edge("B", "C", weight = 2)
+            edge("C", "A")
+        }
+        val dependencies = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            dependencyWeight = 7.0)
+        val layout = Layout(problem, dependencies)
+
+        // Modules: m1 → m2 and m2 → m1, 7 × 10 each, whatever the weights; packages: p1 → p2 and p2 → p1, 7 × 1 each.
+        assertEquals(154.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // C next to A and B: no dependency left at either level.
+        layout.apply(Relocate.atom("C", "p1"))
+        assertEquals(0.0, layout.total)
+    }
+
+    @Test
+    fun `keeps the incremental dependency cost equal to the cost from scratch`() {
+        val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 8,
+            crossEdges = 3).problem
+        val layout = Layout(problem, StructureCost(dependencyWeight = 5.0))
+        val random = Random(9)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `charges every atom and non-empty group`() {
         // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
         assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)
