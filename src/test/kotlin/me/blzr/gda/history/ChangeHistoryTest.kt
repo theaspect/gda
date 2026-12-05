@@ -3,6 +3,7 @@ package me.blzr.gda.history
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
+/** Each change metric's parser, on the git output it reads. */
 class ChangeHistoryTest {
     @Test
     fun `counts the commits touching each main source file, by its path under the source root`() {
@@ -11,6 +12,26 @@ class ChangeHistoryTest {
             "@", "", "lib/src/main/kotlin/com/x/Foo.kt", "app/src/main/java/com/y/Bar.java", "README.md",
         ).joinToString("\n")
 
-        assertEquals(mapOf("com/x/Foo.kt" to 2, "com/y/Bar.java" to 1), ChangeHistory.count(log))
+        assertEquals(mapOf("com/x/Foo.kt" to 2, "com/y/Bar.java" to 1), CommitCount.count(log))
+    }
+
+    @Test
+    fun `sums the lines added and removed in each main source file`() {
+        val log = listOf(
+            "10\t2\tlib/src/main/kotlin/com/x/Foo.kt",
+            "1\t1\tlib/src/test/kotlin/com/x/FooTest.kt",
+            "",
+            "3\t0\tlib/src/main/kotlin/com/x/Foo.kt",
+            "-\t-\tlib/src/main/kotlin/com/x/logo.png",
+            "5\t5\tapp/src/main/java/com/y/Bar.java",
+        ).joinToString("\n")
+
+        assertEquals(mapOf("com/x/Foo.kt" to 15, "com/y/Bar.java" to 10), LineChurn.count(log))
+    }
+
+    @Test
+    fun `finds a metric by name, and none is off`() {
+        assertEquals(LineChurn, ChangeMetrics.named("churn"))
+        assertEquals(emptyMap<String, Int>(), ChangeMetrics.named("none").read(java.io.File("."), 30))
     }
 }

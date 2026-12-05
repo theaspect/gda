@@ -4,35 +4,85 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * How often each source file changed (D044): the number of non-merge commits touching it within [days], read from
- * the target's git history with `git log` (read-only). Kept apart from the optimizer, which only sees the weights.
+ * A pluggable measure of how much each source file changed (D044, D062), read from the target's git history
+ * (read-only). Kept apart from the optimizer, which only sees the weights.
  *
  * Keys are source paths relative to their source root (`com/x/Foo.kt`), so they match a class's package and its
  * `SourceFile` attribute whatever module the file lives in today. Only main sources count: a change to a test reruns
  * its own module alone.
  */
-object ChangeHistory {
-    private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
+interface ChangeMetric {
+    /** The name a run configuration selects it by (`history.metric`). */
+    val name: String
 
-    fun read(projectDir: File, days: Int): Map<String, Int> {
-        val process = ProcessBuilder(
-            "git", "log", "--since=$days.days", "--no-merges", "--name-only", "--format=@",
-            "--", "*.kt", "*.java", "*.groovy",
-        ).directory(projectDir).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor(2, TimeUnit.MINUTES)) { "git log took too long in $projectDir" }
-        check(process.exitValue() == 0) { "git log failed in $projectDir: ${output.take(300)}" }
-        return count(output)
-    }
+    /** Each main source file's weight over the last [days] of history. */
+    fun read(projectDir: File, days: Int): Map<String, Int>
+}
+
+/** The metrics a run can choose from. */
+object ChangeMetrics {
+    val all: List<ChangeMetric> = listOf(CommitCount, LineChurn, NoHistory)
+
+    fun named(name: String): ChangeMetric =
+        requireNotNull(all.find { it.name == name }) { "No history metric '$name'; known: ${all.joinToString { it.name }}" }
+}
+
+/** Off: no change weights, so no rebuild cost. */
+object NoHistory : ChangeMetric {
+    override val name = "none"
+    override fun read(projectDir: File, days: Int) = emptyMap<String, Int>()
+}
+
+/** How many non-merge commits touched each file: every change counts once, however big. */
+object CommitCount : ChangeMetric {
+    override val name = "commits"
+
+    override fun read(projectDir: File, days: Int) = count(Git.log(projectDir, days, "--name-only", "--format=@"))
 
     /** Counts the commits touching each main source file in `git log --name-only --format=@` output. */
     fun count(log: String): Map<String, Int> {
         val counts = HashMap<String, Int>()
         for (commit in log.split('@').drop(1)) {
-            val files = commit.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
-                .mapNotNull { SOURCE_ROOT.find(it)?.groupValues?.get(1) }.toSet()
+            val files = commit.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull(Git::sourceKey).toSet()
             for (file in files) counts.merge(file, 1, Int::plus)
         }
         return counts
+    }
+}
+
+/** How many lines were added and removed in each file: a rewrite weighs more than a typo fix. */
+object LineChurn : ChangeMetric {
+    override val name = "churn"
+
+    override fun read(projectDir: File, days: Int) = count(Git.log(projectDir, days, "--numstat", "--format="))
+
+    /** Sums added and removed lines per main source file in `git log --numstat` output; binary files (`-`) skip. */
+    fun count(log: String): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        for (line in log.lineSequence()) {
+            val parts = line.trim().split('\t')
+            if (parts.size != 3) continue
+            val added = parts[0].toIntOrNull() ?: continue
+            val removed = parts[1].toIntOrNull() ?: continue
+            val key = Git.sourceKey(parts[2]) ?: continue
+            counts.merge(key, added + removed, Int::plus)
+        }
+        return counts
+    }
+}
+
+private object Git {
+    private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
+
+    /** The path under its source root of a main source file, or null for anything else. */
+    fun sourceKey(path: String): String? = SOURCE_ROOT.find(path)?.groupValues?.get(1)
+
+    fun log(projectDir: File, days: Int, vararg options: String): String {
+        val command = listOf("git", "log", "--since=$days.days", "--no-merges") + options + listOf("--", "*.kt", "*.java", "*.groovy")
+        val process = ProcessBuilder(command).directory(projectDir).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor(2, TimeUnit.MINUTES)) { "git log took too long in $projectDir" }
+        check(process.exitValue() == 0) { "git log failed in $projectDir: ${output.take(300)}" }
+        return output
     }
 }

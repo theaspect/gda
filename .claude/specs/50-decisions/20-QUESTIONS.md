@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Make the history window and every weight configurable, and tested; the history analysis pluggable | yes | D063; `RunConfigTest` |
 | — | Weigh classes and modules by how often they change, so moving a package cuts the average build? | yes (D044 was approved earlier); the history window configurable, and check whether 30, 90, 180 or 365 days matter | D062; experiment |
 | — | Keep a log of good findings to become pull requests for the target? | yes, one self-contained PR each | `runs/FINDINGS.md` (git-ignored) |
 | Q43 | Contracts as labels: api modules by name, contract-shaped classes; price a contract leaving and a non-contract entering? | yes, try it; anything but interfaces and DTOs in an api module should cost (raising existing weights can't help: the move lowers them all) | D061 |

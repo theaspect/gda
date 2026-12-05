@@ -80,8 +80,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val (projects, bytecode) = read
         // The change history is read fresh each run: it is quick, and it moves on with the target.
         val history = if (run.historyDays > 0 && run.cost.rebuildWeight != 0.0) {
-            me.blzr.gda.history.ChangeHistory.read(projectDir, run.historyDays).also {
-                progress("read ${it.size} changed source files from ${run.historyDays} days of git history")
+            me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, run.historyDays).also {
+                progress("read ${it.size} changed source files from ${run.historyDays} days of git history (${run.historyMetric})")
             }
         } else emptyMap()
         val outOfScope = read.outOfScope(run.include)

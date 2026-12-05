@@ -39,6 +39,7 @@ class RunConfigTest {
         pinUnplaceable = false,
         apiModules = listOf(":svc-api"),
         historyDays = 180,
+        historyMetric = "churn",
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
             edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
@@ -65,6 +66,13 @@ class RunConfigTest {
         val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
+    }
+
+    @Test
+    fun `refuses an unknown history metric`() {
+        val file = File(dir, "metric.properties").apply { writeText("historyMetric = vibes\n") }
+
+        assertThrows<IllegalArgumentException> { RunConfig.load(file) }
     }
 
     @Test
