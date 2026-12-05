@@ -29,25 +29,25 @@ sealed interface Constraint {
      * count.
      */
     data class Frozen(val groups: Set<String>) : Constraint
+}
 
-    /**
-     * Boundaries between labeled parts, such as vendors, at the groups of [level]. An atom with labels A may sit in a
-     * group with labels G only when A ⊆ G or G is empty (an unlabeled atom only in an unlabeled group); a dependency
-     * from a group labeled F to one labeled T is fine when T ⊆ F or every label of T is reachable from F through
-     * [allowed]. A move must not seat an atom where it can't sit nor add weight to dependencies that aren't fine.
-     * New groups are unlabeled.
-     */
-    data class Labels(
-        val level: Int,
-        val atomLabels: Map<String, Set<String>>,
-        val groupLabels: Map<String, Set<String>>,
-        val allowed: Set<Pair<String, String>> = emptySet(),
-    ) : Constraint {
-        fun mayHost(group: Set<String>, atom: Set<String>) = if (group.isEmpty()) true else atom.isNotEmpty() && group.containsAll(atom)
+/**
+ * Labeled parts, such as vendors, at the groups of [level]; the cost prices crossing them (no ban, Q36). An atom with
+ * labels A belongs in a group labeled G when A = G: an unlabeled (core) atom in an unlabeled (core) group, a vendor's
+ * atom in that vendor's group. A dependency from a group labeled F to one labeled T is fine when every label of T is
+ * in F or reachable from F through [allowed]: core depends on no vendor, a vendor on no other vendor. [groupLabels]
+ * covers the existing groups at [level] (absent: core); a group created by a move takes the labels its atoms share.
+ */
+data class Labels(
+    val level: Int,
+    val atomLabels: Map<String, Set<String>>,
+    val groupLabels: Map<String, Set<String>>,
+    val allowed: Set<Pair<String, String>> = emptySet(),
+) {
+    fun belongs(group: Set<String>, atom: Set<String>) = group == atom
 
-        fun mayDepend(from: Set<String>, to: Set<String>) =
-            to.all { target -> target in from || from.any { (it to target) in allowed } }
-    }
+    fun mayDepend(from: Set<String>, to: Set<String>) =
+        to.all { target -> target in from || from.any { (it to target) in allowed } }
 }
 
 /**
@@ -61,6 +61,7 @@ data class Problem(
     val atoms: Map<String, String>,
     val edges: List<Edge>,
     val constraints: List<Constraint> = emptyList(),
+    val labels: Labels? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 
@@ -83,6 +84,7 @@ data class Problem(
             require(edge.from.atom in atoms && edge.to.atom in atoms) { "Edge $edge references an unknown atom" }
             require(edge.weight > 0) { "Edge $edge must have a positive weight" }
         }
+        labels?.let { require(it.level in 1 until topLevel) { "No labeled level ${it.level} below the root" } }
         for (constraint in constraints) {
             when (constraint) {
                 is Constraint.Pinned -> {
@@ -91,7 +93,6 @@ data class Problem(
                 }
                 is Constraint.AcyclicAt -> require(constraint.level in 1..topLevel) { "No level ${constraint.level}" }
                 is Constraint.Frozen -> require(byId.keys.containsAll(constraint.groups)) { "Unknown frozen group" }
-                is Constraint.Labels -> require(constraint.level in 1 until topLevel) { "No level ${constraint.level} below the root" }
             }
         }
     }

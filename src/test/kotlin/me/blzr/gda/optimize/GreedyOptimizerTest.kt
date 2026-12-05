@@ -92,43 +92,59 @@ class GreedyOptimizerTest {
         assertEquals(70.0, result.endCost)
     }
 
-    /**
-     * VendorA's a1 sits in core m1, used by core c1 five times; it uses VendorA's a2 once. Moving a1 to VendorA's ma
-     * trades one core → vendor reference (a1 → a2) for five (c1 → a1): refused. With c1 using it once, it's allowed.
-     */
-    private fun vendorProblem(coreUses: Int) = problem {
-        group("m1") { group("p1") { atoms("c1", "a1") } }
-        group("ma") { group("pa") { atoms("a2") } }
-        edge("c1", "a1", weight = coreUses)
-        edge("a1", "a2")
-    }.let { problem ->
-        problem.copy(constraints = listOf(Constraint.Labels(
-            level = 2,
-            atomLabels = mapOf("a1" to setOf("vendora"), "a2" to setOf("vendora")),
-            groupLabels = mapOf("ma" to setOf("vendora")),
-        )))
-    }
+    private fun vendors(problem: Problem) = problem.copy(labels = Labels(
+        level = 2,
+        atomLabels = mapOf("a1" to setOf("vendora"), "a2" to setOf("vendora")),
+        groupLabels = mapOf("m1" to emptySet(), "ma" to setOf("vendora")),
+    ))
 
     @Test
-    fun `refuses a move that adds weight to core-to-vendor dependencies`() {
-        assertFalse(Layout(vendorProblem(coreUses = 5), levelsOnly).allows(Relocate.atom("a1", "pa")))
-        assertTrue(Layout(vendorProblem(coreUses = 1), levelsOnly).allows(Relocate.atom("a1", "pa")))
-    }
-
-    @Test
-    fun `never seats a core class in a vendor module`() {
-        val problem = problem {
+    fun `charges a core class in a vendor module heavily, not as a ban`() {
+        // c1 leans on VendorA's a2 five times: joining it saves 4950 in edges; misplacing costs the misplaced weight.
+        val problem = vendors(problem {
             group("m1") { group("p1") { atoms("c1") } }
             group("ma") { group("pa") { atoms("a2") } }
             edge("c1", "a2", weight = 5)
+            pin("a2")
+        })
+
+        val cheap = GreedyOptimizer().optimize(problem, levelsOnly.copy(misplacedWeight = 1000.0))
+        val dear = GreedyOptimizer().optimize(problem, levelsOnly.copy(misplacedWeight = 10_000.0))
+
+        assertEquals(listOf(setOf("c1") to "pa"), cheap.summary())
+        assertEquals(emptyList<ScoredMove>(), dear.moves)
+    }
+
+    @Test
+    fun `moves a vendor class out of a core module to its vendor`() {
+        // VendorA's a1 in core m1 is misplaced; it joins a2 in VendorA's ma, leaving c1's single reference to cross.
+        val problem = vendors(problem {
+            group("m1") { group("p1") { atoms("c1", "a1") } }
+            group("ma") { group("pa") { atoms("a2") } }
+            edge("c1", "a1", weight = 2)
+            edge("a1", "a2")
+            pin("c1", "a2")
+        })
+
+        val result = GreedyOptimizer().optimize(problem, levelsOnly.copy(misplacedWeight = 10_000.0, crossingWeight = 1.0))
+
+        assertEquals(listOf(setOf("a1") to "pa"), result.summary())
+    }
+
+    @Test
+    fun `swaps instead of renaming, the few leave when nearly all would move`() {
+        // p1 holds a knit cluster of five and a loner; moving the five to a new package is a rename, so the loner goes.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B", "C", "D", "E", "X") } }
+            group("m2") { group("p2") { atoms("U") } }
+            for ((from, to) in listOf("A" to "B", "B" to "C", "C" to "D", "D" to "E")) edge(from, to, weight = 3)
+            edge("U", "X", weight = 2)
         }
-        val bounded = problem.copy(constraints = listOf(Constraint.Labels(
-            level = 2, atomLabels = mapOf("a2" to setOf("vendora")), groupLabels = mapOf("ma" to setOf("vendora")),
-        )))
 
-        val result = GreedyOptimizer().optimize(bounded, levelsOnly)
+        val candidates = ClusterMoves.candidates(Layout(problem, levelsOnly))
 
-        assertTrue(result.moves.none { "c1" in it.nodes && it.to == "pa" })
+        assertTrue(candidates.none { it.nodes.size == 5 && it.target is Target.New })
+        assertTrue(candidates.any { it.nodes == setOf("X") && it.target == Target.New(Target.Existing("m1")) })
     }
 
     @Test

@@ -71,10 +71,16 @@ object ClusterMoves : MoveGenerator {
     override fun candidates(layout: Layout) = layout.groupsAt(1).filter(layout::isOpen).flatMap { group ->
         val inside = layout.atoms.filter { layout.parentOf(it, 0) == group && layout.isMovable(it, 0) }.toSet()
         components(layout, inside).filter { it.size >= 2 }.flatMap { cluster ->
-            targets(layout, group, cluster, wholeGroup = cluster.size == inside.size)
-                // Nearly all of a group moving to a new one is a rename; the rest moving out says the same thing.
-                .filterNot { it is Target.New && cluster.size * 5 > inside.size * 4 }
+            val nearlyAll = cluster.size * 5 > inside.size * 4
+            val moves = targets(layout, group, cluster, wholeGroup = cluster.size == inside.size)
+                // Nearly all of a group moving to a new one is a rename: the rest moves out instead (a swap).
+                .filterNot { it is Target.New && nearlyAll }
                 .map { Relocate(cluster, 0, it) }
+            val rest = inside - cluster
+            val parent = layout.parentOfGroup(group)
+            val swap = if (nearlyAll && rest.isNotEmpty() && parent != null && layout.isOpen(parent))
+                listOf(Relocate(rest, 0, Target.New(Target.Existing(parent)))) else emptyList()
+            moves + swap
         }
     }
 

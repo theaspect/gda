@@ -138,6 +138,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `keeps the incremental vendor terms equal to the cost from scratch`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 10,
+            crossEdges = 3).problem
+        val random = Random(11)
+        val vendors = listOf(emptySet(), setOf("vendora"), setOf("vendorb"))
+        val labeled = planted.copy(labels = Labels(
+            level = 2,
+            atomLabels = planted.atoms.keys.associateWith { vendors.random(random) },
+            groupLabels = mapOf("m0" to emptySet(), "m1" to setOf("vendora"), "m2" to setOf("vendorb")),
+            allowed = setOf("vendora" to "vendorb"),
+        ))
+        val layout = Layout(labeled, StructureCost(misplacedWeight = 300.0, crossingWeight = 7.0))
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `charges every atom and non-empty group`() {
         // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
         assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)

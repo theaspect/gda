@@ -80,6 +80,7 @@ object MoveReport {
                 "interface ${signed(after.exposure - before.exposure)}, " +
                 "nodes ${signed(after.node - before.node)}" +
                 (after.dependency - before.dependency).let { if (it == 0.0) "" else ", dependencies ${signed(it)}" } +
+                (after.labels - before.labels).let { if (it == 0.0) "" else ", vendor bounds ${signed(it)}" } +
                 (after.edge - before.edge).let { if (it == 0.0) "" else ", edges ${signed(it)}" } + ".",
         )
         if (move.removed.isNotEmpty()) appendLine("Emptied and removed: ${move.removed.joinToString()}.")

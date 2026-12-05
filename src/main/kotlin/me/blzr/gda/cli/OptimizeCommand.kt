@@ -82,7 +82,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
         val structure = StructureAdapter.problem(
-            projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors,
+            projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
         )
         val problem = structure.problem
         echo(

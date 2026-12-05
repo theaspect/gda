@@ -40,6 +40,12 @@ interface CostFunction {
     /** The price of each distinct dependency between two groups at [level] ≥ 1 (an arc A → B, whatever its weight). */
     fun dependency(level: Int): Double = 0.0
 
+    /** Per atom sitting in a group its labels don't belong to ([Labels]). */
+    fun misplaced(): Double = 0.0
+
+    /** Per unit of weight of the dependencies between labeled groups that aren't fine ([Labels]). */
+    fun crossing(): Double = 0.0
+
     val sizeMeasure: SizeMeasure get() = SizeMeasure.LCA
 }
 
@@ -67,6 +73,10 @@ data class StructureCost(
     val resolutionBase: Double = 0.25,
     /** Per distinct dependency between two groups: `dependencyWeight × levelBase^(level − 1)`; 0 turns it off. */
     val dependencyWeight: Double = 0.0,
+    /** Per misplaced atom (a core class in a vendor module, a vendor's class in core or another vendor's). */
+    val misplacedWeight: Double = 0.0,
+    /** Per unit of reference weight from core to a vendor, or from a vendor to another. */
+    val crossingWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -79,6 +89,10 @@ data class StructureCost(
     override fun resolution(level: Int) = resolution * resolutionBase.pow(level - 1)
 
     override fun dependency(level: Int) = dependencyWeight * levelBase.pow(level - 1)
+
+    override fun misplaced() = misplacedWeight
+
+    override fun crossing() = crossingWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

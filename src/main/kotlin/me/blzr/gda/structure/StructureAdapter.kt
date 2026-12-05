@@ -7,6 +7,7 @@ import me.blzr.gda.optimize.Constraint
 import me.blzr.gda.optimize.Edge
 import me.blzr.gda.optimize.ExposureUnit
 import me.blzr.gda.optimize.Group
+import me.blzr.gda.optimize.Labels
 import me.blzr.gda.optimize.Level
 import me.blzr.gda.optimize.Member
 import me.blzr.gda.optimize.Problem
@@ -61,6 +62,7 @@ object StructureAdapter {
         skipGenerated: Boolean = true,
         pinned: Set<String> = emptySet(),
         vendors: Vendors = Vendors(emptyMap()),
+        dependsOn: Map<String, Set<String>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -76,13 +78,26 @@ object StructureAdapter {
         val moduleLevel = levels.indexOfFirst { it.name == "module" }
         groups += Group(ROOT, levels.lastIndex, null)
 
+        // A class name in two projects (two Grails apps' web.BootStrap) is two atoms, each named after its project.
+        val definedIn = projects.flatMap { p -> bytecode[p.path]?.classes.orEmpty().map { it to p.path } }
+            .groupBy({ it.first }, { it.second })
+        fun atomOf(cls: String, project: String) = if (definedIn[cls].orEmpty().size > 1) "$cls@$project" else cls
+
+        /** The copy of [cls] a class in [project] means: its own, else one in a project it depends on, else the first. */
+        fun resolve(cls: String, project: String): String? {
+            val owners = definedIn[cls] ?: return null
+            if (owners.size == 1) return cls
+            val owner = owners.firstOrNull { it == project } ?: owners.firstOrNull { it in dependsOn[project].orEmpty() } ?: owners.first()
+            return "$cls@$owner"
+        }
+
         for (project in projects) {
             groups += Group(project.path, moduleLevel, ROOT)
-            for (cls in bytecode[project.path]?.classes.orEmpty().sorted()) {
-                if (cls in atoms) continue // a class in two projects: the first one wins
+            for (name in bytecode[project.path]?.classes.orEmpty().sorted()) {
+                val cls = atomOf(name, project.path)
                 atoms[cls] = when (depth) {
                     Depth.MODULE -> project.path
-                    Depth.PACKAGE -> packageGroup(project.path, cls).also { id ->
+                    Depth.PACKAGE -> packageGroup(project.path, name).also { id ->
                         if (groups.none { it.id == id }) groups += Group(id, 1, project.path)
                     }
                 }
@@ -90,11 +105,12 @@ object StructureAdapter {
         }
 
         val weights = mutableMapOf<Pair<Member, Member>, Int>()
-        for (reference in bytecode.values.flatMap { it.references }) {
-            if (reference.fromClass !in atoms || reference.toClass !in atoms) continue
-            if (reference.fromClass == reference.toClass) continue
+        for ((project, read) in bytecode) for (reference in read.references) {
             if (skipGenerated && reference.generated) continue
-            val key = Member(reference.fromClass, reference.fromMember) to Member(reference.toClass, reference.toMember)
+            val from = resolve(reference.fromClass, project) ?: continue
+            val to = resolve(reference.toClass, project) ?: continue
+            if (from == to || from !in atoms || to !in atoms) continue
+            val key = Member(from, reference.fromMember) to Member(to, reference.toMember)
             weights.merge(key, reference.count, Int::plus)
         }
         val edges = weights.map { (members, weight) -> Edge(members.first, members.second, weight) }
@@ -108,17 +124,14 @@ object StructureAdapter {
             // Freezing a module covers its packages and classes.
             if (frozen.isNotEmpty()) add(Constraint.Frozen(frozen))
             if (allPinned.isNotEmpty()) add(Constraint.Pinned(allPinned))
-            if (!vendors.isEmpty) {
-                val modules = groups.filter { it.level == moduleLevel }.map { it.id }
-                add(Constraint.Labels(
-                    level = moduleLevel,
-                    atomLabels = atoms.keys.associateWith(vendors::ofClass).filterValues { it.isNotEmpty() },
-                    groupLabels = modules.associateWith(vendors::ofModule).filterValues { it.isNotEmpty() },
-                    allowed = vendors.allowed,
-                ))
-            }
         }
-        val problem = Problem(levels, groups, atoms, edges, constraints)
+        val labels = if (vendors.isEmpty) null else Labels(
+            level = moduleLevel,
+            atomLabels = atoms.keys.associateWith { vendors.ofClass(it.substringBefore('@')) }.filterValues { it.isNotEmpty() },
+            groupLabels = groups.filter { it.level == moduleLevel }.associate { it.id to vendors.ofModule(it.id) },
+            allowed = vendors.allowed,
+        )
+        val problem = Problem(levels, groups, atoms, edges, constraints, labels)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
 
