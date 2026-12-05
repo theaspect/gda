@@ -187,6 +187,30 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         .flatMap { (pair, commits) -> listOf(pair.first to (pair.second to commits), pair.second to (pair.first to commits)) }
         .groupBy({ it.first }, { it.second })
 
+    private val features = problem.features?.takeIf { cost.featureScatter() != 0.0 }
+
+    /** Per atom: the tasks that changed it. */
+    private val tasksOf: Map<String, List<String>> = features?.tasks.orEmpty().entries
+        .flatMap { (task, atoms) -> atoms.map { it to task } }.groupBy({ it.first }, { it.second })
+
+    /** Per task: its atoms per group at the features' level. */
+    private val taskGroups = HashMap<String, HashMap<String, Int>>()
+
+    /** Σ over tasks of the groups each touches beyond its first. */
+    private var scatter = 0L
+
+    private fun countFeatures(atom: String, sign: Int) {
+        val features = features ?: return
+        val group = chain(atomGroup.getValue(atom))[features.level - 1]
+        for (task in tasksOf[atom].orEmpty()) {
+            val groups = taskGroups.getOrPut(task) { HashMap() }
+            scatter -= maxOf(0, groups.size - 1)
+            val count = (groups[group] ?: 0) + sign
+            if (count == 0) groups.remove(group) else groups[group] = count
+            scatter += maxOf(0, groups.size - 1)
+        }
+    }
+
     /** Commits changing two atoms in different groups at the co-change level. */
     private var coChangeSplit = 0L
 
@@ -272,7 +296,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The global terms: those not owned by one group. */
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
-        cost.coChange() * coChangeSplit
+        cost.coChange() * coChangeSplit + cost.featureScatter() * scatter
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -308,6 +332,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
+        atomGroup.keys.forEach { countFeatures(it, +1) }
         if (coChanges != null) coChangeSplit = coChanges.pairs.entries.sumOf { (pair, commits) ->
             if (pair.first !in atomGroup || pair.second !in atomGroup) 0L
             else if (chain(atomGroup.getValue(pair.first))[coChanges.level - 1] != chain(atomGroup.getValue(pair.second))[coChanges.level - 1]) commits.toLong()
@@ -366,7 +391,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     groupIn.getOrDefault(group, 0L))
         }
         return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost() + rebuildCost() + teamCost() +
-            cost.coChange() * coChangeSplit,
+            cost.coChange() * coChangeSplit + cost.featureScatter() * scatter,
             labelCost() + cost.contract() * misplacedContracts, library)
     }
 
@@ -460,6 +485,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return (fromEdges + fromUses).filter { (from, to) -> from != to }.toSet()
         }
         for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
+        features?.let { f ->
+            result += cost.featureScatter() * f.tasks.values.sumOf { atoms ->
+                maxOf(0, atoms.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[f.level - 1] }.toSet().size - 1).toLong()
+            }
+        }
         coChanges?.let { c ->
             result += cost.coChange() * c.pairs.entries.sumOf { (pair, commits) ->
                 if (pair.first !in atomGroup || pair.second !in atomGroup) 0L
@@ -612,6 +642,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val contractsBefore = moved.count(::isMisplacedContract)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
+        moved.forEach { countFeatures(it, -1) }
         countCoChanges(moved, -1)
         moved.forEach { countForbidden(it, -1) }
         moved.forEach { countLibraries(it, -1) }
@@ -640,6 +671,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
+        moved.forEach { countFeatures(it, +1) }
         countCoChanges(moved, +1)
         moved.forEach { countForbidden(it, +1) }
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null

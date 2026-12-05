@@ -50,6 +50,10 @@ data class RunConfig(
     val coChangeMaxFiles: Int = 20,
     /** Pairs changed together fewer times than this are noise (D071). */
     val coChangeMin: Int = 2,
+    /** A task id in a commit subject (D073). */
+    val taskPattern: String = DEFAULT_TASK_PATTERN,
+    /** A commit subject that marks a fix (D074). */
+    val fixPattern: String = DEFAULT_FIX_PATTERN,
     /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
     val consumers: Map<String, List<String>> = emptyMap(),
     /** Per consumer: the modules it takes, published (D068); `consumer.<name>.modules`. */
@@ -89,6 +93,8 @@ data class RunConfig(
         add("historyMetric = $historyMetric")
         add("coChangeMaxFiles = $coChangeMaxFiles")
         add("coChangeMin = $coChangeMin")
+        add("taskPattern = $taskPattern")
+        add("fixPattern = $fixPattern")
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
@@ -118,6 +124,7 @@ data class RunConfig(
         add("cost.rebuildWeight = ${cost.rebuildWeight}")
         add("cost.teamWeight = ${cost.teamWeight}")
         add("cost.coChangeWeight = ${cost.coChangeWeight}")
+        add("cost.featureScatterWeight = ${cost.featureScatterWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -125,7 +132,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -144,13 +151,16 @@ data class RunConfig(
             return Vendors(keywords.toSortedMap(), overrides, allowed)
         }
 
+        const val DEFAULT_TASK_PATTERN = """\b[A-Z][A-Z0-9]+-\d+\b"""
+        const val DEFAULT_FIX_PATTERN = """(?i)\b(fix(es|ed)?|bug|hotfix|revert)\b"""
+
         private fun list(text: String?) = text?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
         fun load(file: File): RunConfig {
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -186,6 +196,8 @@ data class RunConfig(
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
                 coChangeMaxFiles = text("coChangeMaxFiles")?.toInt() ?: 20,
                 coChangeMin = text("coChangeMin")?.toInt() ?: 2,
+                taskPattern = (text("taskPattern") ?: DEFAULT_TASK_PATTERN).also { Regex(it) },
+                fixPattern = (text("fixPattern") ?: DEFAULT_FIX_PATTERN).also { Regex(it) },
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
                 consumers = consumerKeys("").associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },
@@ -229,6 +241,7 @@ data class RunConfig(
                     rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
                     teamWeight = number("cost.teamWeight", defaults.teamWeight),
                     coChangeWeight = number("cost.coChangeWeight", defaults.coChangeWeight),
+                    featureScatterWeight = number("cost.featureScatterWeight", defaults.featureScatterWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

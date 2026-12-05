@@ -125,6 +125,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 progress("read ${it.size} pairs of source files changed together at least ${run.coChangeMin} times")
             }
         } else emptyMap()
+        // Commit subjects: tasks (D073) and fixes (D074); one quick log, read whenever there is history.
+        val messages = if (run.historyDays > 0) me.blzr.gda.history.CommitMessages.read(projectDir, run.historyDays) else emptyList()
+        val tasks = if (run.cost.featureScatterWeight != 0.0 || metrics) {
+            me.blzr.gda.history.CommitMessages.tasks(messages, Regex(run.taskPattern)).also {
+                progress("read ${it.size} tasks from ${messages.size} commit subjects")
+            }
+        } else emptyMap()
+        val fixes = me.blzr.gda.history.CommitMessages.fixes(messages, Regex(run.fixPattern))
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -132,7 +140,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
-            history, read.testProjects, ownership, coChange, consumers, run.consumerModules, run.consumerForbid,
+            history, read.testProjects, ownership, coChange, tasks, consumers, run.consumerModules, run.consumerForbid,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
@@ -200,7 +208,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             reportFile.writeText(
                 MoveReport.build(
                     title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + deadSection,
-                    sourceOf, known,
+                    sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
                 ),
             )
             echo("Report: $reportFile")

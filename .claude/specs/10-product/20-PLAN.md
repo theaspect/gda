@@ -34,6 +34,8 @@ target (CLAUDE.md, Safety).
 | Plain metrics | Counts to compare a build before and after a pull request | — | — | D070 |
 | G0 Change coupling (git) | Classes changed together across modules: hidden coupling | S / high: reuses the history already read; finds coupling the references don't show | S (as expected) / not yet known: 8 of 20 moves change, partly against moves an assessment agreed with; 47.5 % of joint changes cross a module bound | D071, S001 |
 | A1 Triage file | Moves judged once are skipped while their sources stay the same | S / high: agents reread the same moves run after run (R014→R016 shared most) | S / high: on its first reuse, 12 of R021's 20 moves were judged already (from R016) | D072, S002 |
+| G1 Feature scatter (git) | Modules one task's commits touch: features cut by module bounds | S / high: the same log plus a regex | see S004 | D073, S004 |
+| G2 Fix density (git) | Fix commits on each move's classes: a risk to check | S / medium: ranks, doesn't change moves | see S004 | D074, S004 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -42,8 +44,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| G1 | **Feature scatter**: ticket ids in commit messages (`ABC-123`) | How many modules one task touches; features cut across module bounds | A metric and a weight: a task's modules beyond its first | S / high: the same log plus a regex; module bounds that cut features cost every task |
-| G2 | **Fix density**: commits whose message says fix, bug, hotfix; reverts | Fragile classes and modules | Ranks findings; a risk factor with each move | S / medium: ranks, doesn't change moves |
 | G3 | **Bus factor and knowledge loss**: authors per file, each author's last commit | Modules one person knows; code whose authors stopped committing | A report section; a risk next to team ownership | S / medium: a risk report for the owner, not a move |
 | G4 | **Code age**: each class's last change | Stable code (cheap and safe to move) vs. churning code | A report column; moves of stable code count as safer | S / low: mostly explains |
 
@@ -114,7 +114,7 @@ target (CLAUDE.md, Safety).
 
 | # | Item | How | Expected |
 | --- | --- | --- | --- |
-| P1 | Measure a finding as a real pull request | With the user's consent: apply it in a detached `git worktree` of the target (no branch, no commit), build and test, run `--metrics --baseline <main> --metrics-file <own>`, compare with the optimizer's prediction ([procedure](../../../docs/VERIFYING-A-FINDING.md)) | S / high: the first check of the metrics and the model against a real change |
+| P1 | Measure a finding as a real pull request (**deferred** by the user, 2026-12-06: first F001, when they say so) | With the user's consent: apply it in a detached `git worktree` of the target (no branch, no commit), build and test, run `--metrics --baseline <main> --metrics-file <own>`, compare with the optimizer's prediction ([procedure](../../../docs/VERIFYING-A-FINDING.md)) | S / high: the first check of the metrics and the model against a real change |
 
 ## Deferred
 

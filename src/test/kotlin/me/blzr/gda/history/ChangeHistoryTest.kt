@@ -76,4 +76,24 @@ class ChangeHistoryTest {
         assertEquals(LineChurn, ChangeMetrics.named("churn"))
         assertEquals(emptyMap<String, Int>(), ChangeMetrics.named("none").read(java.io.File("."), 30))
     }
+
+    @Test
+    fun `reads tasks and fixes from commit subjects`() {
+        val log = listOf(
+            "\u0001ABC-12 add export", "a/src/main/kotlin/x/A.kt", "b/src/main/kotlin/y/B.kt",
+            "\u0001ABC-12 fix export of empty rows", "a/src/main/kotlin/x/A.kt",
+            "\u0001Bump a library", "build.gradle.kts",
+            "\u0001Revert ABC-9", "b/src/main/kotlin/y/B.kt",
+        ).joinToString("\n")
+        val commits = CommitMessages.parse(log)
+
+        assertEquals(
+            mapOf("ABC-12" to setOf("x/A.kt", "y/B.kt"), "ABC-9" to setOf("y/B.kt")),
+            CommitMessages.tasks(commits, Regex(me.blzr.gda.cli.RunConfig.DEFAULT_TASK_PATTERN)),
+        )
+        assertEquals(
+            mapOf("x/A.kt" to 1, "y/B.kt" to 1),
+            CommitMessages.fixes(commits, Regex(me.blzr.gda.cli.RunConfig.DEFAULT_FIX_PATTERN)),
+        )
+    }
 }

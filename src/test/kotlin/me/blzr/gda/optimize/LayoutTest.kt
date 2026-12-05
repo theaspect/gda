@@ -390,6 +390,25 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each module a task touches beyond its first`() {
+        // Task T1 changed A (m1) and B, C (m2): 2 modules, 1 beyond the first. T2 changed only C.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A") } }
+            group("m2") { group("p2") { atoms("B", "C") } }
+        }.copy(features = Features(2, mapOf("T1" to setOf("A", "B", "C"), "T2" to setOf("C"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            featureScatterWeight = 10.0))
+
+        assertEquals(10.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(-10.0, layout.delta(Relocate.atom("A", "p2")))
+        // B alone to m1 leaves T1 in both modules still.
+        assertEquals(0.0, layout.delta(Relocate.atom("B", "p1")))
+        layout.apply(Relocate.atom("A", "p2"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges each commit that changed two classes now in different modules`() {
         // A and B changed together 3 times, but sit in m1 and m2; B and C (both in m2) 5 times.
         val problem = problem {

@@ -59,6 +59,12 @@ data class Teams(val level: Int, val atomTeams: Map<String, Map<String, Int>>)
 data class CoChanges(val level: Int, val pairs: Map<Pair<String, String>, Int>)
 
 /**
+ * Tasks and the atoms their commits changed (D073): a task whose atoms sit in several groups at [level] costs each
+ * group beyond its first. Module bounds that cut across features make every such task touch several modules.
+ */
+data class Features(val level: Int, val tasks: Map<String, Set<String>>)
+
+/**
  * API groups at [level] hold contracts only (Q43): interfaces and DTOs another application depends on instead of on
  * the implementation. The cost prices an atom in an API group that isn't contract-shaped ([shaped]: an interface, an
  * enum, a data class, a declarative client), and a contract that started in an API group ([contracts]) leaving it.
@@ -146,6 +152,7 @@ data class Problem(
     val changes: Changes? = null,
     val teams: Teams? = null,
     val coChanges: CoChanges? = null,
+    val features: Features? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 
