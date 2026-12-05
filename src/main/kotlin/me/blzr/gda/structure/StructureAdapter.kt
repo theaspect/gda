@@ -297,10 +297,13 @@ object StructureAdapter {
             }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, counts) -> counts.max() }
         val changeModel = if (frequency.isEmpty()) null else Changes(moduleLevel, frequency, testProjects.filter { p -> groups.any { it.id == p } }.toSet())
+        // A file's team commits are shared among its classes: a commit to a file holding three classes is one commit.
+        val classesInSource = bytecode.values.flatMap { it.sources.values }.groupingBy { it }.eachCount()
         val atomTeams = if (ownership.isEmpty()) emptyMap() else bytecode.flatMap { (project, read) ->
             read.sources.mapNotNull { (cls, source) ->
                 val owners = ownership[source] ?: return@mapNotNull null
-                resolve(cls, project)?.takeIf { it in atoms }?.let { it to owners }
+                val share = 1.0 / (classesInSource[source] ?: 1)
+                resolve(cls, project)?.takeIf { it in atoms }?.let { atom -> atom to owners.mapValues { it.value * share } }
             }
         }.toMap()
         val teamModel = if (atomTeams.isEmpty()) null else Teams(moduleLevel, atomTeams)

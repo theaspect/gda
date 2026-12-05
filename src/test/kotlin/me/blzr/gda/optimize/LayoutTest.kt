@@ -435,7 +435,7 @@ class LayoutTest {
         val problem = problem {
             group("m1") { group("p1") { atoms("A", "B") } }
             group("m2") { group("p2") { atoms("C") } }
-        }.copy(teams = Teams(2, mapOf("A" to mapOf("alpha" to 5), "B" to mapOf("beta" to 2), "C" to mapOf("beta" to 4))))
+        }.copy(teams = Teams(2, mapOf("A" to mapOf("alpha" to 5.0), "B" to mapOf("beta" to 2.0), "C" to mapOf("beta" to 4.0))))
         val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
             teamWeight = 10.0))
 
