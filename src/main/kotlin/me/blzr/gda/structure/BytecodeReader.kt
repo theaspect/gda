@@ -26,6 +26,8 @@ data class Reference(
     val kind: ReferenceKind,
     /** Made by a class generated for another one (its simple name starts with `$`). */
     val generated: Boolean = false,
+    /** How many times the same reference occurs. */
+    val count: Int = 1,
 )
 
 /** The top-level classes found and every reference they make, to any class. */
@@ -51,8 +53,13 @@ object BytecodeReader {
             reader.accept(collector, ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
             classes += topLevel(reader.className)
         }
-        return Bytecode(classes, references)
+        return Bytecode(classes, aggregate(references))
     }
+
+    /** Merges identical references into one, counting them. */
+    fun aggregate(references: List<Reference>): List<Reference> =
+        references.groupingBy { it.copy(count = 1) }.fold(0) { sum, r -> sum + r.count }
+            .map { (reference, count) -> reference.copy(count = count) }
 
     /** Whether [internalName] was generated for another class: its simple name starts with `$`. */
     fun isGenerated(internalName: String) = internalName.substringAfterLast('/').startsWith('$')

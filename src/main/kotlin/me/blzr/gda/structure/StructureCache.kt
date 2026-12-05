@@ -8,7 +8,7 @@ import java.io.File
  * change between experiments. Kept under gda's own directory, never in the target project (R002).
  *
  * One tab-separated record per line: `P path classesDirs` (`|`-separated), `C path class`,
- * `R path fromClass fromMember toClass toMember kind generated`.
+ * `R path fromClass fromMember toClass toMember kind generated count`.
  */
 object StructureCache {
     val directory = File(System.getProperty("user.home"), ".gda/cache")
@@ -28,7 +28,7 @@ object StructureCache {
                 val read = bytecode[project.path] ?: continue
                 for (cls in read.classes) out.appendLine("C\t${project.path}\t$cls")
                 for (r in read.references) {
-                    out.appendLine("R\t${project.path}\t${r.fromClass}\t${r.fromMember}\t${r.toClass}\t${r.toMember}\t${r.kind}\t${r.generated}")
+                    out.appendLine("R\t${project.path}\t${r.fromClass}\t${r.fromMember}\t${r.toClass}\t${r.toMember}\t${r.kind}\t${r.generated}\t${r.count}")
                 }
             }
         }
@@ -46,7 +46,7 @@ object StructureCache {
                         f[2].split('|').filter { it.isNotEmpty() }.map(::File))
                     "C" -> classes.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "R" -> references.getOrPut(f[1]) { mutableListOf() } +=
-                        Reference(f[2], f[3], f[4], f[5], ReferenceKind.valueOf(f[6]), f[7].toBoolean())
+                        Reference(f[2], f[3], f[4], f[5], ReferenceKind.valueOf(f[6]), f[7].toBoolean(), f[8].toInt())
                     else -> error("Unexpected record in $file: $line")
                 }
             }

@@ -81,7 +81,7 @@ object StructureAdapter {
             if (reference.fromClass == reference.toClass) continue
             if (skipGenerated && reference.generated) continue
             val key = Member(reference.fromClass, reference.fromMember) to Member(reference.toClass, reference.toMember)
-            weights.merge(key, 1, Int::plus)
+            weights.merge(key, reference.count, Int::plus)
         }
         val edges = weights.map { (members, weight) -> Edge(members.first, members.second, weight) }
 

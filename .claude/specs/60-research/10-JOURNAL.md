@@ -4,7 +4,9 @@ The structure optimizer's cost model is a hypothesis, not a known truth. This jo
 and what it led to. Newest entry first. Entries are never rewritten: a later entry corrects an earlier one.
 
 Each entry: the question, the setup (reproducible: code and command), the facts observed, the conclusions drawn
-from them, and what stays open. **Facts** are what the run printed; **conclusions** are our reading of them and may
+from them, and what stays open. **E** entries are synthetic experiments (`MergingExperiment`); **R** entries are runs
+on real projects, each with its configuration saved in [runs/](runs/) and run with
+`gda analyze optimize --config runs/<file>`. **Facts** are what the run printed; **conclusions** are our reading of them and may
 be wrong.
 
 ## Assumptions not yet checked
