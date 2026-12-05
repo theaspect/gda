@@ -22,7 +22,7 @@ come last, unnumbered.
 | Q32 | Run R002 (R001 with the sibling project's classes in the shared library pinned) next? | open | |
 | Q31 | A `Duplicate` move (copy a class where the dependency is incidental, as DTOs)? | yes | D045 |
 | Q30 | A rebuild-cost term (git change frequency × dependent modules)? | yes, from a separate history analyzer giving weights | D044 |
-| Q29 | How to treat `*-api` modules: freeze, or only forbid moving classes out? | unknown yet | open |
+| Q29 | How to treat `*-api` modules: freeze, or only forbid moving classes out? | covered by applications: an api module exists so an app depends on a contract, not on another app; pricing dependencies on applications keeps that without a rule of its own (the user) | to check: a run with the api modules unfrozen |
 | Q28 | Next: package depth, declared dependencies, or tune the cost after Q27? | wait for Q27 | |
 | Q27 | Do R001's moves make sense? | needs more detail: a report file | `runs/R001-…report.md` |
 | Q26 | Which trusted multi-module project to test on? | the target project, only `:svc` and its dependencies | `runs/R001` in the journal; the target project trusted (CLAUDE.md) |
