@@ -8,6 +8,7 @@ import me.blzr.gda.optimize.Edge
 import me.blzr.gda.optimize.ExposureUnit
 import me.blzr.gda.optimize.Group
 import me.blzr.gda.optimize.Labels
+import me.blzr.gda.optimize.Libraries
 import me.blzr.gda.optimize.Level
 import me.blzr.gda.optimize.Member
 import me.blzr.gda.optimize.Problem
@@ -63,6 +64,7 @@ object StructureAdapter {
         pinned: Set<String> = emptySet(),
         vendors: Vendors = Vendors(emptyMap()),
         dependsOn: Map<String, Set<String>> = emptyMap(),
+        libraries: StructureCache.LibraryData = StructureCache.LibraryData(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -131,7 +133,30 @@ object StructureAdapter {
             groupLabels = groups.filter { it.level == moduleLevel }.associate { it.id to vendors.ofModule(it.id) },
             allowed = vendors.allowed,
         )
-        val problem = Problem(levels, groups, atoms, edges, constraints, labels)
+        // The libraries each class needs: the jars holding the external classes it refers to (D046).
+        val atomArtifacts = mutableMapOf<String, MutableSet<String>>()
+        for ((project, read) in bytecode) for (reference in read.references) {
+            if (skipGenerated && reference.generated) continue
+            if (reference.toClass in definedIn) continue
+            val library = libraries.classArtifact[reference.toClass] ?: continue
+            val from = resolve(reference.fromClass, project) ?: continue
+            atomArtifacts.getOrPut(from) { mutableSetOf() } += library
+        }
+        val atomProcessors = bytecode.flatMap { (project, read) ->
+            read.annotations.mapNotNull { (cls, names) ->
+                val atom = resolve(cls, project) ?: return@mapNotNull null
+                LibraryIndex.processorsFor(names).takeIf { it.isNotEmpty() }?.let { atom to it }
+            }
+        }.toMap()
+        val libraryModel = if (libraries.size.isEmpty()) null else Libraries(
+            level = moduleLevel,
+            atomArtifacts = atomArtifacts,
+            size = libraries.size,
+            dependsOn = libraries.dependsOn,
+            atomProcessors = atomProcessors,
+            groupProcessors = projects.associate { it.path to it.processors },
+        )
+        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
 

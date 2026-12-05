@@ -83,6 +83,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val frozen = run.freeze.toSet() + outOfScope
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
+            read.libraries,
         )
         val problem = structure.problem
         echo(
@@ -128,7 +129,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     private fun read(projectDir: java.io.File): StructureCache.Read {
         val extractor = DependencyExtractor()
         progress("extracting the dependency graph of $projectDir")
-        val build = extractor.extract(projectDir, listOf("compileClasspath"))
+        val build = extractor.extract(projectDir, listOf("compileClasspath"), artifacts = true)
         val projects = build.projects.filter { it.classesDirs.isNotEmpty() }
         progress("compiling ${projects.size} projects")
         try {
@@ -143,7 +144,28 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val dependsOn = projects.associate { project ->
             project.path to StructureAdapter.selectProjects(build, project.path).map { it.path }.toSet() - project.path
         }
-        return StructureCache.Read(projects, bytecode, dependsOn)
+        progress("indexing the external libraries")
+        val jars = projects.flatMap { it.artifacts.entries }.associate { it.key to it.value }
+        val index = me.blzr.gda.structure.LibraryIndex.read(jars)
+        val ownClasses = bytecode.values.flatMapTo(HashSet()) { it.classes }
+        val referenced = bytecode.values.flatMapTo(HashSet()) { read -> read.references.map { it.toClass } } - ownClasses
+        val libraryDeps = projects.flatMap { it.configurations.filter { c -> c.name == "compileClasspath" } }
+            .flatMap { it.edges.entries }
+            .filter { it.key is me.blzr.gda.model.Component.External }
+            .groupBy({ externalId(it.key) }, { it.value.filterIsInstance<me.blzr.gda.model.Component.External>().map(::externalId) })
+            .mapValues { (_, lists) -> lists.flatten().toSet() }
+        val libraries = StructureCache.LibraryData(
+            size = index.size,
+            classArtifact = index.classArtifact.filterKeys { it in referenced },
+            dependsOn = libraryDeps,
+        )
+        progress("indexed ${index.size.size} libraries, ${libraries.classArtifact.size} referenced classes")
+        return StructureCache.Read(projects, bytecode, dependsOn, libraries)
+    }
+
+    private fun externalId(component: me.blzr.gda.model.Component): String {
+        val external = component as me.blzr.gda.model.Component.External
+        return "module:${external.group}:${external.name}:${external.version}"
     }
 
     /** A timestamped line on stderr, so it doesn't mix with the results. */

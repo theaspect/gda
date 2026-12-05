@@ -5,6 +5,8 @@
 //   configurations: { name: { direct: [id], edges: { id: [id] } } }
 //   failures:       { name: message }
 //   classesDirs:    [absolute path]   the main source set's class output directories; empty without a java plugin
+//   artifacts:      { id: absolute path }   compileClasspath's external jars, only with -Pgda.artifacts=true
+//   processors:     ["group:name"]          declared kapt / annotationProcessor dependencies, likewise
 // An id is "module:<group>:<name>:<version>" or "project:<path>".
 // The project property gda.configurations (comma-separated) limits which configurations are resolved.
 
@@ -52,7 +54,42 @@ class GdaModelBuilder implements ToolingModelBuilder {
                 failures[config.name] = e.message ?: e.class.name
             }
         }
-        [configurations: configurations, failures: failures, classesDirs: classesDirsOf(project)]
+        def wantArtifacts = (project.findProperty('gda.artifacts') ?: 'false').toString() == 'true'
+        [
+            configurations: configurations,
+            failures: failures,
+            classesDirs: classesDirsOf(project),
+            artifacts: wantArtifacts ? artifactsOf(project) : [:],
+            processors: wantArtifacts ? processorsOf(project) : [],
+        ]
+    }
+
+    // The external jars compileClasspath resolves to; lenient, so a missing file doesn't fail the model.
+    private static Map artifactsOf(Project project) {
+        def classpath = project.configurations.findByName('compileClasspath')
+        if (classpath == null || !classpath.canBeResolved) return [:]
+        def result = [:]
+        try {
+            classpath.incoming.artifactView { lenient = true }.artifacts.each { artifact ->
+                def id = artifact.id.componentIdentifier
+                if (id instanceof ModuleComponentIdentifier) {
+                    result["module:${id.group}:${id.module}:${id.version}".toString()] = artifact.file.absolutePath
+                }
+            }
+        } catch (Exception ignored) {
+            // A classpath that can't resolve yields no artifacts; its failure is already reported.
+        }
+        result
+    }
+
+    // The annotation processors a project declares, as "group:name".
+    private static List<String> processorsOf(Project project) {
+        ['kapt', 'annotationProcessor']
+            .collect { project.configurations.findByName(it) }
+            .findAll { it != null }
+            .collectMany { config -> config.allDependencies.findAll { it.group != null }.collect { "${it.group}:${it.name}".toString() } }
+            .unique()
+            .sort()
     }
 
     private static List<String> classesDirsOf(Project project) {

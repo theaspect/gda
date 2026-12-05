@@ -17,8 +17,11 @@ import java.io.Serializable
  * with the target's own Gradle wrapper, and runs the target's build scripts: only analyze projects you trust.
  */
 class DependencyExtractor {
-    /** [configurations] limits extraction to these configuration names; empty means all resolvable ones. */
-    fun extract(projectDir: File, configurations: List<String> = emptyList()): BuildModel {
+    /**
+     * [configurations] limits extraction to these configuration names; empty means all resolvable ones. [artifacts]
+     * also reports each project's compileClasspath jars and declared annotation processors (D046).
+     */
+    fun extract(projectDir: File, configurations: List<String> = emptyList(), artifacts: Boolean = false): BuildModel {
         require(projectDir.isDirectory) { "Not a directory: $projectDir" }
         val invalid = configurations.filterNot { it.matches(CONFIGURATION_NAME) }
         require(invalid.isEmpty()) { "Invalid configuration names: $invalid" }
@@ -33,6 +36,7 @@ class DependencyExtractor {
                         .withArguments(
                             "--init-script", initScript.absolutePath,
                             "-Pgda.configurations=${configurations.joinToString(",")}",
+                            "-Pgda.artifacts=$artifacts",
                         )
                         .run()
                 }
@@ -107,7 +111,10 @@ private fun parseProject(path: String, raw: Map<String, Any?>): ProjectInfo {
     val configurations = raw.mapOf("configurations").map { (name, graph) -> parseGraph(name, graph.asMap()) }
     val failures = raw.mapOf("failures").mapValues { (_, message) -> message as String }
     val classesDirs = (raw["classesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
-    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs)
+    val artifacts = (raw["artifacts"] as Map<*, *>? ?: emptyMap<Any, Any>()).entries
+        .associate { (id, file) -> id as String to File(file as String) }
+    val processors = (raw["processors"] as List<*>? ?: emptyList<Any>()).map { it as String }.toSet()
+    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, artifacts, processors)
 }
 
 private fun parseGraph(name: String, raw: Map<String, Any?>): ConfigurationGraph {

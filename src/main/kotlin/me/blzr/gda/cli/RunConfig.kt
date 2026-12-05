@@ -62,12 +62,15 @@ data class RunConfig(
         add("cost.dependencyWeight = ${cost.dependencyWeight}")
         add("cost.misplacedWeight = ${cost.misplacedWeight}")
         add("cost.crossingWeight = ${cost.crossingWeight}")
+        add("cost.libraryWeight = ${cost.libraryWeight}")
+        add("cost.processorWeight = ${cost.processorWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "libraryWeight",
+            "processorWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`. */
@@ -131,6 +134,8 @@ data class RunConfig(
                     dependencyWeight = number("cost.dependencyWeight", defaults.dependencyWeight),
                     misplacedWeight = number("cost.misplacedWeight", defaults.misplacedWeight),
                     crossingWeight = number("cost.crossingWeight", defaults.crossingWeight),
+                    libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
+                    processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),
             )
         }

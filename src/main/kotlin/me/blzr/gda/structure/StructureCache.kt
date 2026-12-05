@@ -10,12 +10,13 @@ import java.io.File
  * One tab-separated record per line, after a `V version` header: `P path classesDirs` (`|`-separated),
  * `C path class`, `R path fromClass fromMember toClass toMember kind generated count`, `A path class annotation`,
  * `M path class` (a class with a `main` method), `K path class` (a class holding only constants), `D path project`
- * (a project it depends on through `compileClasspath`, transitively). A file of another version is stale:
- * [isCurrent] says so.
+ * (a project it depends on through `compileClasspath`, transitively), `Q path processor` (a declared annotation
+ * processor), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
+ * refer to), `G library dependency`. A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -31,10 +32,18 @@ object StructureCache {
         file.isFile && file.bufferedReader().use { it.readLine() } == "V\t$VERSION"
 
     /** Everything read from a build: its projects, their bytecode, and which projects each depends on. */
+    /** The external libraries: classes in each, which library holds each referenced class, what each depends on. */
+    data class LibraryData(
+        val size: Map<String, Int> = emptyMap(),
+        val classArtifact: Map<String, String> = emptyMap(),
+        val dependsOn: Map<String, Set<String>> = emptyMap(),
+    )
+
     data class Read(
         val projects: List<ProjectInfo>,
         val bytecode: Map<String, Bytecode>,
         val dependsOn: Map<String, Set<String>>,
+        val libraries: LibraryData = LibraryData(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {
@@ -61,7 +70,11 @@ object StructureCache {
                 for (cls in read.mains) out.appendLine("M\t$path\t$cls")
                 for (cls in read.constantHolders) out.appendLine("K\t$path\t$cls")
                 for (project in dependsOn[path].orEmpty()) out.appendLine("D\t$path\t$project")
+                for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
             }
+            for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
+            for ((cls, library) in read.libraries.classArtifact) out.appendLine("X\t$cls\t$library")
+            for ((library, deps) in read.libraries.dependsOn) for (dep in deps) out.appendLine("G\t$library\t$dep")
         }
     }
 
@@ -74,6 +87,10 @@ object StructureCache {
         val mains = mutableMapOf<String, MutableSet<String>>()
         val holders = mutableMapOf<String, MutableSet<String>>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
+        val processors = mutableMapOf<String, MutableSet<String>>()
+        val librarySize = mutableMapOf<String, Int>()
+        val classArtifact = mutableMapOf<String, String>()
+        val libraryDeps = mutableMapOf<String, MutableSet<String>>()
         file.bufferedReader().useLines { lines ->
             for (line in lines) {
                 val f = line.split('\t')
@@ -88,6 +105,10 @@ object StructureCache {
                     "M" -> mains.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "K" -> holders.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "D" -> dependsOn.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "L" -> librarySize[f[1]] = f[2].toInt()
+                    "X" -> classArtifact[f[1]] = f[2]
+                    "G" -> libraryDeps.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     else -> error("Unexpected record in $file: $line")
                 }
             }
@@ -99,6 +120,7 @@ object StructureCache {
                 holders[path].orEmpty(),
             )
         }
-        return Read(projects, bytecode, dependsOn)
+        val withProcessors = projects.map { it.copy(processors = processors[it.path].orEmpty()) }
+        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps))
     }
 }

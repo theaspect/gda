@@ -62,6 +62,7 @@ data class Problem(
     val edges: List<Edge>,
     val constraints: List<Constraint> = emptyList(),
     val labels: Labels? = null,
+    val libraries: Libraries? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 
@@ -85,6 +86,7 @@ data class Problem(
             require(edge.weight > 0) { "Edge $edge must have a positive weight" }
         }
         labels?.let { require(it.level in 1 until topLevel) { "No labeled level ${it.level} below the root" } }
+        libraries?.let { require(it.level in 1 until topLevel) { "No library level ${it.level} below the root" } }
         for (constraint in constraints) {
             when (constraint) {
                 is Constraint.Pinned -> {

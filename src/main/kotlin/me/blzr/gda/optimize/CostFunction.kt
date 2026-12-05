@@ -46,6 +46,12 @@ interface CostFunction {
     /** Per unit of weight of the dependencies between labeled groups that aren't fine ([Labels]). */
     fun crossing(): Double = 0.0
 
+    /** Per class in the closure of the external libraries a group needs ([Libraries]). */
+    fun library(): Double = 0.0
+
+    /** Per annotation processor a group needs but doesn't declare ([Libraries]). */
+    fun processor(): Double = 0.0
+
     val sizeMeasure: SizeMeasure get() = SizeMeasure.LCA
 }
 
@@ -77,6 +83,10 @@ data class StructureCost(
     val misplacedWeight: Double = 0.0,
     /** Per unit of reference weight from core to a vendor, or from a vendor to another. */
     val crossingWeight: Double = 0.0,
+    /** Per class of the external libraries a module needs, transitively (D046). */
+    val libraryWeight: Double = 0.0,
+    /** Per annotation processor a module needs but doesn't declare (D046). */
+    val processorWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -93,6 +103,10 @@ data class StructureCost(
     override fun misplaced() = misplacedWeight
 
     override fun crossing() = crossingWeight
+
+    override fun library() = libraryWeight
+
+    override fun processor() = processorWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

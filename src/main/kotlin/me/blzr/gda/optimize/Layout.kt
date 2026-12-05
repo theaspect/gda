@@ -66,6 +66,43 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     private fun labelCost() = cost.misplaced() * misplacedAtoms + cost.crossing() * badWeight
 
+    private val libraries = problem.libraries?.takeIf { cost.library() != 0.0 || cost.processor() != 0.0 }
+
+    /** Per group at the library level: each library or processor → how many of its atoms need it. */
+    private val libraryRefs = HashMap<String, HashMap<String, Int>>()
+    private val processorRefs = HashMap<String, HashMap<String, Int>>()
+
+    /** The closure size per group, cached until its set of libraries changes. */
+    private val librarySize = HashMap<String, Long>()
+
+    private fun libraryGroup(atom: String) = chain(atomGroup.getValue(atom))[libraries!!.level - 1]
+
+    /** Adds ([sign] = +1) or removes (-1) [atom]'s libraries and processors from the group holding it. */
+    private fun countLibraries(atom: String, sign: Int) {
+        val libraries = libraries ?: return
+        val group = libraryGroup(atom)
+        fun count(refs: HashMap<String, HashMap<String, Int>>, items: Set<String>, onChange: () -> Unit) {
+            if (items.isEmpty()) return
+            val counts = refs.getOrPut(group) { HashMap() }
+            for (item in items) {
+                val old = counts.getOrDefault(item, 0)
+                val new = old + sign
+                if (new == 0) counts.remove(item) else counts[item] = new
+                if ((old == 0) != (new == 0)) onChange()
+            }
+        }
+        count(libraryRefs, libraries.atomArtifacts[atom].orEmpty()) { librarySize.remove(group) }
+        count(processorRefs, libraries.atomProcessors[atom].orEmpty()) {}
+    }
+
+    /** The library term of [group]: the size of its libraries' closure, and the processors it lacks. */
+    private fun libraryCost(group: String): Double {
+        val libraries = libraries ?: return 0.0
+        if (level[group] != libraries.level) return 0.0
+        val size = librarySize.getOrPut(group) { libraries.closureSize(libraryRefs[group]?.keys.orEmpty()) }
+        return cost.library() * size + cost.processor() * libraries.missing(group, processorRefs[group]?.keys.orEmpty())
+    }
+
     /** The global terms: those not owned by one group. */
     private fun globalCost() = dependencyCost() + labelCost()
 
@@ -99,6 +136,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         edges.indices.forEach { count(it, +1) }
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
+        if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
     }
 
@@ -125,6 +163,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val edge: Double,
         val dependency: Double = 0.0,
         val labels: Double = 0.0,
+        val libraries: Double = 0.0,
     )
 
     fun terms(): Terms {
@@ -133,20 +172,22 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         var exposure = atomCost - atomNodes
         var modularity = 0.0
         var edge = 0.0
+        var library = 0.0
         for ((group, groupLevel) in level) {
             val groupSize = size.getOrDefault(group, 0)
             if (groupSize == 0) continue
+            library += libraryCost(group)
             node += cost.node(groupLevel)
             exposure += cost.exposure(groupLevel, inbound[group]?.size ?: 0)
             modularity -= modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                 groupIn.getOrDefault(group, 0L))
             val sum = weightSum.getOrDefault(group, 0L)
-            if (sum != 0L) edge += contribution(group) - cost.node(groupLevel) -
+            if (sum != 0L) edge += contribution(group) - cost.node(groupLevel) - libraryCost(group) -
                 cost.exposure(groupLevel, inbound[group]?.size ?: 0) +
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge, dependencyCost(), labelCost())
+        return Terms(node, exposure, modularity, edge, dependencyCost(), labelCost(), library)
     }
 
     fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
@@ -241,6 +282,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 .filter { it.to.atom in atoms && it.from.atom !in atoms }
                 .map { key(groupLevel, it.to) }.toSet().size
             result += cost.exposure(groupLevel, exposed) + cost.node(groupLevel)
+            val libraries = libraries
+            if (libraries != null && groupLevel == libraries.level) {
+                val direct = atoms.flatMapTo(HashSet()) { libraries.atomArtifacts[it].orEmpty() }
+                val needed = atoms.flatMapTo(HashSet()) { libraries.atomProcessors[it].orEmpty() }
+                result += cost.library() * libraries.closureSize(direct) + cost.processor() * libraries.missing(group, needed)
+            }
             if (groupLevel in arcLevels) {
                 val arcs = edges.filter { it.from.atom in atoms && it.to.atom !in atoms }
                     .map { e -> chain(atomGroup.getValue(e.to.atom))[groupLevel - 1] }.toSet()
@@ -306,6 +353,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val before = affected.sumOf(::contribution) + globalCost()
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         val misplacedBefore = moved.count(::isMisplaced)
+        moved.forEach { countLibraries(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
         touched.forEach { count(it, -1) }
@@ -325,6 +373,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         touched.forEach { count(it, +1) }
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
+        moved.forEach { countLibraries(it, +1) }
 
         val delta = affected.sumOf(::contribution) + globalCost() - before
         total += delta
@@ -354,6 +403,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         groupIn.remove(group)
         inside.remove(group)
         createdLabels.remove(group)
+        libraryRefs.remove(group)
+        processorRefs.remove(group)
+        librarySize.remove(group)
         weightSum.remove(group)
         chains.clear()
         level.remove(group)
@@ -374,7 +426,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val groupSize = size.getOrDefault(group, 0)
         if (groupSize == 0) return 0.0
         val groupLevel = level.getValue(group)
-        val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0) -
+        val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0) + libraryCost(group) -
             modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                 groupIn.getOrDefault(group, 0L))
         // A zero weight is skipped, so an overflowed size factor never meets it (NaN).
