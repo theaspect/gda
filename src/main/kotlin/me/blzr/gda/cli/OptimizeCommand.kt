@@ -197,6 +197,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val dead = DeadCode.find(problem, bytecode, run.entry, run.pin.toSet())
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
+            val cycleSection = me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf))
             val withinSection = me.blzr.gda.structure.Copies.withinSection(me.blzr.gda.structure.Copies.within(projectDir), projectDir)
             val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()
             val knowledge = if (run.historyDays > 0) {
@@ -215,7 +216,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + withinSection + injectionSection + knowledge + deadSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + withinSection + injectionSection + cycleSection + knowledge + deadSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode),
                 ),
