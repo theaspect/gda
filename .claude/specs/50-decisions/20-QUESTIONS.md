@@ -8,10 +8,11 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q33 | How to mark vendor (VendorA, VendorB) modules and classes, and penalize vendor code in core and core depending on vendors? | to design | 20-STRUCTURE-COST "Ideas" |
 | Q32 | Run R002 (R001 with the sibling project's classes in the shared library pinned) next? | open | |
-| Q31 | A `Duplicate` move (copy a class where the dependency is incidental, as DTOs)? | open | 20-STRUCTURE-COST "Ideas" |
-| Q30 | A rebuild-cost term (git change frequency × dependent modules)? | open | 20-STRUCTURE-COST "Ideas" |
-| Q29 | How to treat `*-api` modules: freeze, or only forbid moving classes out? | open | 20-STRUCTURE-COST "Ideas" |
+| Q31 | A `Duplicate` move (copy a class where the dependency is incidental, as DTOs)? | yes | D045 |
+| Q30 | A rebuild-cost term (git change frequency × dependent modules)? | yes, from a separate history analyzer giving weights | D044 |
+| Q29 | How to treat `*-api` modules: freeze, or only forbid moving classes out? | unknown yet | open |
 | Q28 | Next: package depth, declared dependencies, or tune the cost after Q27? | wait for Q27 | |
 | Q27 | Do R001's moves make sense? | needs more detail: a report file | `runs/R001-…report.md` |
 | Q26 | Which trusted multi-module project to test on? | the target project, only `:svc` and its dependencies | `runs/R001` in the journal; the target project trusted (CLAUDE.md) |

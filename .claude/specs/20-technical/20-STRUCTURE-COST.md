@@ -267,14 +267,19 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
 - **API modules isolate implementations.** A `*-api` module exists so clients don't see the implementation; moving
   classes out of it (R001: `svc.api` classes from `:svc-api` to `:lib-vendorc`) breaks that intent, which the cost
   doesn't know. Needs a rule for such modules (Q29).
-- **Rebuild cost.** A class that changes often, inside a module many others depend on, recompiles most of the
-  project on every change (the user on `:lib-rules`: concrete clients next to the shared DSL). A term weighing each
-  class's change frequency (git history) by the modules depending on it, transitively, would reward splitting
-  volatile code out (Q30).
-- **Duplication instead of a dependency.** Sometimes a dependency is incidental and situational, and the right move
-  is to copy a class rather than depend on it, as DTOs are made to keep database infrastructure out of a client. A
-  `Duplicate(atom, into)` move: the copy takes the edges of the users in `into`, the original keeps the rest; it pays
-  a node and a maintenance cost (Q31).
+- **Rebuild cost** (D044). A class that changes often, inside a module many others depend on, recompiles most of
+  the project on every change (the user on `:lib-rules`: concrete clients next to the shared DSL). A separate history
+  analyzer reads the git log into per-class weights; the cost weighs each class's change frequency by the modules
+  depending on it, transitively, rewarding volatile code split out.
+- **Duplication instead of a dependency** (D045). Sometimes a dependency is incidental and situational, and the
+  right move is to copy a class rather than depend on it, as DTOs are made to keep database infrastructure out of a
+  client. A `Duplicate(atom, into)` move: the copy takes the edges of the users in `into`, the original keeps the
+  rest; it pays a node and a maintenance cost.
+- **Vendors as extensions** (the user, Q33). VendorA and VendorB should be like extensions of a vendor-neutral core:
+  vendor-specific code in core modules, and core modules depending on vendor modules, should cost. R001's move 1
+  shows why: 36 `endpointcheck` classes went to `:lib-vendora-vendoramaps`, their heaviest user, so `:lib-services` and
+  `:lib-dump` would depend on a vendor module. Needs a way to mark modules and classes as core or vendor-specific
+  (by name, package or configuration) and a term for the wrong direction.
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
   artifact (R002).
 
