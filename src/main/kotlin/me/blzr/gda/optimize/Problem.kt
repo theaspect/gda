@@ -111,7 +111,10 @@ data class Applications(
     val consumerModules: Map<String, Set<String>> = emptyMap(),
     /** Per consumer: the atoms it can't load (they need a library or framework it lacks, D069). */
     val consumerForbidden: Map<String, Set<String>> = emptyMap(),
-    /** Beans (singletons, controllers, repositories): dragged onto an application, each joins its context (D085). */
+    /**
+     * Beans (singletons, controllers, repositories): dragged onto an application that never calls them, each joins its
+     * context for nothing (D085). One the application's own code reaches is its own business.
+     */
     val beans: Set<String> = emptySet(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
