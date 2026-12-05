@@ -55,6 +55,7 @@ object MoveReport {
         val toAssess = mutableListOf<Int>()
         val currentKeys = mutableSetOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
+        val startModules = problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) }
         val metricsBefore = Metrics.compute(layout, moduleLevel)
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
@@ -85,6 +86,7 @@ object MoveReport {
                 "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(assessments, currentKeys)}",
         )
         appendLine()
+        append(netSection(netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })))
         append(Assessments.droppedSection(assessments, currentKeys) { replayed ->
             runCatching { if (layout.allows(replayed)) layout.delta(replayed) else null }.getOrNull()
         })
@@ -281,6 +283,32 @@ object MoveReport {
         appendLine("| Class | Module | Constructor dependencies |")
         appendLine("| --- | --- | --- |")
         for ((atom, count) in injected) appendLine("| $atom | ${moduleOf(atom)} | $count |")
+        appendLine()
+    }
+
+    /**
+     * Where classes end against where they started (A4), by (from module, to module): a chain of moves through a
+     * temporary module collapses into its net result (R029), which is what a pull request does.
+     */
+    fun netMoves(start: Map<String, String>, end: Map<String, String>): List<Triple<String, String, List<String>>> =
+        start.filter { (atom, from) -> end[atom] != null && end[atom] != from }.entries
+            .groupBy({ it.value to end.getValue(it.key) }, { it.key })
+            .map { (pair, atoms) -> Triple(pair.first, pair.second, atoms.sorted()) }
+            .sortedWith(compareBy({ -it.third.size }, { it.first }, { it.second }))
+
+    private fun netSection(net: List<Triple<String, String, List<String>>>): String = buildString {
+        if (net.isEmpty()) return ""
+        appendLine("## Net result")
+        appendLine()
+        appendLine("Where classes end against where they started, every chain of moves collapsed (A4): what pull requests would do.")
+        appendLine()
+        appendLine("| From | To | Classes | Packages |")
+        appendLine("| --- | --- | --- | --- |")
+        for ((from, to, atoms) in net) {
+            val packages = atoms.map { it.substringBefore('@').substringBeforeLast('.', "") }.distinct()
+            val shown = packages.take(4).joinToString(", ") { "`$it`" } + if (packages.size > 4) ", …" else ""
+            appendLine("| $from | $to | ${atoms.size} | $shown |")
+        }
         appendLine()
     }
 

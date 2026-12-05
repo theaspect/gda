@@ -42,7 +42,7 @@ target (CLAUDE.md, Safety).
 | K5 Runtime lookups (bytecode) | Classes finding classes or beans at runtime | S / medium | S / low on the real target: 5 bean lookups, no `Class.forName` | D079 |
 | K4 Package cycles (bytecode) | Packages of a module in a reference loop | S / medium | see S004 | D080 |
 | A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | S / pending the next run with specs | D072 |
-| A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | — |
+| A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | S / pending the next run | D081 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
