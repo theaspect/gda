@@ -32,6 +32,8 @@ object MoveReport {
         assessments: Map<String, Assessments.Entry> = emptyMap(),
         /** Commits fixing a class in the history window (D074): a risk shown with each move. */
         fixesOf: (String) -> Int = { 0 },
+        /** Classes that look classes or beans up at runtime (D079): links the static graph can't see. */
+        reflective: Set<String> = emptySet(),
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -71,7 +73,9 @@ object MoveReport {
             currentKeys += key
             if (known == null || known.sources != sources) toAssess += i + 1
             val fixes = atoms.sumOf(fixesOf)
-            val risk = if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")
+            val lookups = atoms.filter { it.substringBefore('@') in reflective }.sorted()
+            val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
+                (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, Assessments.lines(key, sources, known) + risk)
         }
         appendLine()
