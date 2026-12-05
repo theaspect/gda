@@ -36,7 +36,7 @@ class StructureAdapterTest {
             mapOf(
                 "app.Main" to ":app", "app.Service" to ":app",
                 "core.AppOnly" to ":core", "core.Model" to ":core", "core.Repo" to ":core",
-                "core.Tag" to ":core", "core.Unused" to ":core",
+                "core.Limits" to ":core", "core.Tag" to ":core", "core.Unused" to ":core",
             ),
             problem.atoms.toSortedMap(),
         )
@@ -70,6 +70,8 @@ class StructureAdapterTest {
 
         assertEquals(mapOf("app.Main" to "main"), findings.roots)
         assertEquals(setOf("core.Unused"), findings.unreachable)
+        // Limits.MAX is inlined into Service: unreachable in bytecode, but known to hold only constants.
+        assertEquals(setOf("core.Limits"), findings.constantsOnly)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package app;
 
 import core.AppOnly;
+import core.Limits;
 import core.Model;
 import core.Repo;
 import core.Tag;
@@ -14,6 +15,6 @@ public class Service {
 
     public String run() {
         Model model = repo.find("1");
-        return AppOnly.format(model.id) + tags.size();
+        return AppOnly.format(model.id) + Math.min(tags.size(), Limits.MAX);
     }
 }

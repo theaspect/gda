@@ -23,6 +23,7 @@ data class EntryPoints(
             "io.micronaut.management.endpoint.annotation.Endpoint",
             "io.micronaut.http.annotation.Filter",
             "io.micronaut.http.annotation.ServerFilter",
+            "io.micronaut.aop.InterceptorBean",
         )
         val DEFAULT_SUPERTYPES = setOf(
             "com.amazonaws.services.lambda.runtime.RequestHandler",
@@ -30,6 +31,9 @@ data class EntryPoints(
             "io.micronaut.http.server.exceptions.ExceptionHandler",
             "io.micronaut.context.event.ApplicationEventListener",
             "io.micronaut.http.filter.HttpServerFilter",
+            "io.micronaut.management.health.indicator.HealthIndicator",
+            "io.micronaut.aop.MethodInterceptor",
+            "io.micronaut.core.convert.TypeConverter",
         )
     }
 }
@@ -40,7 +44,8 @@ data class EntryPoints(
  * call may dispatch to it. Reflection, class names in configuration files and inlined constants stay invisible.
  */
 object DeadCode {
-    data class Findings(val roots: Map<String, String>, val unreachable: Set<String>)
+    /** [constantsOnly] are unreachable classes holding only constants: inlined, so their use can't be judged. */
+    data class Findings(val roots: Map<String, String>, val unreachable: Set<String>, val constantsOnly: Set<String> = emptySet())
 
     fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Findings {
         val atoms = problem.atoms.keys
@@ -73,7 +78,9 @@ object DeadCode {
         while (queue.isNotEmpty()) {
             for (cls in next[queue.removeFirst()].orEmpty()) if (reached.add(cls)) queue += cls
         }
-        return Findings(roots, atoms - reached)
+        val holders = bytecode.values.flatMap { it.constantHolders }.toSet()
+        val unreachable = atoms - reached
+        return Findings(roots, unreachable - holders, unreachable intersect holders)
     }
 
     /** The report section: roots by kind, then the unreachable classes per module, frozen modules left out. */
@@ -85,7 +92,9 @@ object DeadCode {
         appendLine("Entry points: ${findings.roots.size} classes (" +
             findings.roots.values.groupingBy { if (it.startsWith("implements")) "implements …" else it }.eachCount()
                 .entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value}" } + ").")
-        appendLine("Unreachable from them, outside frozen modules: ${candidates.size} classes. Candidates, not verdicts:")
+        val holders = findings.constantsOnly.filter { moduleOf(it) !in frozen }
+        appendLine("Unreachable from them, outside frozen modules: ${candidates.size} classes, besides ${holders.size} that hold only")
+        appendLine("constants, whose uses the compiler inlined (listed last). Candidates, not verdicts:")
         appendLine("reflection, class names in configuration files, inlined constants and code only tests use stay invisible.")
         appendLine()
         appendLine("| Module | Unreachable | Classes |")
@@ -100,6 +109,12 @@ object DeadCode {
             val users = usedBy[cls].orEmpty().distinct()
             appendLine("- `$cls` (${moduleOf(cls)})" + if (users.isEmpty()) ": no users" else ": used by ${users.size} other candidate(s)")
         }
+        appendLine()
+        appendLine("</details>")
+        appendLine()
+        appendLine("<details><summary>${holders.size} unreachable classes holding only constants (can't be judged from bytecode)</summary>")
+        appendLine()
+        holders.sortedWith(compareBy(moduleOf, { it })).forEach { appendLine("- `$it` (${moduleOf(it)})") }
         appendLine()
         appendLine("</details>")
         appendLine()

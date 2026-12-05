@@ -9,11 +9,11 @@ import java.io.File
  *
  * One tab-separated record per line, after a `V version` header: `P path classesDirs` (`|`-separated),
  * `C path class`, `R path fromClass fromMember toClass toMember kind generated count`, `A path class annotation`,
- * `M path class` (a class with a `main` method). A file of another version is stale: [isCurrent] says so.
+ * `M path class` (a class with a `main` method), `K path class` (a class holding only constants). A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -42,6 +42,7 @@ object StructureCache {
                 }
                 for ((cls, names) in read.annotations) for (name in names) out.appendLine("A\t$path\t$cls\t$name")
                 for (cls in read.mains) out.appendLine("M\t$path\t$cls")
+                for (cls in read.constantHolders) out.appendLine("K\t$path\t$cls")
             }
         }
     }
@@ -53,6 +54,7 @@ object StructureCache {
         val references = mutableMapOf<String, MutableList<Reference>>()
         val annotations = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
         val mains = mutableMapOf<String, MutableSet<String>>()
+        val holders = mutableMapOf<String, MutableSet<String>>()
         file.bufferedReader().useLines { lines ->
             for (line in lines) {
                 val f = line.split('\t')
@@ -65,13 +67,17 @@ object StructureCache {
                         Reference(f[2], f[3], f[4], f[5], ReferenceKind.valueOf(f[6]), f[7].toBoolean(), f[8].toInt())
                     "A" -> annotations.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "M" -> mains.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "K" -> holders.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     else -> error("Unexpected record in $file: $line")
                 }
             }
         }
         val bytecode = projects.associate { project ->
             val path = project.path
-            path to Bytecode(classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty())
+            path to Bytecode(
+                classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
+                holders[path].orEmpty(),
+            )
         }
         return projects to bytecode
     }

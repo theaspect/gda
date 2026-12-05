@@ -42,6 +42,11 @@ data class Bytecode(
     val references: List<Reference>,
     val annotations: Map<String, Set<String>> = emptyMap(),
     val mains: Set<String> = emptySet(),
+    /**
+     * Classes holding only compile-time constants (every field static, final, with a constant value; no methods but
+     * constructors and initializers): their uses are inlined, so bytecode can't tell whether they are used.
+     */
+    val constantHolders: Set<String> = emptySet(),
 )
 
 /**
@@ -59,14 +64,19 @@ object BytecodeReader {
         val references = mutableListOf<Reference>()
         val annotations = mutableMapOf<String, MutableSet<String>>()
         val mains = mutableSetOf<String>()
+        val notConstants = mutableSetOf<String>()
+        val withConstants = mutableSetOf<String>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val reader = ClassReader(file.readBytes())
             if (reader.className.endsWith("module-info") || reader.className.endsWith("package-info")) continue
             val collector = Collector(references, annotations, mains)
             reader.accept(collector, ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
+            val top = topLevel(reader.className)
+            if (collector.constants > 0) withConstants += top
+            if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
         }
-        return Bytecode(classes, aggregate(references), annotations, mains)
+        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants)
     }
 
     /** Merges identical references into one, counting them. */
@@ -110,6 +120,10 @@ object BytecodeReader {
     ) : ClassVisitor(Opcodes.ASM9) {
         private lateinit var owner: String
 
+        /** Constant fields seen, and whether everything in the class so far is a constant or boilerplate. */
+        var constants = 0
+        var onlyConstants = true
+
         override fun visit(
             version: Int, access: Int, name: String, signature: String?, superName: String?, interfaces: Array<out String>?,
         ) {
@@ -150,6 +164,13 @@ object BytecodeReader {
         override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor {
             types(Type.getType(descriptor)).forEach { add(name, it, "", ReferenceKind.CALL) }
             signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
+            val static = access and Opcodes.ACC_STATIC != 0 && access and Opcodes.ACC_FINAL != 0
+            when {
+                static && value != null -> constants++
+                // A Kotlin object's own instance field is boilerplate.
+                static && name == "INSTANCE" -> Unit
+                else -> onlyConstants = false
+            }
             return object : FieldVisitor(Opcodes.ASM9) {
                 override fun visitAnnotation(descriptor: String, visible: Boolean) = annotationUse(name, descriptor)
             }
@@ -162,6 +183,7 @@ object BytecodeReader {
             (method.argumentTypes.toList() + method.returnType).flatMap(::types).forEach { add(name, it, "", ReferenceKind.CALL) }
             exceptions?.forEach { add(name, it, "", ReferenceKind.CALL) }
             signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
+            if (name != "<init>" && name != "<clinit>") onlyConstants = false
             if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {
                 mains += topLevel(owner)
             }
