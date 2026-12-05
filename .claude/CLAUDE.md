@@ -109,7 +109,7 @@ Verified refactorings for a target go to `runs/findings/` (git-ignored), one fil
 indexed by `findings/README.md` (ID, title, summary, status, team).
 
 - **Name** a file by what it does, not only its number: `F001-move-billing-service-to-its-app.md`. Prefixes:
-  `F…` the target, `RC…` a sibling project, `B…` blockers.
+  `F…` the target, a sibling project's initials for its own (kept in the private findings), `B…` blockers.
 - **Each file has:**
   - **Summary** (one or two sentences);
   - **Team**, by who committed most to its files in the last year, with the counts;
