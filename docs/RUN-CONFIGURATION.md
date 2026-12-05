@@ -1,0 +1,185 @@
+# Writing a run configuration
+
+A **run** is one optimizer pass over a build: `gda analyze optimize --config <run>.properties`. The configuration
+says what gda may move, what it must know about the build that the bytecode doesn't tell, and what each kind of
+damage costs. The defaults suit no real build. The cost model is a hypothesis, and a run configuration is where you
+state your part of it.
+
+This file explains each setting: what it does, why it exists, and how to choose a value. The full model is in
+[20-STRUCTURE-COST](../.claude/specs/20-technical/20-STRUCTURE-COST.md); the reasons behind each setting are the
+decisions it names (D0NN, in [10-DECISIONS](../.claude/specs/50-decisions/10-DECISIONS.md)).
+
+## How to work with runs
+
+- **One file per run, numbered**: `R017-<target>-<what changed>.properties`. A run is an experiment. Its number ties
+  the report (`R017-….report.md`, written next to it), the journal entry and the assessment together.
+- **Start from the previous run and change one thing.** If two things change, you can't tell which one moved the
+  recommendations.
+- **Say why at the top**, in a comment: what changed against the previous run and what you expect.
+- **Mark guesses as guesses.** Next to each weight, say what you meant it to equal: "a 200-class module dragged in
+  costs 600". When an assessment disagrees, you'll know which assumption to revisit.
+- **Keep runs about a private project private.** A configuration names modules, classes, people. Keep it out of a
+  public repository (here: `.claude/specs/60-research/runs/`, git-ignored). Paths are relative to the file.
+- **The report repeats the whole configuration**, defaults included, so a report alone reproduces its run.
+- **An unknown key is an error**, not a silent no-op. A typo in a weight's name would otherwise run with the
+  weight off.
+
+The format is Java `.properties`: `key = value`, `#` comments, lists comma-separated, `\` continues a line.
+
+## 1. The target and the search
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `project` | the `--project` directory | The build's root, relative to this file. gda compiles it and reads its bytecode. **gda runs its build scripts**: only trusted builds. |
+| `include` | the whole build | Only this project and what it depends on, e.g. `:svc`. Everything is still read: projects outside it are frozen, because they still use classes that might move. |
+| `depth` | `module` | `module` moves classes between modules; `package` also moves them between packages (slower, finer). |
+| `maxMoves` | 50 | Stop after this many moves. 20 is enough to judge a run; the first moves matter most. |
+| `skipGenerated` | true | Drop the references of code generated for another class (a framework's bean definitions), which would tie the class to its generator. Lambdas are kept. |
+| `threads` | all cores | Each step's candidates are scored in parallel (D057). |
+| `checkpointEvery` | 1 | Save the moves every N steps, so `--resume` continues a long run. |
+| `verifyEvery` | 10 | Every N steps, recompute the cost from scratch and compare with the incremental one: a guard against bookkeeping bugs. |
+
+## 2. What must not move
+
+The optimizer moves anything not held. These settings hold what the bytecode can't show is held.
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `freeze` | none | Projects nothing moves into, out of or within: generated clients, vendored SDKs, a test-support module. References to their classes still count. |
+| `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). |
+| `pinEntryPoints` | true | Keep entry points (controllers, schedulers, listeners, `main`, Lambda handlers) in their modules: moving one changes what ships where (D053). |
+| `entry.annotations`, `entry.supertypes`, `entry.classes` | common framework annotations and handler interfaces | What counts as an entry point. Add your framework's annotations, and your own entry classes by name. |
+| `pinUnplaceable` | true | Pin what bytecode can't place: classes holding only constants (their uses are inlined, so they look unused) and beans nothing refers to directly (injected by interface) (D060). |
+
+## 3. Applications
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `applications` | the build's deployables (the `application` or `war` plugin, Grails) | Modules that ship. Nothing should depend on one, and whatever one depends on lands on its classpath (D053–D055). |
+| `wraps` | none | `A>B`: application A packages application B in another runtime (a Lambda packaging of a service). A depending on B is intended, and B's entry points are A's own (D056). |
+
+## 4. Vendor boundaries
+
+For builds that integrate several external systems ("vendors"): core code should know no vendor, and one vendor no
+other. Penalties, not bans (D047).
+
+| Key | What and why |
+| --- | --- |
+| `vendor.<name> = keyword,…` | A vendor and the keywords that mark its classes and modules (in package or module names): `vendor.acme = acme,acmepay`. |
+| `vendor.allow = a>b` | Vendor `a` may depend on vendor `b` (a deliberate bridge). |
+| `vendor.class.<class> = <vendor>` or `core` | Override a class's label when its name misleads. |
+
+## 5. API modules
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `apiModules` | modules whose path ends in `-api` | Modules that hold contracts only: interfaces, enums, data classes, declarative clients. An implementation inside one, or a contract leaving one, costs `contractWeight` (D061). List them explicitly when a `-api` module is something else (a vendor's client layer). |
+
+## 6. History and teams
+
+Read from the target's git history, read-only, each run.
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `historyDays` | 90 | The window. 30 to 365 days barely changed the ranking of modules on one real build (journal H001); pick the period that reflects the current team. |
+| `historyMetric` | `commits` | How a file's change frequency is counted: `commits`, `churn` (lines added and removed: skewed by regenerated code) or `none` (D062, D063). |
+| `team.<name> = author,…` | none | A team and its people, by name or email, **every identity of each person**. Commits by anyone in no team (a manager, a bot) don't count (D064, D066). |
+| `coChangeMaxFiles` | 20 | Commits touching more files say nothing about coupling (renames, reformats, upgrades) and are skipped (D071). |
+| `coChangeMin` | 2 | Pairs changed together fewer times are noise (D071). |
+
+## 7. Planned consumers
+
+Another service that takes, or will take, classes of this build as a library (D065). The optimizer then prices what
+that library would carry.
+
+| Key | What and why |
+| --- | --- |
+| `consumer.<name> = class,…` | The classes it takes: `com.example.Tool` (with nested classes) or `com.example.jobs.*` (a package and its subpackages). |
+| `consumer.<name>.modules = :a,:b` | The modules it may take, the published ones. A class it reaches in any other existing module costs `consumerOutsideWeight`. A module a move creates may be published, so it is free (D068). |
+| `consumer.<name>.forbid = prefix,…` | What it can't load: library coordinates (`org.framework`) or annotation names. Use it when it runs another major version of a framework. A class referring to one costs `consumerForbiddenWeight` (D069). |
+| `consumer.<name>.copies = ../path` | Its source tree. Files at the same path as this build's are compared. An identical copy counts as a class it takes, and the report lists every copy: delete, publish then delete, or a clash (D068). |
+
+## 8. Cost weights
+
+`cost.<name> = number`. **A weight of 0 turns its term off**, and every boundary weight defaults to 0. Turn on only
+what this build needs, and turn on one at a time to see what each does.
+
+### The structure (defaults from synthetic experiments)
+
+| Key | Default | What |
+| --- | --- | --- |
+| `levelBase`, `sizeBase` | 2, 1.05 | How much an edge costs by the level and size of the group it crosses (journal E001–E002, D042). |
+| `lambda`, `nodeWeight` | 0.1, 1 | The price of a group's interface and of each group (D043). |
+| `modularityWeight`, `modularityBase`, `resolution`, `resolutionBase` | 1, 1, 2, 0.25 | Modularity per level, with resolution from 2 at packages to 0.5 at modules (D043, journal E007). |
+| `edgeWeight`, `sizeMeasure` | 0, `lca` | Older edge-cost forms, kept for experiments. |
+
+Leave these alone unless you're running experiments: they were tuned together, on synthetic builds only (assumption
+A8 in the journal).
+
+### The boundaries (default 0: off)
+
+| Key | Prices | Example guess, and what it is meant to equal |
+| --- | --- | --- |
+| `dependencyWeight` | each module dependency (D049) | 100: about one mid-sized modularity gain |
+| `misplacedWeight` | a class outside its vendor's modules | 300: three dependencies |
+| `crossingWeight` | each reference crossing a vendor bound | 5: a class core uses heavily stays (it needs an extension point); one barely used moves |
+| `crossingArcWeight` | each (module, vendor) dependency that shouldn't be (D059) | 1500: more than five misplaced classes |
+| `applicationArcWeight` | each dependency on an application | 2000: more than any single move gains |
+| `foreignEntryWeight` | each entry point an application gets from another module | 100 |
+| `draggedWeight` | each class an application drags onto its classpath | 3: a 200-class module dragged in costs 600 |
+| `contractWeight` | a non-contract in an API module, a contract leaving one | 2000 |
+| `libraryWeight`, `processorWeight` | the size of libraries a module would have to add; a missing annotation processor (D046, D052) | 0.05: a 5000-class library costs 250; 500 |
+| `rebuildWeight` | each change of a class × the test suites it reruns (D062) | depends on the history window: compare the term with the others in one report |
+| `teamWeight` | each commit to a module by a team other than its main one (D064) | 20: a class another team changed 10 times earns 200 by moving to its team's module |
+| `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 10: a pair changed together 20 times costs 200 split |
+| `consumerApplicationWeight` | each application on a consumer's classpath (D067) | 1 000 000: prohibitive, short of a ban |
+| `consumerOutsideWeight` | each class a consumer reaches outside its published modules | 20 |
+| `consumerForbiddenWeight` | each class a consumer reaches that it can't load | 50 |
+
+**The examples are guesses** made on one private build. None is a measured truth.
+
+### Choosing a weight
+
+- **Express it in something you can picture.** "A new module dependency is worth one mid-sized modularity gain."
+  Then read the report's *Terms* line for each move: if one term decides every move, its weight is too high next to
+  the others.
+- **Use a huge weight, not a ban, for "never".** The report still shows the price, and the search can still weigh
+  it against a larger gain.
+- **Let the assessment correct you.** An agent with the target's context judges each move. Each disagreement names
+  a weight that's off or knowledge that's missing. Change one weight and rerun.
+
+## A complete example
+
+```properties
+# R018: R017 plus team ownership. Expect moves towards each team's modules.
+project = ../../../../../my-build
+freeze = :generated-client,:vendor-sdk,:test-support
+pin = com.example.shared.UsedByOtherService
+depth = module
+maxMoves = 20
+
+vendor.acme = acme
+vendor.globex = globex
+vendor.allow = acme>globex
+
+wraps = :svc-lambda>:svc
+
+historyDays = 180
+team.platform = Ann Example,ann@example.com,ann.example@users.noreply.example.com
+team.payments = bob@example.com
+
+consumer.other = com.example.jobs.*,com.example.Tool
+consumer.other.modules = :shared,:util
+consumer.other.forbid = org.framework,jakarta.inject.Singleton
+consumer.other.copies = ../../../../../other-service
+
+# Guesses: a dependency about one mid-sized modularity gain; a misplaced class three.
+cost.dependencyWeight = 100
+cost.misplacedWeight = 300
+cost.crossingArcWeight = 1500
+cost.applicationArcWeight = 2000
+cost.draggedWeight = 3
+cost.teamWeight = 20
+cost.consumerApplicationWeight = 1000000
+cost.consumerOutsideWeight = 20
+```

@@ -47,6 +47,20 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S002: the triage file, expected and actual (2026-12-06)
+
+**Expected:** effort **S** (a key per move, a file, a report line); value **high** (assessing agents reread the same
+moves run after run: R014 and R016 shared most of theirs).
+
+**Facts.** About 250 lines with tests (key and sources hash, the file, harvesting verdicts from a report, the report's
+triage lines, a command). Seeding it: R016 rerun with keys gave the same 20 moves; its 20 verdicts transferred by
+move header and recorded. The first harvest linked two verdicts to the wrong finding (the first finding id a
+paragraph mentions); verdicts now end with an explicit `Finding:` mark. R021 rerun: **12 of 20 moves judged
+already**, 8 left to assess.
+
+**Conclusions.** Effort as expected (S). Value as expected (high): 60 % of an assessment saved on the first reuse,
+more as runs differ by one setting. The moves that changed are exactly the ones to look at.
+
 ## S001: change coupling, expected and actual (2026-12-06)
 
 **S entries** compare a plan item's estimate with what it turned out to be ([plan](../10-product/20-PLAN.md)).

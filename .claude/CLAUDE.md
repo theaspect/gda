@@ -53,7 +53,8 @@ code shows what; only the spec keeps why.
 
 The cost model is a hypothesis tuned against expert judgment. One cycle per run, on a real target:
 
-1. **Configure.** Copy the previous run to `runs/R0NN-<target>-<what>.properties`. A header comment says what
+1. **Configure** ([docs/RUN-CONFIGURATION](../docs/RUN-CONFIGURATION.md) explains every key; a new key gets a row
+   there). Copy the previous run to `runs/R0NN-<target>-<what>.properties`. A header comment says what
    changed and why. Each guessed weight gets a comment saying it is a guess and what it is meant to equal
    ("a 200-class module dragged in costs 600"). Classes another project uses are pinned, or better, modelled as a
    consumer.
@@ -75,11 +76,16 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
      adds findings.
    - Verify its tallies yourself (grep the verdict lines' first word); don't relay them unchecked.
    - Record agreement over runs: R001 1/6/13 → R014 9/5/6 → R016 13/6/1.
-4. **Register.** One commit, with the code change if there was one:
+4. **Tune the configuration.** Sort each disagreement. Calibration comes first:
+   - a term decides every move: adjust the weight;
+   - missing `pin`, `freeze`, `apiModules`, `wraps` or a vendor override: add it.
+
+   Change one thing per run and rerun. Only what no setting fixes goes to step 6.
+5. **Register.** One commit, with the code change if there was one:
    - an anonymized journal entry: setup, facts, conclusions; private details in `runs/JOURNAL-private.md`;
    - decisions and questions;
    - findings in `runs/findings/`.
-5. **Conclude.** Each disagreement names knowledge the model lacks: tests, applications, contracts, history, teams,
+6. **Conclude.** A disagreement no setting fixes names knowledge the model lacks: tests, applications, contracts, history, teams,
    consumers…
    - Add it as a new input or cost term (below), then rerun.
    - Penalties, never bans: a ban hides what it costs.
@@ -108,9 +114,10 @@ The checklist. Each item has bitten before.
    - the same term from scratch in `costFromScratch`;
    - a hand-computed `LayoutTest` asserting the total, `costFromScratch() == total`, and one move's delta.
 4. **Adapter:** `StructureAdapter.problem(...)` builds it from the read; a fixture test when it reads bytecode.
-5. **Wiring:** `OptimizeCommand` passes the input (read the history and teams for `--metrics` too). The report
+5. **Docs:** a row in `docs/RUN-CONFIGURATION.md` for each new key.
+6. **Wiring:** `OptimizeCommand` passes the input (read the history and teams for `--metrics` too). The report
    section and a `Metrics` count, when the term is countable.
-6. **Logs:** a D-number decision, the weights table in `20-STRUCTURE-COST.md`, the question row.
+7. **Logs:** a D-number decision, the weights table in `20-STRUCTURE-COST.md`, the question row.
 
 ## Findings
 
