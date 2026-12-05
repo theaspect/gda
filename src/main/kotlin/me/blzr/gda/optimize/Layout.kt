@@ -128,6 +128,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return target.filter { !labels.mayDepend(source, setOf(it)) }.ifEmpty { listOf("core") }
     }
 
+    private val contracts = problem.contracts?.takeIf { cost.contract() != 0.0 }
+    private var misplacedContracts = 0
+
+    private fun isMisplacedContract(atom: String): Boolean {
+        val contracts = contracts ?: return false
+        return contracts.misplaced(atom, chain(atomGroup.getValue(atom))[contracts.level - 1])
+    }
+
     private fun labelCost() =
         cost.misplaced() * misplacedAtoms + cost.crossing() * badWeight + cost.crossingArc() * badArcWeight.size
 
@@ -175,7 +183,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** The global terms: those not owned by one group. */
-    private fun globalCost() = dependencyCost() + labelCost() + applicationCost()
+    private fun globalCost() = dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -208,6 +216,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         edges.indices.forEach { count(it, +1) }
         problem.externalUses.indices.forEach { countUse(it, +1) }
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
+        misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
     }
@@ -259,7 +268,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost(), labelCost(), library)
+        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost(),
+            labelCost() + cost.contract() * misplacedContracts, library)
     }
 
     fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
@@ -340,7 +350,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return inside.entries.single { (group, atoms) -> level[group] == groupLevel && atom in atoms }.value.size
         }
 
-        var result = atomCost
+        var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract)
         /** Every arc at [arcLevel], from edges and from external uses. */
         fun arcsAt(arcLevel: Int): Set<Pair<String, String>> {
             val fromEdges = edges.map { chain(atomGroup.getValue(it.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(it.to.atom))[arcLevel - 1] }
@@ -467,6 +477,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val before = affected.sumOf(::contribution) + globalCost()
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         val misplacedBefore = moved.count(::isMisplaced)
+        val contractsBefore = moved.count(::isMisplacedContract)
         moved.forEach { countLibraries(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
@@ -490,6 +501,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         touched.forEach { count(it, +1) }
         touchedUses.forEach { countUse(it, +1) }
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
+        misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
 

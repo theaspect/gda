@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q43 | Contracts as labels: api modules by name, contract-shaped classes; price a contract leaving and a non-contract entering? | yes, try it; anything but interfaces and DTOs in an api module should cost (raising existing weights can't help: the move lowers them all) | D061 |
 | — | Back to the project after the history rewrite: what first? | wraps, parallel search, tests, then a run assessed by an agent | D056, D057, D058; R012–R014 |
 | — | Keep private research in the repo folder? | yes, ignored by git, not moved out | `.gitignore`: `60-research/runs/` |
 | — | A dependency on a module with a controller drags it into the application's context: price it? | yes: "a good idea, the idea above entry points" | D054 |

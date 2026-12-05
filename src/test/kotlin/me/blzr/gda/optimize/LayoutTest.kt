@@ -254,6 +254,23 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a contract leaving its api module and anything else entering one`() {
+        // api holds the contract I; svc holds the service S. I is contract-shaped, S is not.
+        val problem = problem {
+            group("api") { group("pa") { atoms("I") } }
+            group("svc") { group("ps") { atoms("S") } }
+        }.copy(contracts = Contracts(2, apiGroups = setOf("api"), contracts = setOf("I"), shaped = setOf("I")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            contractWeight = 500.0))
+
+        assertEquals(0.0, layout.total)
+        assertEquals(500.0, layout.delta(Relocate.atom("I", "ps")))
+        assertEquals(500.0, layout.delta(Relocate.atom("S", "pa")))
+        layout.apply(Relocate.atom("S", "pa"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges nothing for an application packaging another`() {
         // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
         val problem = problem {

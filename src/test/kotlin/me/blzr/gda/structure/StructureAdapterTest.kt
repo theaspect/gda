@@ -82,6 +82,14 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `reads each class's shape`() {
+        val shapes = bytecode.values.flatMap { it.shapes.entries }.associate { it.key to it.value }
+
+        assertEquals(setOf<String>(), shapes["core.Repo"])
+        assertTrue("interface" !in shapes.getValue("app.Main"))
+    }
+
+    @Test
     fun `groups classes by package inside modules at package depth`() {
         val problem = structure(Depth.PACKAGE).problem
 

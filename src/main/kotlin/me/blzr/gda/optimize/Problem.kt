@@ -39,6 +39,21 @@ sealed interface Constraint {
 }
 
 /**
+ * API groups at [level] hold contracts only (Q43): interfaces and DTOs another application depends on instead of on
+ * the implementation. The cost prices an atom in an API group that isn't contract-shaped ([shaped]: an interface, an
+ * enum, a data class, a declarative client), and a contract that started in an API group ([contracts]) leaving it.
+ * A group created by a move is no API group.
+ */
+data class Contracts(
+    val level: Int,
+    val apiGroups: Set<String>,
+    val contracts: Set<String>,
+    val shaped: Set<String>,
+) {
+    fun misplaced(atom: String, group: String) = if (group in apiGroups) atom !in shaped else atom in contracts
+}
+
+/**
  * The groups at [level] that are applications (deployables: a service, a CLI, a Lambda): leaves of the dependency
  * graph, which nothing else should depend on. The cost prices every dependency on one, so a library shared by two
  * applications doesn't fold into one of them (R006: `:lib-dump` into the `:admin-svc` app, though `:svc` uses it).
@@ -95,6 +110,7 @@ data class Problem(
     val libraries: Libraries? = null,
     val applications: Applications? = null,
     val externalUses: List<ExternalUse> = emptyList(),
+    val contracts: Contracts? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

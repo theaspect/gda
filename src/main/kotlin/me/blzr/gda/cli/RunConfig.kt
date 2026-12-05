@@ -38,6 +38,8 @@ data class RunConfig(
     val wraps: Set<Pair<String, String>> = emptySet(),
     /** Pin constants-only classes and beans nothing refers to directly: bytecode can't place them. */
     val pinUnplaceable: Boolean = true,
+    /** API modules (Q43); empty: those whose path ends with `-api`. */
+    val apiModules: List<String> = emptyList(),
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -64,6 +66,7 @@ data class RunConfig(
         add("wraps = ${wraps.joinToString(",") { "${it.first}>${it.second}" }}")
         add("threads = $threads")
         add("pinUnplaceable = $pinUnplaceable")
+        add("apiModules = ${apiModules.joinToString(",")}")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -81,6 +84,7 @@ data class RunConfig(
         add("cost.applicationArcWeight = ${cost.applicationArcWeight}")
         add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
         add("cost.draggedWeight = ${cost.draggedWeight}")
+        add("cost.contractWeight = ${cost.contractWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -88,7 +92,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "contractWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -113,7 +117,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -135,6 +139,7 @@ data class RunConfig(
                 wraps = list(text("wraps")).map { it.substringBefore('>').trim() to it.substringAfter('>').trim() }.toSet(),
                 threads = text("threads")?.toInt() ?: 0,
                 pinUnplaceable = text("pinUnplaceable")?.toBooleanStrict() ?: true,
+                apiModules = list(text("apiModules")),
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
@@ -162,6 +167,7 @@ data class RunConfig(
                     applicationArcWeight = number("cost.applicationArcWeight", defaults.applicationArcWeight),
                     foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
                     draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
+                    contractWeight = number("cost.contractWeight", defaults.contractWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

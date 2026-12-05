@@ -12,12 +12,12 @@ import java.io.File
  * `M path class` (a class with a `main` method), `K path class` (a class holding only constants), `D path project`
  * (a project it depends on through `compileClasspath`, transitively), `Q path processor` (a declared annotation
  * processor), `J path library` (on its compileClasspath), `W path` (the project deploys), `U path class count`
- * (its tests use a class), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
+ * (its tests use a class), `S path class shape` (interface, enum, data, abstract), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
  * refer to), `G library dependency`. A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 8
+    const val VERSION = 9
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -73,6 +73,7 @@ object StructureCache {
                 for ((cls, names) in read.annotations) for (name in names) out.appendLine("A\t$path\t$cls\t$name")
                 for (cls in read.mains) out.appendLine("M\t$path\t$cls")
                 for (cls in read.constantHolders) out.appendLine("K\t$path\t$cls")
+                for ((cls, shape) in read.shapes) for (kind in shape) out.appendLine("S\t$path\t$cls\t$kind")
                 for (project in dependsOn[path].orEmpty()) out.appendLine("D\t$path\t$project")
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
                 for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
@@ -93,6 +94,7 @@ object StructureCache {
         val annotations = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
         val mains = mutableMapOf<String, MutableSet<String>>()
         val holders = mutableMapOf<String, MutableSet<String>>()
+        val shapes = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
         val processors = mutableMapOf<String, MutableSet<String>>()
         val classpaths = mutableMapOf<String, MutableSet<String>>()
@@ -114,6 +116,7 @@ object StructureCache {
                     "A" -> annotations.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "M" -> mains.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "K" -> holders.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "S" -> shapes.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "D" -> dependsOn.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -130,7 +133,7 @@ object StructureCache {
             val path = project.path
             path to Bytecode(
                 classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
-                holders[path].orEmpty(),
+                holders[path].orEmpty(), shapes[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->

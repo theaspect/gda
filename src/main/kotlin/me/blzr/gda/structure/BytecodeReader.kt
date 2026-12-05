@@ -47,6 +47,8 @@ data class Bytecode(
      * constructors and initializers): their uses are inlined, so bytecode can't tell whether they are used.
      */
     val constantHolders: Set<String> = emptySet(),
+    /** Each top-level class's shape: `interface`, `enum`, `data` (a Kotlin data class), `abstract`. */
+    val shapes: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -65,6 +67,7 @@ object BytecodeReader {
         val annotations = mutableMapOf<String, MutableSet<String>>()
         val mains = mutableSetOf<String>()
         val notConstants = mutableSetOf<String>()
+        val shapes = mutableMapOf<String, MutableSet<String>>()
         val withConstants = mutableSetOf<String>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val reader = ClassReader(file.readBytes())
@@ -72,11 +75,14 @@ object BytecodeReader {
             val collector = Collector(references, annotations, mains)
             reader.accept(collector, ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
             val top = topLevel(reader.className)
+            if (top.replace('.', '/') == reader.className.substringBefore('$').let { it }  && !reader.className.contains('$')) {
+                shapes[top] = collector.shape()
+            }
             if (collector.constants > 0) withConstants += top
             if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
         }
-        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants)
+        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes)
     }
 
     /** Merges identical references into one, counting them. */
@@ -120,6 +126,18 @@ object BytecodeReader {
     ) : ClassVisitor(Opcodes.ASM9) {
         private lateinit var owner: String
 
+        private var access = 0
+        private var hasComponent1 = false
+        private var hasCopy = false
+
+        /** The class's shape, from its access flags and its methods. */
+        fun shape(): MutableSet<String> = buildSet {
+            if (access and Opcodes.ACC_INTERFACE != 0) add("interface")
+            if (access and Opcodes.ACC_ENUM != 0) add("enum")
+            if (access and Opcodes.ACC_ABSTRACT != 0 && access and Opcodes.ACC_INTERFACE == 0) add("abstract")
+            if (hasComponent1 && hasCopy) add("data")
+        }.toMutableSet()
+
         /** Constant fields seen, and whether everything in the class so far is a constant or boilerplate. */
         var constants = 0
         var onlyConstants = true
@@ -128,6 +146,7 @@ object BytecodeReader {
             version: Int, access: Int, name: String, signature: String?, superName: String?, interfaces: Array<out String>?,
         ) {
             owner = name
+            this.access = access
             superName?.let { add("", it, "", ReferenceKind.INHERIT) }
             interfaces?.forEach { add("", it, "", ReferenceKind.INHERIT) }
             signatureTypes(signature).forEach { add("", it, "", ReferenceKind.CALL) }
@@ -184,6 +203,8 @@ object BytecodeReader {
             exceptions?.forEach { add(name, it, "", ReferenceKind.CALL) }
             signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
             if (name != "<init>" && name != "<clinit>") onlyConstants = false
+            if (name == "component1") hasComponent1 = true
+            if (name == "copy") hasCopy = true
             if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {
                 mains += topLevel(owner)
             }

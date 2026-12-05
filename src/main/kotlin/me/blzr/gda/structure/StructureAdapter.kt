@@ -5,6 +5,7 @@ import me.blzr.gda.model.Component
 import me.blzr.gda.model.ProjectInfo
 import me.blzr.gda.optimize.Applications
 import me.blzr.gda.optimize.Constraint
+import me.blzr.gda.optimize.Contracts
 import me.blzr.gda.optimize.Edge
 import me.blzr.gda.optimize.ExternalUse
 import me.blzr.gda.optimize.ExposureUnit
@@ -80,6 +81,8 @@ object StructureAdapter {
          * refers to directly (injected by interface): R014 moved both where no user would find them.
          */
         pinUnplaceable: Boolean = false,
+        /** API modules (Q43); null: those whose path ends with `-api`. */
+        apiModules: Set<String>? = null,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -208,9 +211,37 @@ object StructureAdapter {
             if (groups.none { it.id == project }) return@flatMap emptyList()
             uses.mapNotNull { (cls, count) -> resolve(cls, project)?.takeIf { it in atoms }?.let { ExternalUse(project, it, count) } }
         }
-        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses)
+        // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
+        // it must stay in its API module if it started there, and nothing else belongs in one.
+        val apiGroups = (apiModules ?: projects.map { it.path }.filter { it.endsWith("-api") }.toSet())
+            .filter { api -> groups.any { it.id == api } }.toSet()
+        val shaped = bytecode.flatMap { (project, read) ->
+            val byShape = read.shapes.filterValues { it.any { kind -> kind in CONTRACT_SHAPES } }.keys
+            val byAnnotation = read.annotations.filterValues { names -> names.any { it in CONTRACT_ANNOTATIONS } }.keys
+            (byShape + byAnnotation).mapNotNull { resolve(it, project) }
+        }.filter { it in atoms }.toSet()
+        val moduleOfAtom = { atom: String ->
+            generateSequence(atoms.getValue(atom)) { id -> groups.first { it.id == id }.parent }
+                .first { id -> groups.first { it.id == id }.level == moduleLevel }
+        }
+        val contractModel = if (apiGroups.isEmpty()) null else Contracts(
+            level = moduleLevel,
+            apiGroups = apiGroups,
+            contracts = shaped.filter { moduleOfAtom(it) in apiGroups }.toSet(),
+            shaped = shaped,
+        )
+        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
+
+    private val CONTRACT_SHAPES = setOf("interface", "enum", "data")
+
+    /** Annotations of declarative clients and DTOs. */
+    private val CONTRACT_ANNOTATIONS = setOf(
+        "io.micronaut.http.client.annotation.Client", "io.micronaut.core.annotation.Introspected",
+        "io.micronaut.serde.annotation.Serdeable", "io.micronaut.serde.annotation.Serdeable.Serializable",
+        "io.micronaut.serde.annotation.Serdeable.Deserializable", "kotlinx.serialization.Serializable",
+    )
 
     /** Annotations that make a class a bean the container wires in, often through an interface only. */
     private val BEAN_ANNOTATIONS = setOf(
