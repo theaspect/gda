@@ -22,8 +22,11 @@ Problem
 
 CostFunction     the two terms below, with parameters levelBase, sizeBase, λ
 Move(atom, to)   move one atom into another group at level 1
-Optimizer        optimize(problem, cost) → Result(startCost, endCost, moves: [Move with its delta])
+Optimizer        optimize(problem, cost) → Result(startCost, endCost, moves: [Move with its delta], atoms)
 ```
+
+Code: `Problem.kt`, `CostFunction.kt`, `Layout.kt` (the assignment and the incremental counters), `Optimizer.kt`
+(`GreedyOptimizer`). Tests build problems with `ProblemDsl.kt` and `PlantedPartition.kt`.
 
 - **Any number of levels.** Module / package / class is one case; a model can try 2 or 5.
 - **Only atoms move**, one at a time. Moving whole groups (a package into another module) is a later step.
@@ -117,6 +120,33 @@ replace it later.
 - **Hand-checked costs**: small problems whose total is worked out by hand in the test.
 
 A text scenario format and a CLI command come when experiments need them.
+
+## Methods as atoms (later)
+
+The model doesn't fix what an atom is; the adapter chooses. With levels `method / class / package / module`, methods
+and fields are the atoms and classes are level-1 groups. A method whose best move has a negative delta is one that
+belongs elsewhere: the "forgotten" method that was never extracted (feature envy).
+
+- **Static methods** depend only on their parameters and what they call, so they move freely.
+- **Instance methods** carry edges to the fields of their class (fields are atoms too); moving one pays for those
+  edges, and moving it may need the object passed in. The adapter may pin them or let the cost decide.
+- **The optimizer can't create groups**: splitting a class needs an empty target class to move into. Spare empty
+  groups in the problem are one way.
+
+## Compared with coupling and cohesion metrics
+
+| Metric (where) | What it counts | In this model |
+| --- | --- | --- |
+| CBO, coupling between objects (CK; PMD, Sonar) | distinct classes a class uses or is used by | the edge term, but weighted by references, per boundary level |
+| Ca / Ce, afferent and efferent coupling (Martin; JDepend) | distinct outside classes depending on a package / it depends on | the interface term counts the inside elements used from outside, not the outside users |
+| Instability `I = Ce / (Ca + Ce)`, distance from the main sequence | which way dependencies point | not modeled; only `AcyclicAt` looks at direction |
+| LCOM, LCOM4 (CK; Hitz–Montazeri) | methods of a class sharing no fields; LCOM4 > 1 means the class falls into parts | implicit: inside edges are cheap and the size factor punishes big groups, so loose parts pull apart once methods are atoms |
+| Feature envy, ATFD / LAA (Lanza–Marinescu) | a method using another class's data more than its own | a method atom with a negative move delta |
+| Move-method suggestions (JDeodorant) | distance of a method to each class by shared entities | the same question, answered with a global cost |
+
+Linters measure one unit at a time against a threshold and say what is wrong. This model scores the whole hierarchy
+with one number and says which move fixes it, and by how much; across levels, a move that helps a package but hurts
+a module shows up as a net cost.
 
 ## Open questions
 

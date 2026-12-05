@@ -8,7 +8,7 @@
 | `me.blzr.gda.model` | The data model, plain data classes with no Gradle types |
 | `me.blzr.gda.extractor` | `DependencyExtractor` and its init script `gda-init.gradle` (a resource) |
 | `me.blzr.gda.render` | `TreeRenderer`: `BuildModel` → text, a pure function tested without Gradle; `Style` for ANSI colors |
-| `me.blzr.gda.optimize` | *Planned (R020):* the structure optimizer, a general model with no Gradle types ([20-STRUCTURE-COST](20-STRUCTURE-COST.md)) |
+| `me.blzr.gda.optimize` | The structure optimizer (R020), a general model with no Gradle types: `Problem`, `ExponentialCost`, `Layout`, `GreedyOptimizer` ([20-STRUCTURE-COST](20-STRUCTURE-COST.md)). No adapter from a real project yet |
 
 ## Data model
 
