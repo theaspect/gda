@@ -1,0 +1,76 @@
+package me.blzr.gda.cli
+
+import me.blzr.gda.optimize.SizeMeasure
+import me.blzr.gda.optimize.StructureCost
+import me.blzr.gda.structure.Depth
+import me.blzr.gda.structure.EntryPoints
+import me.blzr.gda.structure.Vendors
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+/** Every weight and setting of a run can be saved and read back: none is lost or silently ignored. */
+class RunConfigTest {
+    @TempDir
+    lateinit var dir: File
+
+    /** Every setting away from its default. */
+    private val everything = RunConfig(
+        include = ":svc",
+        freeze = listOf(":sdk", ":generated"),
+        pin = listOf("com.example.A", "com.example.B"),
+        depth = Depth.PACKAGE,
+        maxMoves = 7,
+        skipGenerated = false,
+        checkpointEvery = 3,
+        verifyEvery = 4,
+        vendors = Vendors(
+            keywords = sortedMapOf("vendora" to listOf("vendora", "maps"), "vendorb" to listOf("vendorb")),
+            overrides = mapOf("com.example.Generic" to setOf("vendorb"), "com.example.Core" to emptySet()),
+            allowed = setOf("vendora" to "vendorb"),
+        ),
+        entry = EntryPoints(annotations = setOf("x.Controller"), supertypes = setOf("x.Handler"), classes = setOf("x.Main")),
+        pinEntryPoints = false,
+        applications = listOf(":svc", ":web"),
+        wraps = setOf(":lambda" to ":svc"),
+        threads = 5,
+        pinUnplaceable = false,
+        apiModules = listOf(":svc-api"),
+        historyDays = 180,
+        cost = StructureCost(
+            levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
+            edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
+            dependencyWeight = 11.0, misplacedWeight = 12.0, crossingWeight = 13.0, crossingArcWeight = 14.0,
+            applicationArcWeight = 15.0, foreignEntryWeight = 16.0, draggedWeight = 17.0, contractWeight = 18.0,
+            rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0,
+        ),
+    )
+
+    @Test
+    fun `reads back every setting it writes`() {
+        val file = File(dir, "run.properties").apply { writeText(everything.describe().joinToString("\n")) }
+
+        assertEquals(everything, RunConfig.load(file))
+    }
+
+    @Test
+    fun `writes every setting, so a saved run shows them all`() {
+        val keys = everything.describe().map { it.substringBefore(" =") }.toSet()
+
+        // Every constructor parameter of the run and of the cost appears, except the project path (absent here).
+        // Java reflection over the data classes' fields: kotlin-reflect is not on the classpath.
+        fun fields(type: Class<*>) = type.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
+        val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry"
+        val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
+        assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
+    }
+
+    @Test
+    fun `refuses an unknown key rather than ignoring a typo`() {
+        val file = File(dir, "typo.properties").apply { writeText("cost.rebuildWieght = 5\n") }
+
+        assertThrows<IllegalArgumentException> { RunConfig.load(file) }
+    }
+}
