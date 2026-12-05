@@ -83,12 +83,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         var dragged = 0L
         for (app in apps.groups) {
             if (app !in level) continue
-            val own = apps.own(app)
-            val seen = hashSetOf(app)
-            val queue = ArrayDeque(listOf(app))
+            // A wrapper depends on what it wraps whatever its code refers to: the runtime brings it in whole.
+            val own = apps.own(app).filter { it in level }
+            val seen = own.toHashSet()
+            val queue = ArrayDeque(own)
             while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                 queue += to
-                if (to in own) continue
                 foreign += counts[to] ?: 0
                 dragged += size.getOrDefault(to, 0)
             }
@@ -334,12 +334,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             var foreign = 0
             var dragged = 0L
             for (app in apps.groups.filter { it in level }) {
-                val own = apps.own(app)
-                val seen = mutableSetOf(app)
-                val queue = ArrayDeque(listOf(app))
+                val own = apps.own(app).filter { it in level }
+                val seen = own.toMutableSet()
+                val queue = ArrayDeque(own)
                 while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                     queue += to
-                    if (to in own) continue
                     foreign += counts[to] ?: 0
                     dragged += inside.getValue(to).size
                 }

@@ -235,6 +235,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `keeps a wrapper depending on what it wraps, whatever its code refers to`() {
+        // lambda wraps svc; its only reference to svc is H → S. svc depends on lib (2 classes).
+        val problem = problem {
+            group("svc") { group("ps") { atoms("S", "T") } }
+            group("lambda") { group("pl") { atoms("H") } }
+            group("lib") { group("pb") { atoms("L1", "L2") } }
+            edge("H", "S")
+            edge("T", "L1")
+        }.copy(applications = Applications(2, setOf("svc", "lambda"), wraps = setOf("lambda" to "svc")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            draggedWeight = 10.0))
+
+        // svc and lambda each drag lib's 2 classes.
+        assertEquals(40.0, layout.total)
+        // S moving into lambda cuts lambda's reference to svc, yet lambda still runs all of svc: nothing saved.
+        assertEquals(0.0, layout.delta(Relocate.atom("S", "pl")))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges every atom and non-empty group`() {
         // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
         assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)
