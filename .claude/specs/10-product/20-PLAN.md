@@ -45,6 +45,7 @@ target (CLAUDE.md, Safety).
 | A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | S / pending the next run | D081 |
 | K1 Cohesion inside a class (bytecode) | Classes whose method groups share nothing (LCOM4) | M / high | S (the reader keeps member references) / see the next run | D082 |
 | C2 What triggers CI | Workflow path filters | S / medium | S, no code / medium: no path filters; CI seeds Gradle's build cache, so unchanged modules' tests come from cache and the rebuild cost holds for CI too | — |
+| B1 Declared vs used project dependencies | From the build files and the main bytecode | M / high | S (build files read directly) / see the next run | D083 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -68,7 +69,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| B1 | **Declared vs used dependencies** | Unused and undeclared dependencies; `implementation` where a public signature needs `api`; silent re-exports through `api(...)` | `gda analyze recommend` (the original requirement); checks each move's build change | M / high: the data is read already; findings with no move needed, and it closes Q4's re-export gap |
 | B2 | **Classpath clashes** | One class in two jars, two versions of one library | A report section | S / medium: found one live clash in a sibling already |
 
 ### Deeper in the bytecode
