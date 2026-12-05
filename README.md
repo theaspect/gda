@@ -16,9 +16,17 @@ changing any of its files, and does two things:
 The optimizer's cost model is a hypothesis, tuned against expert judgment run by run. One cycle:
 
 1. **Take the target's sources.** A local checkout of a trusted repository; gda only reads it (and its git history).
-2. **Write a run configuration.** A `.properties` file: which projects to freeze (generated or vendor code), which
-   classes other projects use, vendors, applications, teams, planned consumers, and the cost weights. Keep runs
-   about a private project out of a public repository (here: `.claude/specs/60-research/runs/`, git-ignored).
+2. **Write a run configuration.** A `.properties` file: what may move, what the build means beyond its bytecode, and
+   what each kind of damage costs. In detail:
+   - which projects to freeze (generated or vendor code), and which classes other projects use;
+   - vendors, applications, API modules;
+   - the history window and the teams;
+   - planned consumers;
+   - the cost weights.
+
+   Start from the previous run, change one thing, and mark each guessed weight as a guess.
+   **[How to write one, setting by setting](docs/RUN-CONFIGURATION.md).** Keep runs about a private project out of
+   a public repository (here: `.claude/specs/60-research/runs/`, git-ignored).
 3. **Run the analysis.** `gda analyze optimize --config run.properties` compiles the projects, reads their bytecode
    and git history, and searches moves greedily, verifying each step. It writes `run.report.md`:
    - every move with its delta, the cost terms it changes, the classes it carries, and the module dependencies it
@@ -27,20 +35,33 @@ The optimizer's cost model is a hypothesis, tuned against expert judgment run by
    - for each planned consumer, what it would take and from where;
    - copies of the target's classes another project keeps;
    - vendor-boundary violations and dead-code candidates.
-4. **Assess the results with an agent.** An agent with the target's context reads the report and the sources, and
-   judges every move *Agree*, *Partly* or *Disagree*, with reasons. Its verdicts go into the report.
-5. **Prepare findings.** Each move the agent confirms becomes one self-contained pull request in a private findings
+4. **Assess the results with an agent.**
+   - An agent with the target's context reads the report and the sources, and judges each move *Agree*, *Partly*
+     or *Disagree*, with reasons. Its verdicts go into the report.
+   - Moves judged in an earlier run on unchanged sources carry their verdict already. The report's *Triage* line
+     lists only the rest, so the agent assesses only those.
+   - `gda analyze assessments <report>` then records the new verdicts in the triage file.
+5. **Tune the configuration.** Sort each disagreement. Most come from calibration, not from a missing idea:
+   - one term decides every move (see each move's *Terms* line): lower its weight, or raise the others;
+   - a class another project uses moved: `pin` it, or model that project as a consumer;
+   - generated or vendored code moved: `freeze` it;
+   - an `-api` module that isn't a contract module was treated as one: list `apiModules`;
+   - a packaging application was charged for depending on what it packages: `wraps`;
+   - a vendor keyword caught the wrong classes: `vendor.class.<class>`.
+
+   Change one thing, save it as the next run, and rerun. The triage file carries the verdicts that still apply.
+6. **Prepare findings.** Each move the agent confirms becomes one self-contained pull request in a private findings
    folder, one file per finding:
    - a short summary;
    - the team to implement it, by who changed its files most (Conway's law);
    - the evidence, the change, what follows from it, and how to check it.
 
    Blockers are recorded there too.
-6. **Learn from the disagreements.** Where the agent disagrees, the model is missing knowledge. Add it as a new cost
-   term or input (tests, applications, contracts, change history, teams…), record the decision, and rerun. Each
-   run gets an anonymized entry in the [research journal](.claude/specs/60-research/10-JOURNAL.md) with its setup,
-   facts and conclusions.
-7. **Measure a pull request.** Run `gda analyze optimize --config run.properties --metrics` on the main branch, then
+7. **Learn from what no setting fixes.** A disagreement no configuration change can answer means the model lacks
+   knowledge. Add it as a new cost term or input (tests, applications, contracts, change history, teams…), record
+   the decision, and rerun. Each run gets an anonymized entry in the
+   [research journal](.claude/specs/60-research/10-JOURNAL.md) with its setup, facts and conclusions.
+8. **Measure a pull request.** Run `gda analyze optimize --config run.properties --metrics` on the main branch, then
    again with `--refresh --baseline <main's metrics file>` on the pull request's branch. It prints the change.
 
 ## What the cost model knows
@@ -127,7 +148,8 @@ cost.dependencyWeight = 100
 cost.teamWeight = 20
 ```
 
-Every key and its default: [RunConfig](src/main/kotlin/me/blzr/gda/cli/RunConfig.kt); an unknown key is an error.
+Every key, its default, what it does and how to choose a value: [docs/RUN-CONFIGURATION](docs/RUN-CONFIGURATION.md);
+an unknown key is an error.
 
 ## Build
 

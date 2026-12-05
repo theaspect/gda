@@ -33,7 +33,7 @@ target (CLAUDE.md, Safety).
 | Planned consumers | What a library would carry into another service; its published modules; what it can't load; its copies | — | — | D065, D067–D069 |
 | Plain metrics | Counts to compare a build before and after a pull request | — | — | D070 |
 | G0 Change coupling (git) | Classes changed together across modules: hidden coupling | S / high: reuses the history already read; finds coupling the references don't show | S (as expected) / not yet known: 8 of 20 moves change, partly against moves an assessment agreed with; 47.5 % of joint changes cross a module bound | D071, S001 |
-| A1 Triage file | Moves judged once are skipped while their sources stay the same | S / high: agents reread the same moves run after run (R014→R016 shared most) | S / pending its first reuse | D072 |
+| A1 Triage file | Moves judged once are skipped while their sources stay the same | S / high: agents reread the same moves run after run (R014→R016 shared most) | S / high: on its first reuse, 12 of R021's 20 moves were judged already (from R016) | D072, S002 |
 
 ## Next: signals
 
