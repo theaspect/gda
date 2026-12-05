@@ -3,6 +3,7 @@ package me.blzr.gda.cli
 import me.blzr.gda.optimize.SizeMeasure
 import me.blzr.gda.optimize.StructureCost
 import me.blzr.gda.structure.Depth
+import me.blzr.gda.structure.EntryPoints
 import me.blzr.gda.structure.Vendors
 import java.io.File
 import java.util.Properties
@@ -27,6 +28,8 @@ data class RunConfig(
     val verifyEvery: Int = 10,
     /** Vendor rules (`vendor.<name>`, `vendor.allow`, `vendor.class.<class>`); empty: no vendor analysis. */
     val vendors: Vendors = Vendors(emptyMap()),
+    /** What counts as called from outside, for the dead-code candidates (`entry.annotations`, `.supertypes`, `.classes`). */
+    val entry: EntryPoints = EntryPoints(),
     val cost: StructureCost = StructureCost(),
 ) {
     /** Every setting, one `key = value` per line, in the file's own format. */
@@ -43,6 +46,9 @@ data class RunConfig(
         vendors.keywords.forEach { (name, words) -> add("vendor.$name = ${words.joinToString(",")}") }
         if (vendors.allowed.isNotEmpty()) add("vendor.allow = ${vendors.allowed.joinToString(",") { "${it.first}>${it.second}" }}")
         vendors.overrides.forEach { (cls, names) -> add("vendor.class.$cls = ${names.joinToString(",").ifEmpty { "core" }}") }
+        add("entry.annotations = ${entry.annotations.sorted().joinToString(",")}")
+        add("entry.supertypes = ${entry.supertypes.sorted().joinToString(",")}")
+        add("entry.classes = ${entry.classes.sorted().joinToString(",")}")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -82,6 +88,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
+                "entry.annotations", "entry.supertypes", "entry.classes",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -101,6 +108,11 @@ data class RunConfig(
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
+                entry = EntryPoints(
+                    annotations = text("entry.annotations")?.let { list(it).toSet() } ?: EntryPoints.DEFAULT_ANNOTATIONS,
+                    supertypes = text("entry.supertypes")?.let { list(it).toSet() } ?: EntryPoints.DEFAULT_SUPERTYPES,
+                    classes = list(text("entry.classes")).toSet(),
+                ),
                 cost = StructureCost(
                     levelBase = number("cost.levelBase", defaults.levelBase),
                     sizeBase = number("cost.sizeBase", defaults.sizeBase),

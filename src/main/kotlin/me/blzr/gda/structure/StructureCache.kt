@@ -7,10 +7,14 @@ import java.io.File
  * The projects and bytecode a structure run read, saved so the next run skips Gradle and ASM: the classes rarely
  * change between experiments. Kept under gda's own directory, never in the target project (R002).
  *
- * One tab-separated record per line: `P path classesDirs` (`|`-separated), `C path class`,
- * `R path fromClass fromMember toClass toMember kind generated count`.
+ * One tab-separated record per line, after a `V version` header: `P path classesDirs` (`|`-separated),
+ * `C path class`, `R path fromClass fromMember toClass toMember kind generated count`, `A path class annotation`,
+ * `M path class` (a class with a `main` method). A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
+    /** Raised whenever the records change, so an older cache is read again instead of misread. */
+    const val VERSION = 2
+
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
     /** The cache file for [projectDir] read with [include]. */
@@ -20,39 +24,54 @@ object StructureCache {
         return File(directory, "$name--$suffix.tsv")
     }
 
+    /** Whether [file] exists and was written in this version's format. */
+    fun isCurrent(file: File): Boolean =
+        file.isFile && file.bufferedReader().use { it.readLine() } == "V\t$VERSION"
+
     fun save(file: File, projects: List<ProjectInfo>, bytecode: Map<String, Bytecode>) {
         file.parentFile.mkdirs()
         file.bufferedWriter().use { out ->
+            out.appendLine("V\t$VERSION")
             for (project in projects) {
-                out.appendLine("P\t${project.path}\t${project.classesDirs.joinToString("|") { it.path }}")
-                val read = bytecode[project.path] ?: continue
-                for (cls in read.classes) out.appendLine("C\t${project.path}\t$cls")
+                val path = project.path
+                out.appendLine("P\t$path\t${project.classesDirs.joinToString("|") { it.path }}")
+                val read = bytecode[path] ?: continue
+                for (cls in read.classes) out.appendLine("C\t$path\t$cls")
                 for (r in read.references) {
-                    out.appendLine("R\t${project.path}\t${r.fromClass}\t${r.fromMember}\t${r.toClass}\t${r.toMember}\t${r.kind}\t${r.generated}\t${r.count}")
+                    out.appendLine("R\t$path\t${r.fromClass}\t${r.fromMember}\t${r.toClass}\t${r.toMember}\t${r.kind}\t${r.generated}\t${r.count}")
                 }
+                for ((cls, names) in read.annotations) for (name in names) out.appendLine("A\t$path\t$cls\t$name")
+                for (cls in read.mains) out.appendLine("M\t$path\t$cls")
             }
         }
     }
 
     fun load(file: File): Pair<List<ProjectInfo>, Map<String, Bytecode>> {
+        require(isCurrent(file)) { "$file is not a version $VERSION cache" }
         val projects = mutableListOf<ProjectInfo>()
         val classes = mutableMapOf<String, MutableSet<String>>()
         val references = mutableMapOf<String, MutableList<Reference>>()
+        val annotations = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
+        val mains = mutableMapOf<String, MutableSet<String>>()
         file.bufferedReader().useLines { lines ->
             for (line in lines) {
                 val f = line.split('\t')
                 when (f[0]) {
+                    "V" -> continue
                     "P" -> projects += ProjectInfo(f[1], emptyList(), emptyMap(),
                         f[2].split('|').filter { it.isNotEmpty() }.map(::File))
                     "C" -> classes.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "R" -> references.getOrPut(f[1]) { mutableListOf() } +=
                         Reference(f[2], f[3], f[4], f[5], ReferenceKind.valueOf(f[6]), f[7].toBoolean(), f[8].toInt())
+                    "A" -> annotations.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
+                    "M" -> mains.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     else -> error("Unexpected record in $file: $line")
                 }
             }
         }
         val bytecode = projects.associate { project ->
-            project.path to Bytecode(classes[project.path].orEmpty(), references[project.path].orEmpty())
+            val path = project.path
+            path to Bytecode(classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty())
         }
         return projects to bytecode
     }

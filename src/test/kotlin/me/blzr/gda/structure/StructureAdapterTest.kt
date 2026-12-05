@@ -36,6 +36,7 @@ class StructureAdapterTest {
             mapOf(
                 "app.Main" to ":app", "app.Service" to ":app",
                 "core.AppOnly" to ":core", "core.Model" to ":core", "core.Repo" to ":core",
+                "core.Tag" to ":core", "core.Unused" to ":core",
             ),
             problem.atoms.toSortedMap(),
         )
@@ -52,6 +53,30 @@ class StructureAdapterTest {
         assertTrue(Edge(Member("core.Repo", "Entry.wrap"), Member("core.Model", "<init>")) in edges)
         // Main implements java.lang.Runnable: a class outside the projects, dropped (Q24).
         assertTrue(edges.none { it.to.atom.startsWith("java.") })
+    }
+
+    @Test
+    fun `sees a class used only as a generic type argument`() {
+        val edges = structure(Depth.MODULE).problem.edges
+
+        assertTrue(edges.any { it.from == Member("app.Service", "tags") && it.to.atom == "core.Tag" })
+    }
+
+    @Test
+    fun `finds the classes no entry point reaches`() {
+        val problem = structure(Depth.MODULE).problem
+
+        val findings = DeadCode.find(problem, bytecode, EntryPoints(), pinned = emptySet())
+
+        assertEquals(mapOf("app.Main" to "main"), findings.roots)
+        assertEquals(setOf("core.Unused"), findings.unreachable)
+    }
+
+    @Test
+    fun `counts a class another project uses as an entry point`() {
+        val findings = DeadCode.find(structure(Depth.MODULE).problem, bytecode, EntryPoints(), pinned = setOf("core.Unused"))
+
+        assertEquals(emptySet<String>(), findings.unreachable)
     }
 
     @Test

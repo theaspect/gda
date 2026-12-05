@@ -14,6 +14,7 @@ import me.blzr.gda.optimize.Checkpoint
 import me.blzr.gda.optimize.GreedyOptimizer
 import me.blzr.gda.optimize.ScoredMove
 import me.blzr.gda.structure.BytecodeReader
+import me.blzr.gda.structure.DeadCode
 import me.blzr.gda.structure.Depth
 import me.blzr.gda.structure.MoveReport
 import me.blzr.gda.structure.StructureAdapter
@@ -66,7 +67,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
 
         val clock = TimeSource.Monotonic.markNow()
         val cache = StructureCache.fileFor(projectDir, run.include)
-        val (projects, bytecode) = if (cache.isFile && !refresh) {
+        val (projects, bytecode) = if (StructureCache.isCurrent(cache) && !refresh) {
             progress("using the cached read $cache (from ${java.time.Instant.ofEpochMilli(cache.lastModified())}); --refresh reads again")
             StructureCache.load(cache)
         } else {
@@ -107,7 +108,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             progress("writing the report")
             val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
             val title = "Structure report: ${config?.nameWithoutExtension ?: projectDir.name}"
-            reportFile.writeText(MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors))
+            val start = me.blzr.gda.optimize.Layout(problem, run.cost)
+            val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
+            val dead = DeadCode.find(problem, bytecode, run.entry, run.pin.toSet())
+            val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
+            reportFile.writeText(
+                MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, listOf(deadSection)),
+            )
             echo("Report: $reportFile")
         }
     }

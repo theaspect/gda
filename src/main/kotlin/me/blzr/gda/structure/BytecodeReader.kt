@@ -1,5 +1,6 @@
 package me.blzr.gda.structure
 
+import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.FieldVisitor
@@ -8,6 +9,8 @@ import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
+import org.objectweb.asm.signature.SignatureReader
+import org.objectweb.asm.signature.SignatureVisitor
 import java.io.File
 
 /** How one class uses another (D033); the optimizer doesn't weigh kinds yet. */
@@ -30,8 +33,16 @@ data class Reference(
     val count: Int = 1,
 )
 
-/** The top-level classes found and every reference they make, to any class. */
-data class Bytecode(val classes: Set<String>, val references: List<Reference>)
+/**
+ * The top-level classes found and every reference they make, to any class. [annotations] are the runtime-visible
+ * annotations on each class and its methods (nested classes folded in); [mains] the classes with a `main` method.
+ */
+data class Bytecode(
+    val classes: Set<String>,
+    val references: List<Reference>,
+    val annotations: Map<String, Set<String>> = emptyMap(),
+    val mains: Set<String> = emptySet(),
+)
 
 /**
  * Reads compiled `.class` files with ASM (D004). Debug information and annotations are skipped.
@@ -46,14 +57,16 @@ object BytecodeReader {
     fun read(dirs: List<File>): Bytecode {
         val classes = mutableSetOf<String>()
         val references = mutableListOf<Reference>()
+        val annotations = mutableMapOf<String, MutableSet<String>>()
+        val mains = mutableSetOf<String>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val reader = ClassReader(file.readBytes())
             if (reader.className.endsWith("module-info") || reader.className.endsWith("package-info")) continue
-            val collector = Collector(references)
+            val collector = Collector(references, annotations, mains)
             reader.accept(collector, ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
             classes += topLevel(reader.className)
         }
-        return Bytecode(classes, aggregate(references))
+        return Bytecode(classes, aggregate(references), annotations, mains)
     }
 
     /** Merges identical references into one, counting them. */
@@ -90,7 +103,11 @@ object BytecodeReader {
         return pkg to simple
     }
 
-    private class Collector(private val references: MutableList<Reference>) : ClassVisitor(Opcodes.ASM9) {
+    private class Collector(
+        private val references: MutableList<Reference>,
+        private val annotations: MutableMap<String, MutableSet<String>>,
+        private val mains: MutableSet<String>,
+    ) : ClassVisitor(Opcodes.ASM9) {
         private lateinit var owner: String
 
         override fun visit(
@@ -99,11 +116,43 @@ object BytecodeReader {
             owner = name
             superName?.let { add("", it, "", ReferenceKind.INHERIT) }
             interfaces?.forEach { add("", it, "", ReferenceKind.INHERIT) }
+            signatureTypes(signature).forEach { add("", it, "", ReferenceKind.CALL) }
         }
 
-        override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor? {
+        override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor {
+            if (visible) annotate(descriptor)
+            return annotationUse("", descriptor)
+        }
+
+        private fun annotate(descriptor: String) {
+            annotations.getOrPut(topLevel(owner)) { mutableSetOf() } += Type.getType(descriptor).className
+        }
+
+        /** References [member]'s annotation type, and every class literal or enum among its values. */
+        fun annotationUse(member: String, descriptor: String): AnnotationVisitor {
+            types(Type.getType(descriptor)).forEach { add(member, it, "", ReferenceKind.CALL) }
+            return ValueCollector(member)
+        }
+
+        private inner class ValueCollector(private val member: String) : AnnotationVisitor(Opcodes.ASM9) {
+            override fun visit(name: String?, value: Any?) {
+                if (value is Type) types(value).forEach { add(member, it, "", ReferenceKind.CALL) }
+            }
+
+            override fun visitEnum(name: String?, descriptor: String, value: String) =
+                types(Type.getType(descriptor)).forEach { add(member, it, value, ReferenceKind.CALL) }
+
+            override fun visitAnnotation(name: String?, descriptor: String) = annotationUse(member, descriptor)
+
+            override fun visitArray(name: String?): AnnotationVisitor = this
+        }
+
+        override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor {
             types(Type.getType(descriptor)).forEach { add(name, it, "", ReferenceKind.CALL) }
-            return null
+            signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
+            return object : FieldVisitor(Opcodes.ASM9) {
+                override fun visitAnnotation(descriptor: String, visible: Boolean) = annotationUse(name, descriptor)
+            }
         }
 
         override fun visitMethod(
@@ -112,10 +161,22 @@ object BytecodeReader {
             val method = Type.getMethodType(descriptor)
             (method.argumentTypes.toList() + method.returnType).flatMap(::types).forEach { add(name, it, "", ReferenceKind.CALL) }
             exceptions?.forEach { add(name, it, "", ReferenceKind.CALL) }
+            signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
+            if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {
+                mains += topLevel(owner)
+            }
             return MethodCollector(name)
         }
 
         private inner class MethodCollector(private val method: String) : MethodVisitor(Opcodes.ASM9) {
+            override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor {
+                if (visible) annotate(descriptor)
+                return annotationUse(method, descriptor)
+            }
+
+            override fun visitParameterAnnotation(parameter: Int, descriptor: String, visible: Boolean) =
+                annotationUse(method, descriptor)
+
             override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean) =
                 addOwner(owner, name, ReferenceKind.CALL)
 
@@ -148,6 +209,23 @@ object BytecodeReader {
                 if (target.startsWith("[")) return types(Type.getType(target)).forEach { add(method, it, "", kind) }
                 add(method, target, name, kind)
             }
+        }
+
+        /** The classes a generic signature names, type arguments included (`List<Foo>` → `java/util/List`, `Foo`). */
+        private fun signatureTypes(signature: String?): List<String> {
+            if (signature == null) return emptyList()
+            val names = mutableListOf<String>()
+            SignatureReader(signature).accept(object : SignatureVisitor(Opcodes.ASM9) {
+                override fun visitClassType(name: String) {
+                    names += name
+                }
+
+                // An inner class in a signature continues its outer one: `Outer<T>.Inner` names `Outer$Inner`.
+                override fun visitInnerClassType(name: String) {
+                    names += names.last() + "$" + name
+                }
+            })
+            return names
         }
 
         /** The internal names of the classes [type] mentions: itself, or an array's element. */

@@ -23,6 +23,8 @@ object MoveReport {
         result: Result,
         moduleLevel: Int,
         vendors: Vendors = Vendors(emptyMap()),
+        /** Further sections about the starting layout, placed before the moves. */
+        extra: List<String> = emptyList(),
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -56,6 +58,7 @@ object MoveReport {
         }
         appendLine()
         append(vendorSection)
+        extra.forEach(::append)
         sections.forEach(::append)
     }
 

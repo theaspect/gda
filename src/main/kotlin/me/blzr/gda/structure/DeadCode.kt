@@ -1,0 +1,107 @@
+package me.blzr.gda.structure
+
+import me.blzr.gda.optimize.Problem
+
+/**
+ * What counts as called from outside our code (Q37): classes with one of [annotations] on them or their methods,
+ * classes implementing or extending one of [supertypes] directly, classes with a `main` method, and [classes] listed
+ * explicitly for what only the runtime shows.
+ */
+data class EntryPoints(
+    val annotations: Set<String> = DEFAULT_ANNOTATIONS,
+    val supertypes: Set<String> = DEFAULT_SUPERTYPES,
+    val classes: Set<String> = emptySet(),
+) {
+    companion object {
+        val DEFAULT_ANNOTATIONS = setOf(
+            "io.micronaut.http.annotation.Controller",
+            "io.micronaut.scheduling.annotation.Scheduled",
+            "io.micronaut.runtime.event.annotation.EventListener",
+            "io.micronaut.context.annotation.Factory",
+            "io.micronaut.context.annotation.Context",
+            "io.micronaut.function.FunctionBean",
+            "io.micronaut.management.endpoint.annotation.Endpoint",
+            "io.micronaut.http.annotation.Filter",
+            "io.micronaut.http.annotation.ServerFilter",
+        )
+        val DEFAULT_SUPERTYPES = setOf(
+            "com.amazonaws.services.lambda.runtime.RequestHandler",
+            "com.amazonaws.services.lambda.runtime.RequestStreamHandler",
+            "io.micronaut.http.server.exceptions.ExceptionHandler",
+            "io.micronaut.context.event.ApplicationEventListener",
+            "io.micronaut.http.filter.HttpServerFilter",
+        )
+    }
+}
+
+/**
+ * Classes no entry point reaches (Q38): candidates for deletion, to be reviewed before any are trusted. A class is
+ * reached through the problem's edges from a root, and an implementation is reached when its supertype is, since a
+ * call may dispatch to it. Reflection, class names in configuration files and inlined constants stay invisible.
+ */
+object DeadCode {
+    data class Findings(val roots: Map<String, String>, val unreachable: Set<String>)
+
+    fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Findings {
+        val atoms = problem.atoms.keys
+        val roots = mutableMapOf<String, String>()
+        for (read in bytecode.values) {
+            for ((cls, names) in read.annotations) {
+                if (cls !in atoms) continue
+                names.firstOrNull { it in entry.annotations }?.let { roots.putIfAbsent(cls, "@" + it.substringAfterLast('.')) }
+            }
+            for (cls in read.mains) if (cls in atoms) roots.putIfAbsent(cls, "main")
+            for (r in read.references) {
+                if (r.kind != ReferenceKind.INHERIT || r.fromClass !in atoms || r.toClass !in entry.supertypes) continue
+                roots.putIfAbsent(r.fromClass, "implements " + r.toClass.substringAfterLast('.'))
+            }
+        }
+        for (cls in entry.classes) if (cls in atoms) roots.putIfAbsent(cls, "listed")
+        for (cls in pinned) if (cls in atoms) roots.putIfAbsent(cls, "used by another project")
+
+        val next = mutableMapOf<String, MutableSet<String>>()
+        for (edge in problem.edges) next.getOrPut(edge.from.atom) { mutableSetOf() } += edge.to.atom
+        // Dispatch: reaching a supertype reaches its implementations.
+        for (read in bytecode.values) for (r in read.references) {
+            if (r.kind == ReferenceKind.INHERIT && r.fromClass in atoms && r.toClass in atoms && r.fromClass != r.toClass) {
+                next.getOrPut(r.toClass) { mutableSetOf() } += r.fromClass
+            }
+        }
+
+        val reached = roots.keys.toMutableSet()
+        val queue = ArrayDeque(reached)
+        while (queue.isNotEmpty()) {
+            for (cls in next[queue.removeFirst()].orEmpty()) if (reached.add(cls)) queue += cls
+        }
+        return Findings(roots, atoms - reached)
+    }
+
+    /** The report section: roots by kind, then the unreachable classes per module, frozen modules left out. */
+    fun section(findings: Findings, moduleOf: (String) -> String, frozen: Set<String>, problem: Problem): String = buildString {
+        val candidates = findings.unreachable.filter { moduleOf(it) !in frozen }
+        val usedBy = problem.edges.groupBy({ it.to.atom }, { it.from.atom })
+        appendLine("## Dead code candidates")
+        appendLine()
+        appendLine("Entry points: ${findings.roots.size} classes (" +
+            findings.roots.values.groupingBy { if (it.startsWith("implements")) "implements …" else it }.eachCount()
+                .entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value}" } + ").")
+        appendLine("Unreachable from them, outside frozen modules: ${candidates.size} classes. Candidates, not verdicts:")
+        appendLine("reflection, class names in configuration files, inlined constants and code only tests use stay invisible.")
+        appendLine()
+        appendLine("| Module | Unreachable | Classes |")
+        appendLine("| --- | --- | --- |")
+        for ((module, classes) in candidates.groupBy(moduleOf).entries.sortedByDescending { it.value.size }) {
+            appendLine("| $module | ${classes.size} | ${classes.sorted().take(4).joinToString()}${if (classes.size > 4) ", …" else ""} |")
+        }
+        appendLine()
+        appendLine("<details><summary>All ${candidates.size} candidates, with who uses them (only other candidates can)</summary>")
+        appendLine()
+        for (cls in candidates.sortedWith(compareBy(moduleOf, { it }))) {
+            val users = usedBy[cls].orEmpty().distinct()
+            appendLine("- `$cls` (${moduleOf(cls)})" + if (users.isEmpty()) ": no users" else ": used by ${users.size} other candidate(s)")
+        }
+        appendLine()
+        appendLine("</details>")
+        appendLine()
+    }
+}
