@@ -11,12 +11,12 @@ import java.io.File
  * `C path class`, `R path fromClass fromMember toClass toMember kind generated count`, `A path class annotation`,
  * `M path class` (a class with a `main` method), `K path class` (a class holding only constants), `D path project`
  * (a project it depends on through `compileClasspath`, transitively), `Q path processor` (a declared annotation
- * processor), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
+ * processor), `J path library` (on its compileClasspath), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
  * refer to), `G library dependency`. A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 5
+    const val VERSION = 6
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -71,6 +71,7 @@ object StructureCache {
                 for (cls in read.constantHolders) out.appendLine("K\t$path\t$cls")
                 for (project in dependsOn[path].orEmpty()) out.appendLine("D\t$path\t$project")
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
+                for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
             }
             for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
             for ((cls, library) in read.libraries.classArtifact) out.appendLine("X\t$cls\t$library")
@@ -88,6 +89,7 @@ object StructureCache {
         val holders = mutableMapOf<String, MutableSet<String>>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
         val processors = mutableMapOf<String, MutableSet<String>>()
+        val classpaths = mutableMapOf<String, MutableSet<String>>()
         val librarySize = mutableMapOf<String, Int>()
         val classArtifact = mutableMapOf<String, String>()
         val libraryDeps = mutableMapOf<String, MutableSet<String>>()
@@ -106,6 +108,7 @@ object StructureCache {
                     "K" -> holders.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "D" -> dependsOn.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "L" -> librarySize[f[1]] = f[2].toInt()
                     "X" -> classArtifact[f[1]] = f[2]
                     "G" -> libraryDeps.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -120,7 +123,13 @@ object StructureCache {
                 holders[path].orEmpty(),
             )
         }
-        val withProcessors = projects.map { it.copy(processors = processors[it.path].orEmpty()) }
+        val withProcessors = projects.map { project ->
+            project.copy(
+                processors = processors[project.path].orEmpty(),
+                // Only the ids matter after reading; the files are not kept.
+                artifacts = classpaths[project.path].orEmpty().associateWith { File("") },
+            )
+        }
         return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps))
     }
 }

@@ -30,6 +30,8 @@ data class RunConfig(
     val vendors: Vendors = Vendors(emptyMap()),
     /** What counts as called from outside, for the dead-code candidates (`entry.annotations`, `.supertypes`, `.classes`). */
     val entry: EntryPoints = EntryPoints(),
+    /** Keep entry points (controllers, `main`, Lambda handlers) in their modules. */
+    val pinEntryPoints: Boolean = true,
     val cost: StructureCost = StructureCost(),
 ) {
     /** Every setting, one `key = value` per line, in the file's own format. */
@@ -49,6 +51,7 @@ data class RunConfig(
         add("entry.annotations = ${entry.annotations.sorted().joinToString(",")}")
         add("entry.supertypes = ${entry.supertypes.sorted().joinToString(",")}")
         add("entry.classes = ${entry.classes.sorted().joinToString(",")}")
+        add("pinEntryPoints = $pinEntryPoints")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -94,7 +97,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -111,6 +114,7 @@ data class RunConfig(
                 depth = text("depth")?.let { Depth.valueOf(it.uppercase()) } ?: Depth.MODULE,
                 maxMoves = text("maxMoves")?.toInt() ?: 50,
                 skipGenerated = text("skipGenerated")?.toBooleanStrict() ?: true,
+                pinEntryPoints = text("pinEntryPoints")?.toBooleanStrict() ?: true,
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),

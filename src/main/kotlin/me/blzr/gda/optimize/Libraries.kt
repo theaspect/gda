@@ -1,12 +1,14 @@
 package me.blzr.gda.optimize
 
 /**
- * The external libraries the atoms need, priced per group at [level] (D046): a group pays for the size of the
- * transitive closure of the libraries its atoms reference, and for each annotation processor its atoms need that it
- * doesn't declare. A library's [size] is its number of classes, so a small utility and half of Spring weigh apart.
+ * The external libraries the atoms need, priced per group at [level] (D046): a group pays for the classes of the
+ * libraries its atoms need, transitively, that are not already on its own classpath ([groupProvides]): what would
+ * have to be added for it to compile. It pays too for each annotation processor its atoms need that it doesn't
+ * declare. A library's [size] is its number of classes, so a small utility and half of Spring weigh apart. Pricing
+ * only the missing part keeps merging modules from looking cheap (two modules needing Micronaut pay nothing today).
  *
- * [groupProcessors] lists the processors each existing group at [level] declares; a group created by a move is
- * absent and lacks nothing, since whoever creates it configures it.
+ * A group created by a move provides what the groups its first atoms came from provided, and lacks no processor:
+ * whoever creates it configures it.
  */
 data class Libraries(
     val level: Int,
@@ -15,6 +17,8 @@ data class Libraries(
     val dependsOn: Map<String, Set<String>>,
     val atomProcessors: Map<String, Set<String>> = emptyMap(),
     val groupProcessors: Map<String, Set<String>> = emptyMap(),
+    /** Each existing group's own classpath (libraries, transitively resolved). */
+    val groupProvides: Map<String, Set<String>> = emptyMap(),
 ) {
     private val closures = HashMap<String, Set<String>>()
 
@@ -28,9 +32,9 @@ data class Libraries(
         seen
     }
 
-    /** The classes in the closure of [direct] libraries. */
-    fun closureSize(direct: Collection<String>): Long =
-        direct.flatMapTo(HashSet()) { closure(it) }.sumOf { (size[it] ?: 0).toLong() }
+    /** The classes in the closure of [direct] libraries that [provided] lacks. */
+    fun missingSize(direct: Collection<String>, provided: Set<String>): Long =
+        direct.flatMapTo(HashSet()) { closure(it) }.filter { it !in provided }.sumOf { (size[it] ?: 0).toLong() }
 
     /** The processors [needed] that the group, if it is an existing one, doesn't declare. */
     fun missing(group: String, needed: Collection<String>): Int {

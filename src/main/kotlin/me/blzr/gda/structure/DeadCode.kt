@@ -47,8 +47,8 @@ object DeadCode {
     /** [constantsOnly] are unreachable classes holding only constants: inlined, so their use can't be judged. */
     data class Findings(val roots: Map<String, String>, val unreachable: Set<String>, val constantsOnly: Set<String> = emptySet())
 
-    fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Findings {
-        val atoms = problem.atoms.keys
+    /** The classes among [atoms] called from outside, each with why. */
+    fun roots(atoms: Set<String>, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Map<String, String> {
         val roots = mutableMapOf<String, String>()
         for (read in bytecode.values) {
             for ((cls, names) in read.annotations) {
@@ -63,6 +63,12 @@ object DeadCode {
         }
         for (cls in entry.classes) if (cls in atoms) roots.putIfAbsent(cls, "listed")
         for (cls in pinned) if (cls in atoms) roots.putIfAbsent(cls, "used by another project")
+        return roots
+    }
+
+    fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Findings {
+        val atoms = problem.atoms.keys
+        val roots = roots(atoms, bytecode, entry, pinned)
 
         val next = mutableMapOf<String, MutableSet<String>>()
         for (edge in problem.edges) next.getOrPut(edge.from.atom) { mutableSetOf() } += edge.to.atom

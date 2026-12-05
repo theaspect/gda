@@ -72,8 +72,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val libraryRefs = HashMap<String, HashMap<String, Int>>()
     private val processorRefs = HashMap<String, HashMap<String, Int>>()
 
-    /** The closure size per group, cached until its set of libraries changes. */
+    /** The missing closure size per group, cached until its set of libraries changes. */
     private val librarySize = HashMap<String, Long>()
+
+    /** The classpath of groups created by moves: what their first atoms' groups provided. */
+    private val createdProvides = HashMap<String, Set<String>>()
+
+    private fun provides(group: String): Set<String> =
+        libraries?.groupProvides?.get(group) ?: createdProvides[group].orEmpty()
 
     private fun libraryGroup(atom: String) = chain(atomGroup.getValue(atom))[libraries!!.level - 1]
 
@@ -99,7 +105,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun libraryCost(group: String): Double {
         val libraries = libraries ?: return 0.0
         if (level[group] != libraries.level) return 0.0
-        val size = librarySize.getOrPut(group) { libraries.closureSize(libraryRefs[group]?.keys.orEmpty()) }
+        val size = librarySize.getOrPut(group) { libraries.missingSize(libraryRefs[group]?.keys.orEmpty(), provides(group)) }
         return cost.library() * size + cost.processor() * libraries.missing(group, processorRefs[group]?.keys.orEmpty())
     }
 
@@ -198,6 +204,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val from = move.nodes.associateWith { parentOf(it, move.level) }
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
+        provideCreated(created, move)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         val removed = removeEmptied(from.values.toSet())
         return ScoredMove(move, move.nodes, move.level, from, to, created, removed, delta)
@@ -228,6 +235,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             // The graph between groups of a level changes only when nodes below that level change parents.
             is Constraint.AcyclicAt -> move.level >= constraint.level || trial(move) { isAcyclicAt(constraint.level) }
         }
+    }
+
+    /** New groups at the library level start with the classpath of the groups the moved atoms came from. */
+    private fun provideCreated(created: List<String>, move: Relocate) {
+        val libraries = libraries ?: return
+        if (created.isEmpty()) return
+        val sources = move.nodes.flatMap { atomsUnder(it, move.level) }.map(::libraryGroup).toSet()
+        val inherited = sources.flatMapTo(HashSet()) { provides(it) }
+        created.filter { level[it] == libraries.level }.forEach { createdProvides[it] = inherited }
     }
 
     /** New groups take the labels the moved atoms share, or none when they differ. */
@@ -286,7 +302,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             if (libraries != null && groupLevel == libraries.level) {
                 val direct = atoms.flatMapTo(HashSet()) { libraries.atomArtifacts[it].orEmpty() }
                 val needed = atoms.flatMapTo(HashSet()) { libraries.atomProcessors[it].orEmpty() }
-                result += cost.library() * libraries.closureSize(direct) + cost.processor() * libraries.missing(group, needed)
+                result += cost.library() * libraries.missingSize(direct, provides(group)) +
+                    cost.processor() * libraries.missing(group, needed)
             }
             if (groupLevel in arcLevels) {
                 val arcs = edges.filter { it.from.atom in atoms && it.to.atom !in atoms }
@@ -319,6 +336,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val totalBefore = total
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
+        provideCreated(created, move)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         try {
             return inspect(delta)
@@ -406,6 +424,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         libraryRefs.remove(group)
         processorRefs.remove(group)
         librarySize.remove(group)
+        createdProvides.remove(group)
         weightSum.remove(group)
         chains.clear()
         level.remove(group)

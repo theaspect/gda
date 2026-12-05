@@ -44,6 +44,24 @@ class LibrariesTest {
     }
 
     @Test
+    fun `charges only what a module would have to add to its own classpath`() {
+        val base = twoModules()
+        val problem = base.copy(libraries = base.libraries!!.copy(
+            groupProvides = mapOf("light" to setOf("util"), "heavy" to setOf("spring", "util")),
+        ))
+        val layout = Layout(problem, levelsOnly.copy(libraryWeight = 1.0))
+
+        // Both compile today: nothing missing.
+        assertEquals(0.0, layout.total)
+        // L joining heavy brings nothing new; H joining light needs spring added: 5 000.
+        assertEquals(0.0, layout.delta(Relocate.atom("L", "ph")))
+        assertEquals(5000.0, layout.delta(Relocate.atom("H", "pl")))
+        // A new module starts with its classes' former classpath.
+        assertEquals(0.0, layout.delta(Relocate(setOf("H"), 0, Target.New(Target.New(Target.Existing(ROOT))))))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges a processor a module needs but doesn't declare`() {
         val declared = mapOf("light" to emptySet<String>(), "heavy" to setOf("inject"))
         val layout = Layout(twoModules(declared), levelsOnly.copy(processorWeight = 700.0))
@@ -68,6 +86,7 @@ class LibrariesTest {
             dependsOn = mapOf("a" to setOf("b"), "b" to setOf("c"), "d" to setOf("a", "e")),
             atomProcessors = planted.atoms.keys.filter { random.nextBoolean() }.associateWith { setOf("p") },
             groupProcessors = mapOf("m0" to setOf("p"), "m1" to emptySet(), "m2" to emptySet()),
+            groupProvides = mapOf("m0" to setOf("a", "b"), "m1" to setOf("e"), "m2" to emptySet()),
         ))
         val layout = Layout(withLibraries, StructureCost(libraryWeight = 0.3, processorWeight = 50.0))
         val packages = { layout.groupsAt(1) }

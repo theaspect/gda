@@ -303,6 +303,9 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   (`@MappedEntity` needs Micronaut Data's; `@Singleton`, `@Controller`, `@Introspected` need Micronaut's) can only
   live in a module whose `kapt` configuration has it. R001 moved an entity into `:svc-api`, which has none.
   Readable from Gradle (each module's `kapt` dependencies); not yet modeled.
+- **A parallel search** (the user, Q40, for later). Each step's candidates are evaluated independently, so they
+  split across cores: one `Layout` copy per thread (a delta mutates and restores its layout), the best move applied
+  to every copy afterwards. Close to linear in cores; R006–R007 take 6–10 s a move on one.
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
   artifact (R002).
 

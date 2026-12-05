@@ -65,6 +65,8 @@ object StructureAdapter {
         vendors: Vendors = Vendors(emptyMap()),
         dependsOn: Map<String, Set<String>> = emptyMap(),
         libraries: StructureCache.LibraryData = StructureCache.LibraryData(),
+        /** When given, classes called from outside (controllers, `main`, Lambda handlers) stay in their modules. */
+        entryPoints: EntryPoints? = null,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -120,7 +122,9 @@ object StructureAdapter {
         // A class frozen code refers to stays put: moving it would make frozen code depend on its new module.
         val frozenAtoms = atoms.filterValues { group -> frozen.any { group == it || group.startsWith("$it/") } }.keys
         val neededByFrozen = edges.filter { it.from.atom in frozenAtoms && it.to.atom !in frozenAtoms }.map { it.to.atom }
-        val allPinned = pinned.filter { it in atoms }.toSet() + neededByFrozen
+        // An entry point belongs to its deployable: moving a controller or a main class changes what ships where.
+        val entryPinned = entryPoints?.let { DeadCode.roots(atoms.keys, bytecode, it, emptySet()).keys }.orEmpty()
+        val allPinned = pinned.filter { it in atoms }.toSet() + neededByFrozen + entryPinned
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.
@@ -155,6 +159,7 @@ object StructureAdapter {
             dependsOn = libraries.dependsOn,
             atomProcessors = atomProcessors,
             groupProcessors = projects.associate { it.path to it.processors },
+            groupProvides = projects.associate { it.path to it.artifacts.keys },
         )
         val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })

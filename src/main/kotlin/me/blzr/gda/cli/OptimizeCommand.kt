@@ -83,7 +83,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val frozen = run.freeze.toSet() + outOfScope
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
-            read.libraries,
+            read.libraries, run.entry.takeIf { run.pinEntryPoints },
         )
         val problem = structure.problem
         echo(
