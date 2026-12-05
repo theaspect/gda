@@ -61,8 +61,11 @@ The optimizer's cost model is a hypothesis, tuned against expert judgment run by
    knowledge. Add it as a new cost term or input (tests, applications, contracts, change history, teams…), record
    the decision, and rerun. Each run gets an anonymized entry in the
    [research journal](.claude/specs/60-research/10-JOURNAL.md) with its setup, facts and conclusions.
-8. **Measure a pull request.** Run `gda analyze optimize --config run.properties --metrics` on the main branch, then
-   again with `--refresh --baseline <main's metrics file>` on the pull request's branch. It prints the change.
+8. **Verify and measure a finding.** With the user's consent, apply the finding in a detached `git worktree` of
+   the target (no branch, no commit). Build and test it there. Then run `--metrics` on the worktree against main's
+   metrics (`--baseline`): the build passes, and the repository improved by this much. Compare with the
+   optimizer's prediction, then remove the worktree. **[Step by step](docs/VERIFYING-A-FINDING.md).** The same
+   `--metrics --baseline` measures any pull request's branch.
 
 ## What the cost model knows
 

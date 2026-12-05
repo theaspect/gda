@@ -114,7 +114,7 @@ target (CLAUDE.md, Safety).
 
 | # | Item | How | Expected |
 | --- | --- | --- | --- |
-| P1 | Measure a finding as a real pull request | Apply it in a detached `git worktree` of the target (no branch), run `--metrics --refresh --baseline <main>`, compare with the optimizer's prediction | S / high: the first check of the metrics and the model against a real change |
+| P1 | Measure a finding as a real pull request | With the user's consent: apply it in a detached `git worktree` of the target (no branch, no commit), build and test, run `--metrics --baseline <main> --metrics-file <own>`, compare with the optimizer's prediction ([procedure](../../../docs/VERIFYING-A-FINDING.md)) | S / high: the first check of the metrics and the model against a real change |
 
 ## Deferred
 
