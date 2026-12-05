@@ -199,6 +199,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
             val cycleSection = me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf))
             val cohesionSection = me.blzr.gda.structure.Cohesion.section(me.blzr.gda.structure.Cohesion.find(bytecode))
+            val tableSection = me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
             val dependencySection = me.blzr.gda.structure.DeclaredDependencies.let { d ->
                 d.section(d.compare(d.declared(projectDir, projects.map { it.path }), d.used(bytecode)))
             }
@@ -220,7 +221,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode),
                 ),
