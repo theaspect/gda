@@ -8,6 +8,11 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q26 | Which trusted multi-module project to test on? | the target project, only `:svc` and its dependencies | `runs/R001` in the journal; the target project trusted (CLAUDE.md) |
+| Q25 | CLI `gda analyze optimize --depth module\|package`? | yes | `OptimizeCommand` |
+| Q24 | First adapter version: the project's own classes only, external edges dropped? | yes | `StructureAdapter` |
+| Q23 | gda compiles the target itself (`classes` through the Tooling API)? | yes | `DependencyExtractor.compile` |
+| Q22 | Next: (a) interfaces, (b) declared dependencies, (c) the real-project adapter? | (c); ASM approved | ALLOWLIST ASM `[9.10.1, 9.11)` |
 | Q21 | Nested packages (`com.a` ⊃ `com.a.b`): synthetic groups and a search-time experiment now, or flat packages until a real project? | postpone; flat for now | deferred until the adapter (R014) |
 | Q20 | Make modularity the basis of the cost instead of the level-and-size edge term? | yes, after E007 | D043 |
 | Q19 | E007: a generator with module structure, and a resolution γ? | yes | E007 in the journal |

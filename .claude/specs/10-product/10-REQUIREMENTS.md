@@ -56,6 +56,7 @@ round-trips into the same model.
 | R015 | **Merge and extract recommendations.** Merge projects whose dependency sets overlap heavily; move code used by only one project into it. | M002 |
 | R016 | **Method-level call graph** across project boundaries. | M003 |
 | R017 | **Fine-grained extract and inline recommendations** from the call graph. | M003 |
+| R021 | **Split a library into jars.** Run the optimizer on one large library (AWS SageMaker SDK, Apache POI) and split it into several jars, so a user takes only the part they need and its dependencies, as the JDK's modules let an application leave out `java.desktop`. Only class moves between new modules, packages kept as they are, no interface changes; the output is a script that splits the jar. | later |
 | R020 | **Structure cost and moves.** Score how classes are grouped into packages and modules with a configurable cost function (edges across boundaries, interface width), and recommend class moves that lower it. The optimizer is a general model, independent of Gradle ([20-STRUCTURE-COST](../20-technical/20-STRUCTURE-COST.md)). | M002 |
 
 ## Out of scope

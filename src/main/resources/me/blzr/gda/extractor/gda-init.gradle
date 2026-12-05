@@ -4,6 +4,7 @@
 // The result per project, built from serializable JDK types only:
 //   configurations: { name: { direct: [id], edges: { id: [id] } } }
 //   failures:       { name: message }
+//   classesDirs:    [absolute path]   the main source set's class output directories; empty without a java plugin
 // An id is "module:<group>:<name>:<version>" or "project:<path>".
 // The project property gda.configurations (comma-separated) limits which configurations are resolved.
 
@@ -51,7 +52,13 @@ class GdaModelBuilder implements ToolingModelBuilder {
                 failures[config.name] = e.message ?: e.class.name
             }
         }
-        [configurations: configurations, failures: failures]
+        [configurations: configurations, failures: failures, classesDirs: classesDirsOf(project)]
+    }
+
+    private static List<String> classesDirsOf(Project project) {
+        def main = project.extensions.findByName('sourceSets')?.findByName('main')
+        if (main == null) return []
+        main.output.classesDirs.files.collect { it.absolutePath }.sort()
     }
 
     // Breadth-first walk with a visited set: full transitive depth, each component once, cycles terminate.

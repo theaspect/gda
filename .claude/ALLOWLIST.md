@@ -12,6 +12,7 @@ everything it resolves to.
 | [clikt-core](#clikt-core) | `[5.2.1, 5.3)` | build | approved 2026-12-05 |
 | [Gradle Tooling API](#gradle-tooling-api) | `[9.9.2, 9.10)` | build | approved 2026-12-05 |
 | [JUnit Jupiter](#junit-jupiter) (tests only) | `[6.1.3, 6.2)` | build | approved 2026-12-05 |
+| [ASM](#asm) | `[9.10.1, 9.11)` | build | approved 2026-12-06 |
 
 ## Gradle
 
@@ -69,3 +70,15 @@ Pulls in only `slf4j-api` 2.0.17. OSV: none for either.
 https://central.sonatype.com/artifact/org.junit.jupiter/junit-jupiter/6.1.3. Since 2015, 7k stars, EPL-2.0. 6.1.3
 published 2026-08-07. Pulls in `junit-jupiter-api`, `-params`, `-engine`, `junit-platform-commons` 6.1.3,
 `opentest4j` 1.3.0, `apiguardian-api` 1.1.2, `jspecify` 1.0.0. OSV: none for any of them.
+
+## ASM
+
+`org.ow2.asm:asm`, bytecode reading for the structure optimizer's adapter (D004, R014): which class and member uses
+which. **Rejected:** a hand-written class-file reader; the constant pool gives class-level edges in about 100 lines,
+but member-level edges need instruction parsing.
+
+**Trust analysis (2026-12-06):** OW2 consortium, https://gitlab.ow2.org/asm/asm, https://asm.ow2.io,
+https://central.sonatype.com/artifact/org.ow2.asm/asm. Since 2002; maintainers Eric Bruneton, Eugene Kuleshov, Rémi
+Forax (POM); no GitHub stars (hosted on OW2's GitLab). BSD-3-Clause. 9.10.1 published 2026-05-23, the newest release.
+No transitive dependencies (the POM declares none). OSV: none for 9.10.1 or any version of `org.ow2.asm:asm`.
+Downloads not measured; ASM is embedded in Gradle, Spring, Mockito, Kotlin and JaCoCo.

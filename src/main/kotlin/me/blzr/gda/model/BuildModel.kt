@@ -1,5 +1,7 @@
 package me.blzr.gda.model
 
+import java.io.File
+
 /** The resolved dependency graphs of every project in a Gradle build. */
 data class BuildModel(
     val rootName: String,
@@ -9,12 +11,14 @@ data class BuildModel(
 /**
  * One Gradle project (`:`, `:app`, ...) and its resolvable configurations.
  *
- * [failures] maps each configuration that failed to resolve to the error message.
+ * [failures] maps each configuration that failed to resolve to the error message. [classesDirs] are the main source
+ * set's class output directories, empty for a project without a java plugin; they may not exist until compiled.
  */
 data class ProjectInfo(
     val path: String,
     val configurations: List<ConfigurationGraph>,
     val failures: Map<String, String>,
+    val classesDirs: List<File> = emptyList(),
 )
 
 /**

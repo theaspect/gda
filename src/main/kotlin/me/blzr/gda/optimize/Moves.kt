@@ -36,24 +36,25 @@ fun interface MoveGenerator {
     fun candidates(layout: Layout): List<Relocate>
 }
 
-/** Each atom into each other level-1 group. */
+/** Each movable atom into each other open level-1 group. */
 object AtomMoves : MoveGenerator {
-    override fun candidates(layout: Layout) = layout.atoms.flatMap { atom ->
-        layout.groupsAt(1)
-            .filter { it != layout.parentOf(atom, 0) }
-            .map { Relocate.atom(atom, it) }
+    override fun candidates(layout: Layout): List<Relocate> {
+        val targets = layout.groupsAt(1).filter(layout::isOpen)
+        return layout.atoms.filter { layout.isMovable(it, 0) }.flatMap { atom ->
+            targets.filter { it != layout.parentOf(atom, 0) }.map { Relocate.atom(atom, it) }
+        }
     }
 }
 
 /** Each group under each other existing group one level up, and under a new one where a level above that exists. */
 object GroupMoves : MoveGenerator {
     override fun candidates(layout: Layout) = (1 until layout.topLevel).flatMap { level ->
-        layout.groupsAt(level).flatMap { group ->
+        layout.groupsAt(level).filter { layout.isMovable(it, level) }.flatMap { group ->
             val existing = layout.groupsAt(level + 1)
-                .filter { it != layout.parentOf(group, level) }
+                .filter { it != layout.parentOf(group, level) && layout.isOpen(it) }
                 .map { Target.Existing(it) }
             val new = if (level + 2 > layout.topLevel) emptyList()
-            else layout.groupsAt(level + 2).map { Target.New(Target.Existing(it)) }
+            else layout.groupsAt(level + 2).filter(layout::isOpen).map { Target.New(Target.Existing(it)) }
             (existing + new).map { Relocate(setOf(group), level, it) }
         }
     }
@@ -65,8 +66,8 @@ object GroupMoves : MoveGenerator {
  * new sibling group.
  */
 object ClusterMoves : MoveGenerator {
-    override fun candidates(layout: Layout) = layout.groupsAt(1).flatMap { group ->
-        val inside = layout.atoms.filter { layout.parentOf(it, 0) == group }.toSet()
+    override fun candidates(layout: Layout) = layout.groupsAt(1).filter(layout::isOpen).flatMap { group ->
+        val inside = layout.atoms.filter { layout.parentOf(it, 0) == group && layout.isMovable(it, 0) }.toSet()
         components(layout, inside).filter { it.size >= 2 }.flatMap { cluster ->
             targets(layout, group, cluster, wholeGroup = cluster.size == inside.size)
                 .map { Relocate(cluster, 0, it) }
@@ -79,8 +80,9 @@ object ClusterMoves : MoveGenerator {
             .filter { (inCluster, other) -> inCluster in cluster && layout.parentOf(other, 0) != group }
             .map { (_, other) -> layout.parentOf(other, 0) }
             .distinct()
-        val nextToUsers = users.flatMap { user ->
-            val parent = layout.parentOfGroup(user) ?: return@flatMap listOf(Target.Existing(user))
+        val nextToUsers = users.filter(layout::isOpen).flatMap { user ->
+            val parent = layout.parentOfGroup(user)
+            if (parent == null || !layout.isOpen(parent)) return@flatMap listOf(Target.Existing(user))
             listOf(Target.Existing(user), Target.New(Target.Existing(parent)))
         }
         val parent = layout.parentOfGroup(group)

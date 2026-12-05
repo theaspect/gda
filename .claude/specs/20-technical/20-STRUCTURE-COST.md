@@ -256,6 +256,12 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
 - **The optimizer can't create groups**: splitting a class needs an empty target class to move into. Spare empty
   groups in the problem are one way.
 
+- **Lambdas** (the user's note, 2026-12-06): a lambda in a Kotlin chain (`map`, `filter`, any `inline` function)
+  leaves no trace, its body inlined into the caller; a Java stream lambda or a non-inline one becomes a synthetic
+  method of the same class (`lambda$run$0`) through `invokedynamic`; one passed out as a parameter looks the same,
+  and only a data-flow analysis of where the `invokedynamic` result goes tells it apart. With classes as atoms all of
+  them stay in their class; with methods as atoms, an escaping lambda is a movable unit and a chain lambda is not.
+
 ## Compared with coupling and cohesion metrics
 
 | Metric (where) | What it counts | In this model |

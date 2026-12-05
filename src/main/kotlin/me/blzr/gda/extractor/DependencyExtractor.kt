@@ -42,6 +42,20 @@ class DependencyExtractor {
         }
     }
 
+    /**
+     * Compiles the main classes of [projectPaths] by running their `classes` tasks, so their bytecode can be read.
+     * Up-to-date projects cost only Gradle's up-to-date check. This runs the target's build: trust it.
+     */
+    fun compile(projectDir: File, projectPaths: Collection<String>) {
+        require(projectDir.isDirectory) { "Not a directory: $projectDir" }
+        if (projectPaths.isEmpty()) return
+        val tasks = projectPaths.map { if (it == ":") ":classes" else "$it:classes" }
+        GradleConnector.newConnector()
+            .forProjectDirectory(projectDir)
+            .connect()
+            .use { connection -> connection.newBuild().forTasks(*tasks.toTypedArray()).run() }
+    }
+
     private fun writeInitScript(): File {
         val text = javaClass.getResource("gda-init.gradle")?.readText()
             ?: error("gda-init.gradle is missing from the classpath")
@@ -91,7 +105,8 @@ private fun parseBuild(raw: Map<String, Any?>): BuildModel {
 private fun parseProject(path: String, raw: Map<String, Any?>): ProjectInfo {
     val configurations = raw.mapOf("configurations").map { (name, graph) -> parseGraph(name, graph.asMap()) }
     val failures = raw.mapOf("failures").mapValues { (_, message) -> message as String }
-    return ProjectInfo(path, configurations.sortedBy { it.name }, failures)
+    val classesDirs = (raw["classesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
+    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs)
 }
 
 private fun parseGraph(name: String, raw: Map<String, Any?>): ConfigurationGraph {

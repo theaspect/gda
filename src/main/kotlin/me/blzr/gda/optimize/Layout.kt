@@ -24,10 +24,16 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val size = mutableMapOf<String, Int>()
 
     /**
-     * Per group: the weight of the edges whose LCA it is, by the pair of its children holding the two ends (atoms for
-     * a level-1 group). The sum is `W`; the pairs give the joined size (SizeMeasure.JOINED).
+     * Per group above level 1, with SizeMeasure.JOINED only: the weight of the edges whose LCA it is, by the pair of its
+     * children holding the two ends; they give the joined size.
      */
     private val weight = mutableMapOf<String, MutableMap<Pair<String, String>, Long>>()
+
+    /** Per group: `W`, the sum of [weight]'s pairs, kept so a contribution needs no pass over the pairs. */
+    private val weightSum = mutableMapOf<String, Long>()
+
+    /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
+    private val chains = HashMap<String, List<String>>()
 
     /** For the modularity term: the total weight, each atom's out- and in-weight, and per group their sums and the
      * weight of every edge inside it. */
@@ -82,16 +88,36 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The change in [total] that [move] would make; the layout is left as it was. */
     fun delta(move: Relocate): Double = trial(move) { it }
 
+    private val frozen = problem.constraints.filterIsInstance<Constraint.Frozen>().flatMap { it.groups }.toSet()
+    private val pinned = problem.constraints.filterIsInstance<Constraint.Pinned>()
+
+    /** Whether [node] may move at all: not pinned, not holding a pinned node, not inside or holding frozen code. */
+    fun isMovable(node: String, nodeLevel: Int): Boolean {
+        if (pinned.any { movesPinned(node, nodeLevel, it) }) return false
+        if (frozen.isEmpty()) return true
+        if (chain(parentOf(node, nodeLevel)).any { it in frozen }) return false
+        return nodeLevel == 0 || (node !in frozen && level.keys.none { it in frozen && node in chain(it) })
+    }
+
+    /** Whether nodes may move into [group]: it is not frozen nor inside frozen code. */
+    fun isOpen(group: String): Boolean = frozen.isEmpty() || chain(group).none { it in frozen }
+
     /** Whether [move] keeps every constraint of the problem. */
     fun allows(move: Relocate): Boolean = problem.constraints.all { constraint ->
         when (constraint) {
+            is Constraint.Frozen -> move.nodes.all { isMovable(it, move.level) } && targetIsOpen(move.target)
             is Constraint.Pinned -> move.nodes.none { movesPinned(it, move.level, constraint) }
             // The graph between groups of a level changes only when nodes below that level change parents.
             is Constraint.AcyclicAt -> move.level >= constraint.level || trial(move) { isAcyclicAt(constraint.level) }
         }
     }
 
-    /** Whether the current layout keeps every constraint; pinned nodes trivially do. */
+    private fun targetIsOpen(target: Target): Boolean = when (target) {
+        is Target.Existing -> isOpen(target.id)
+        is Target.New -> targetIsOpen(target.under)
+    }
+
+    /** Whether the current layout keeps every constraint; pinned and frozen nodes trivially do. */
     fun satisfiesConstraints(): Boolean = problem.constraints
         .filterIsInstance<Constraint.AcyclicAt>()
         .all { isAcyclicAt(it.level) }
@@ -172,6 +198,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val id = generateSequence(1) { it + 1 }.map { "new-$it" }.first { it !in level }
             level[id] = targetLevel
             parent[id] = under
+            chains.clear()
             id to created + id
         }
     }
@@ -190,7 +217,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val from = parentOf(node, nodeLevel)
             chain(from).forEach { size.merge(it, -atomCount, Int::plus) }
             addDegrees(node, nodeLevel, from, -1)
-            if (nodeLevel == 0) atomGroup[node] = to else parent[node] = to
+            if (nodeLevel == 0) {
+                atomGroup[node] = to
+            } else {
+                parent[node] = to
+                chains.clear()
+            }
             chain(to).forEach { size.merge(it, atomCount, Int::plus) }
             addDegrees(node, nodeLevel, to, +1)
         }
@@ -223,6 +255,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         groupOut.remove(group)
         groupIn.remove(group)
         inside.remove(group)
+        weightSum.remove(group)
+        chains.clear()
         level.remove(group)
         parent.remove(group)
         size.remove(group)
@@ -231,7 +265,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** The group, its parent, and so on up to the root: index i holds the ancestor at level `level + i`. */
-    private fun chain(group: String): List<String> = generateSequence(group) { parent.getValue(it) }.toList()
+    private fun chain(group: String): List<String> =
+        chains.getOrPut(group) { generateSequence(group) { parent.getValue(it) }.toList() }
 
     private fun atomsUnder(node: String, nodeLevel: Int): List<String> =
         if (nodeLevel == 0) listOf(node) else atoms.filter { node in chain(atomGroup.getValue(it)) }
@@ -243,13 +278,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0) -
             modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                 groupIn.getOrDefault(group, 0L))
-        // Pairs with no weight are dropped, so an overflowed size factor never meets a zero weight (NaN).
-        val pairs = weight[group] ?: return own
-        return own + when (cost.sizeMeasure) {
-            SizeMeasure.LCA -> pairs.values.sum() * cost.edge(groupLevel, groupSize)
-            SizeMeasure.JOINED -> pairs.entries.sumOf { (children, pairWeight) ->
-                val joined = if (groupLevel == 1) 2 else size.getValue(children.first) + size.getValue(children.second)
-                pairWeight * cost.edge(groupLevel, joined)
+        // A zero weight is skipped, so an overflowed size factor never meets it (NaN).
+        val sum = weightSum.getOrDefault(group, 0L)
+        if (sum == 0L) return own
+        return own + when {
+            cost.sizeMeasure == SizeMeasure.LCA -> sum * cost.edge(groupLevel, groupSize)
+            // Below a level-1 group the children are atoms: every pair joins two.
+            groupLevel == 1 -> sum * cost.edge(groupLevel, 2)
+            else -> weight.getValue(group).entries.sumOf { (children, pairWeight) ->
+                pairWeight * cost.edge(groupLevel, size.getValue(children.first) + size.getValue(children.second))
             }
         }
     }
@@ -261,11 +298,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
         for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
-        val children = if (lca == 0) edge.from.atom to edge.to.atom else source[lca - 1] to target[lca - 1]
-        val pairs = weight.getOrPut(target[lca]) { mutableMapOf() }
-        val key = if (children.first <= children.second) children else children.second to children.first
-        val pairWeight = pairs.getOrDefault(key, 0L) + sign.toLong() * edge.weight
-        if (pairWeight == 0L) pairs.remove(key) else pairs[key] = pairWeight
+        weightSum.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
+        // The pairs are needed only for the joined size above level 1.
+        if (lca > 0 && cost.sizeMeasure == SizeMeasure.JOINED) {
+            val children = source[lca - 1] to target[lca - 1]
+            val pairs = weight.getOrPut(target[lca]) { mutableMapOf() }
+            val key = if (children.first <= children.second) children else children.second to children.first
+            val pairWeight = pairs.getOrDefault(key, 0L) + sign.toLong() * edge.weight
+            if (pairWeight == 0L) pairs.remove(key) else pairs[key] = pairWeight
+        }
         // The groups below the LCA on the target's side hold the target but not the source.
         for (i in 0 until lca) {
             val counters = inbound.getOrPut(target[i]) { mutableMapOf() }

@@ -18,12 +18,13 @@ import java.io.File
 data class AnalyzeOptions(
     val projectDir: File,
     val configurations: List<String>,
+    /** Whether `--project` was given, so a saved run's own project may apply when it wasn't. */
+    val projectGiven: Boolean = true,
 )
 
 class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
-    private val projectDir by option("--project", "-p", help = "Root directory of the Gradle project to analyze.")
+    private val projectDir by option("--project", "-p", help = "Root directory of the Gradle project to analyze (default: .).")
         .file(mustExist = true, canBeFile = false)
-        .default(File("."))
 
     private val configurations by option(
         "--configurations",
@@ -31,13 +32,14 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
     ).split(",").default(emptyList())
 
     init {
-        subcommands(TreeCommand(), RecommendCommand(), ExportCommand())
+        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand())
     }
 
     override fun help(context: Context) = "Analyze a Gradle project."
 
     override fun run() {
-        currentContext.findOrSetObject { AnalyzeOptions(projectDir.absoluteFile.normalize(), configurations) }
+        val dir = projectDir ?: File(".")
+        currentContext.findOrSetObject { AnalyzeOptions(dir.absoluteFile.normalize(), configurations, projectDir != null) }
     }
 }
 

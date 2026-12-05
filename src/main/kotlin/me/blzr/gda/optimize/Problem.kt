@@ -23,6 +23,12 @@ sealed interface Constraint {
 
     /** The graph between the groups of [level] stays acyclic. */
     data class AcyclicAt(val level: Int) : Constraint
+
+    /**
+     * Nothing moves into, out of or within these groups, such as vendor or generated code; edges to their atoms still
+     * count.
+     */
+    data class Frozen(val groups: Set<String>) : Constraint
 }
 
 /**
@@ -65,6 +71,7 @@ data class Problem(
                     require(byId.keys.containsAll(constraint.groups)) { "Unknown pinned group" }
                 }
                 is Constraint.AcyclicAt -> require(constraint.level in 1..topLevel) { "No level ${constraint.level}" }
+                is Constraint.Frozen -> require(byId.keys.containsAll(constraint.groups)) { "Unknown frozen group" }
             }
         }
     }

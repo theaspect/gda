@@ -9,6 +9,7 @@
 | `me.blzr.gda.extractor` | `DependencyExtractor` and its init script `gda-init.gradle` (a resource) |
 | `me.blzr.gda.render` | `TreeRenderer`: `BuildModel` → text, a pure function tested without Gradle; `Style` for ANSI colors |
 | `me.blzr.gda.optimize` | The structure optimizer (R020), a general model with no Gradle types: `Problem`, `StructureCost`, `Layout`, `GreedyOptimizer` ([20-STRUCTURE-COST](20-STRUCTURE-COST.md)). No adapter from a real project yet |
+| `me.blzr.gda.structure` | The adapter from a real build to the optimizer (R014): `BytecodeReader` (ASM; nested classes fold into their outer class, references of `$`-generated classes marked), `StructureAdapter` (projects → `Problem` at a `Depth`, frozen projects), `StructureCache` (the read, under `~/.gda/cache`) |
 
 ## Data model
 

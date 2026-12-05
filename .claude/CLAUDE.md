@@ -41,7 +41,7 @@ code shows what; only the spec keeps why.
 ## Safety
 
 **Analyzing a project runs its build scripts** in a Gradle daemon. Run gda only against projects you trust: this
-repository and its fixtures.
+repository, its fixtures, and a private project the user approved for structure runs (2026-12-06).
 
 ## Dependencies
 
