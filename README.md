@@ -71,15 +71,17 @@ The optimizer's cost model is a hypothesis, tuned against expert judgment run by
 
 - **Structure:** modularity per level, interface exposure, and the cost of each module dependency.
 - **Libraries:** the third-party libraries and annotation processors a module would have to add.
-- **Applications:** deployables nothing should depend on, the classes and entry points they drag in, and runtimes
-  packaging another application.
+- **Applications:** deployables nothing should depend on, the classes, beans and entry points they drag in, and
+  runtimes packaging another application. A new module has a price of its own.
 - **Fixed users:** tests as users that never move (a class's own unit test moves with it), and classes other
-  projects use (pinned).
+  projects use (pinned). Uses of inlined constants, which the bytecode can't show, are read from the sources.
 - **Vendor boundaries:** core code depends on no vendor, and one vendor on no other. Penalties, not bans.
 - **API modules:** they hold contracts only.
 - **Change history:** how often each class changes, times the test suites a change reruns. The metric is
   pluggable: commits or line churn.
 - **Team ownership:** commits to a module by teams other than its main one.
+- **Change coupling:** classes that change together in commits but sit in different modules.
+- **Feature scatter:** modules one task touches, by the task ids in commit messages.
 - **Planned consumers:** another service taking some classes as a library. The cost counts:
   - what that library would carry;
   - applications on the consumer's classpath;
@@ -103,7 +105,23 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 | `vendorMisplaced`, `vendorCrossings` | classes outside their vendor's modules; references crossing a vendor bound |
 | `contractsMisplaced` | non-contracts in API modules, contracts outside them |
 | `teamForeignShare` | % of commits to a module by a team other than its main one |
+| `coChangeSplitShare` | % of classes' joint commits that span two modules (hidden coupling) |
+| `taskModules` | modules an average task touches |
 | `consumer.<name>.*` | what a planned consumer reaches, outside its allowed modules, can't load |
+
+## What a report shows besides the moves
+
+- **Triage:** which moves earlier assessments judged already, how many judged moves the run keeps or drops, and why
+  each dropped one went: past the move budget, a term fighting it, or gone.
+- **Net result:** where classes end against where they started, chains of moves collapsed.
+- **Risks on each move:** fix commits on the moved classes, and classes that look others up at runtime.
+- **Declared and used project dependencies:** declared but unused, used but not declared.
+- **Tables:** each mapped table, its entity's module, and the modules with a repository or query on it.
+- **Copies:** inside the build, and in a sibling project.
+- **Classes to split:** the most constructor dependencies, and method groups that share nothing (LCOM4).
+- **Package cycles** inside modules.
+- **Knowledge per module:** authors, the top author's share, and the bus factor.
+- **Vendor boundaries** and **dead-code candidates**.
 
 ## Commands
 
