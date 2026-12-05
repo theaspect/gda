@@ -47,6 +47,35 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R021, R022: tuning the change-coupling weight on the triage counts (2026-12-06)
+
+**Setup.** The private build, the sibling service as a consumer as it is today, teams, and change coupling (D071).
+R021: `coChangeWeight` 10. R022: 2, everything else equal. Both compared with the 20 verdicts of R016 through the
+triage file (D072).
+
+**Facts.**
+
+| | R021 (10) | R022 (2) |
+| --- | --- | --- |
+| Agree kept | 6 of 13 | 12 of 13 |
+| Partly kept | 5 of 6 | 6 of 6 |
+| Disagree dropped | 0 of 1 | 0 of 1 |
+| Moves left to assess | 8 | 1 |
+| `coChangeSplitShare` after the moves (47.5 % before) | 46.8 % | 52.0 % |
+| `moduleArcs` (137 before) | 142 | 149 |
+| `teamForeignShare` (36.1 % before) | 35.0 % | 31.7 % |
+| `vendorMisplaced` (690 before) | 650 | 625 |
+
+**Conclusions.**
+
+- At 2 the term no longer holds back the moves judged right; at 10 it held back seven of them.
+- Those agreed moves split pairs of classes that change together: hidden coupling rises (47.5 → 52.0 %) while vendor
+  and team bounds improve. The two signals disagree here. Either the earlier assessment didn't weigh joint changes,
+  or the joint changes follow from the classes sitting in the wrong module, and would stop once they move. An
+  assessment of the moves with their co-change partners named decides it; until then 2 is the setting that doesn't
+  overrule judged moves.
+- The one disagreed move stays at both settings: no weight here fixes it (a model gap or a missing pin).
+
 ## S003: dropped recommendations as a signal, expected and actual (2026-12-06)
 
 **Expected:** effort **S** (the triage keys exist; a set difference and a table); value **high** (the user: a
