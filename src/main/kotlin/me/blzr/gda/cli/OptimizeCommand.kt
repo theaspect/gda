@@ -16,6 +16,7 @@ import me.blzr.gda.optimize.ScoredMove
 import me.blzr.gda.structure.BytecodeReader
 import me.blzr.gda.structure.DeadCode
 import me.blzr.gda.structure.Depth
+import me.blzr.gda.optimize.Metrics
 import me.blzr.gda.structure.MoveReport
 import me.blzr.gda.structure.StructureAdapter
 import me.blzr.gda.structure.StructureCache
@@ -48,6 +49,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     private val resume by option("--resume", help = "Continue from the run's checkpoint instead of starting over.").flag()
 
     private val refresh by option("--refresh", help = "Read the project again instead of using the cached read.").flag()
+
+    private val metrics by option(
+        "--metrics",
+        help = "Only count plain metrics of the build as it is (D070) and write them next to --config, as <name>.metrics.properties.",
+    ).flag()
+
+    private val baseline by option("--baseline", help = "Metrics written earlier (say, on main), to compare with.")
+        .file(mustExist = true, canBeDir = false)
 
     override fun help(context: Context) =
         "Recommend class moves between modules (and packages) that make the structure cheaper. Compiles the projects."
@@ -113,6 +122,18 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
+        if (metrics) {
+            val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
+            val values = Metrics.compute(me.blzr.gda.optimize.Layout(problem, run.cost), moduleLevel)
+            val before = baseline?.let { file ->
+                java.util.Properties().apply { file.reader().use(::load) }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it).trim().toDouble() } }
+            }
+            echo(Metrics.table(before ?: emptyMap(), values, "Baseline", "Now"))
+            val out = config?.let { java.io.File(it.absoluteFile.parentFile, "${it.nameWithoutExtension}.metrics.properties") }
+            out?.writeText(values.entries.joinToString("\n", postfix = "\n") { (key, value) -> "$key = ${Metrics.format(value)}" })
+            out?.let { echo("Metrics: $it") }
+            return
+        }
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +
                 "(${structure.references} references); read in ${clock.elapsedNow()}",

@@ -2,6 +2,7 @@ package me.blzr.gda.structure
 
 import me.blzr.gda.optimize.CostFunction
 import me.blzr.gda.optimize.Layout
+import me.blzr.gda.optimize.Metrics
 import me.blzr.gda.optimize.Problem
 import me.blzr.gda.optimize.Result
 import me.blzr.gda.optimize.ScoredMove
@@ -44,6 +45,7 @@ object MoveReport {
         val vendorSection = if (vendors.isEmpty) "" else VendorReport.build(problem, vendors) { layout.ancestorOf(it, moduleLevel) }
         val sections = mutableListOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
+        val metricsBefore = Metrics.compute(layout, moduleLevel)
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -57,6 +59,12 @@ object MoveReport {
             appendLine("| ${i + 1} | ${what(move, atoms)} | ${source(move)} | ${target(move)} | ${number(move.delta)} |")
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter)
         }
+        appendLine()
+        appendLine("## Metrics")
+        appendLine()
+        appendLine("Plain counts, no weights (D070), before and after all the moves above.")
+        appendLine()
+        append(Metrics.table(metricsBefore, Metrics.compute(layout, moduleLevel)))
         appendLine()
         append(consumerSection(problem, reachedBefore, consumerReach(layout, problem, moduleLevel)))
         append(vendorSection)

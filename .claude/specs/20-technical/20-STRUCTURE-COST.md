@@ -332,6 +332,8 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   `consumerApplicationWeight` per application in its reach, however indirect (D067). `consumer.<name>.modules`
   (published) with `consumerOutsideWeight`, and `consumer.<name>.copies` for the classes it copied (D068);
   `consumer.<name>.forbid` with `consumerForbiddenWeight` for the classes it can't load (D069).
+- **Metrics** (D070): plain counts with no weights, for comparing a build before and after a pull request:
+  `optimize --metrics [--baseline <file>]`, and a before/after table in every report.
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of a shared library as an
   artifact (R002).
 

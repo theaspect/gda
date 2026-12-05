@@ -1,0 +1,158 @@
+package me.blzr.gda.optimize
+
+import java.util.Locale
+
+/**
+ * Plain counts that compare two layouts, such as a build before and after a pull request (D070): no weights, so a
+ * reviewer can check each by hand. Computed from the layout alone, whatever the cost function.
+ */
+object Metrics {
+    /** Each metric's name and what it counts, in report order. */
+    val DESCRIPTIONS = linkedMapOf(
+        "modules" to "modules holding classes",
+        "moduleArcs" to "module dependencies the class references imply",
+        "maxDepth" to "the longest chain of module dependencies",
+        "suitesPerChange" to "test suites an average change reruns (by the change history)",
+        "appDragged" to "classes the applications get from modules they depend on",
+        "appForeignEntries" to "entry points the applications get from those modules",
+        "appArcs" to "dependencies on an application",
+        "vendorMisplaced" to "classes outside their vendor's modules",
+        "vendorCrossings" to "references crossing a vendor bound",
+        "contractsMisplaced" to "non-contracts in api modules, contracts outside them",
+        "teamForeignShare" to "% of commits to a module by a team other than its main one",
+    )
+
+    fun compute(layout: Layout, moduleLevel: Int): Map<String, Double> {
+        val problem = layout.problem
+        val moduleOf = HashMap<String, String>().apply { for (atom in problem.atoms.keys) put(atom, layout.ancestorOf(atom, moduleLevel)) }
+        val sizes = moduleOf.values.groupingBy { it }.eachCount()
+        val apps = problem.applications
+        val consumers = apps?.consumers.orEmpty()
+        val arcs = problem.edges.map { moduleOf.getValue(it.from.atom) to moduleOf.getValue(it.to.atom) }.filter { it.first != it.second }.toSet()
+        // Tests' uses are dependencies too; a planned consumer's aren't the build's.
+        val useArcs = problem.externalUses.filter { it.group !in consumers }
+            .map { it.group to moduleOf.getValue(it.atom) }.filter { it.first != it.second }.toSet()
+        val next = arcs.groupBy({ it.first }, { it.second })
+        val result = linkedMapOf<String, Double>()
+        result["modules"] = sizes.size.toDouble()
+        result["moduleArcs"] = arcs.size.toDouble()
+        result["maxDepth"] = maxDepth(next).toDouble()
+
+        problem.changes?.let { changes ->
+            val sums = HashMap<String, Long>()
+            for ((atom, frequency) in changes.frequency) if (atom in moduleOf) sums.merge(moduleOf.getValue(atom), frequency.toLong(), Long::plus)
+            val dependents = (arcs + useArcs).groupBy({ it.second }, { it.first })
+            val total = sums.values.sum()
+            val weighted = sums.entries.sumOf { (module, sum) -> sum * reach(module, dependents).count { it in changes.testGroups } }
+            if (total > 0) result["suitesPerChange"] = weighted.toDouble() / total
+        }
+
+        if (apps != null) {
+            var dragged = 0L
+            var foreign = 0
+            for (app in apps.groups - consumers) {
+                val own = apps.own(app)
+                val reached = own.flatMap { reach(it, next) }.toSet() - own
+                dragged += reached.sumOf { sizes[it] ?: 0 }
+                foreign += apps.entryPoints.count { moduleOf[it] in reached }
+            }
+            result["appDragged"] = dragged.toDouble()
+            result["appForeignEntries"] = foreign.toDouble()
+            result["appArcs"] = arcs.count { it.second in apps.groups && it !in apps.wraps }.toDouble()
+            val original = problem.groups.map { it.id }.toSet()
+            for (consumer in consumers) {
+                val name = consumer.substringAfter(':')
+                val seeds = problem.externalUses.filter { it.group == consumer }.map { moduleOf.getValue(it.atom) }.toSet()
+                val reached = seeds.flatMap { reach(it, next) }.toSet()
+                val allowed = apps.consumerModules[consumer]
+                val cannot = apps.consumerForbidden[consumer].orEmpty()
+                result["consumer.$name.classes"] = reached.sumOf { sizes[it] ?: 0 }.toDouble()
+                result["consumer.$name.outside"] =
+                    if (allowed == null) 0.0 else reached.filter { it !in allowed && it in original }.sumOf { sizes[it] ?: 0 }.toDouble()
+                result["consumer.$name.cantLoad"] = cannot.count { moduleOf[it] in reached }.toDouble()
+                result["consumer.$name.applications"] = reached.count { it in apps.groups }.toDouble()
+            }
+        }
+
+        problem.labels?.let { labels ->
+            val members = moduleOf.entries.groupBy({ it.value }, { it.key })
+            fun groupLabels(module: String): Set<String> = labels.groupLabels[module]
+                ?: members[module].orEmpty().map { labels.atomLabels[it].orEmpty() }.reduceOrNull { a, b -> a intersect b }.orEmpty()
+            val cache = HashMap<String, Set<String>>()
+            fun labelsOf(module: String) = cache.getOrPut(module) { groupLabels(module) }
+            result["vendorMisplaced"] = moduleOf.count { (atom, module) ->
+                !labels.belongs(labelsOf(module), labels.atomLabels[atom].orEmpty())
+            }.toDouble()
+            result["vendorCrossings"] = problem.edges.filter {
+                val from = moduleOf.getValue(it.from.atom)
+                val to = moduleOf.getValue(it.to.atom)
+                from != to && !labels.mayDepend(labelsOf(from), labelsOf(to))
+            }.sumOf { it.weight.toLong() }.toDouble()
+        }
+
+        problem.contracts?.let { contracts ->
+            result["contractsMisplaced"] = moduleOf.count { (atom, module) -> contracts.misplaced(atom, module) }.toDouble()
+        }
+
+        problem.teams?.let { teams ->
+            val sums = HashMap<String, HashMap<String, Long>>()
+            for ((atom, owners) in teams.atomTeams) {
+                val module = moduleOf[atom] ?: continue
+                for ((team, commits) in owners) sums.getOrPut(module) { HashMap() }.merge(team, commits.toLong(), Long::plus)
+            }
+            val total = sums.values.sumOf { it.values.sum() }
+            val foreign = sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0L) }
+            if (total > 0) result["teamForeignShare"] = 100.0 * foreign / total
+        }
+        return result
+    }
+
+    /** [from] and everything it reaches through [next]. */
+    private fun reach(from: String, next: Map<String, List<String>>): Set<String> {
+        val seen = hashSetOf(from)
+        val queue = ArrayDeque(listOf(from))
+        while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
+        return seen
+    }
+
+    /** The most arcs on one path; a cycle, which an acyclic layout never has, counts each module once. */
+    private fun maxDepth(next: Map<String, List<String>>): Int {
+        val depth = HashMap<String, Int>()
+        val onPath = HashSet<String>()
+        fun visit(node: String): Int {
+            depth[node]?.let { return it }
+            if (!onPath.add(node)) return 0
+            val d = next[node].orEmpty().maxOfOrNull { visit(it) + 1 } ?: 0
+            onPath.remove(node)
+            depth[node] = d
+            return d
+        }
+        return next.keys.maxOfOrNull(::visit) ?: 0
+    }
+
+    fun format(value: Double): String =
+        if (value == Math.rint(value) && kotlin.math.abs(value) < 1e15) "%d".format(Locale.ROOT, value.toLong())
+        else "%.2f".format(Locale.ROOT, value)
+
+    /** A Markdown table of [before] and [after], with the change. */
+    fun table(before: Map<String, Double>, after: Map<String, Double>, beforeLabel: String = "Before", afterLabel: String = "After"): String =
+        buildString {
+            appendLine("| Metric | $beforeLabel | $afterLabel | Change | What it counts |")
+            appendLine("| --- | --- | --- | --- | --- |")
+            for (key in (before.keys + after.keys).distinct()) {
+                val b = before[key]
+                val a = after[key]
+                val change = if (a != null && b != null) (a - b).let { (if (it > 0) "+" else "") + format(it) } else ""
+                val what = DESCRIPTIONS[key] ?: consumerDescription(key)
+                appendLine("| $key | ${b?.let(::format) ?: ""} | ${a?.let(::format) ?: ""} | $change | $what |")
+            }
+        }
+
+    private fun consumerDescription(key: String) = when (key.substringAfterLast('.')) {
+        "classes" -> "classes the planned consumer reaches"
+        "outside" -> "of them, in existing modules it doesn't take"
+        "cantLoad" -> "of them, classes it can't load"
+        "applications" -> "applications it reaches"
+        else -> ""
+    }
+}
