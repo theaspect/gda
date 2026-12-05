@@ -47,6 +47,37 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R021 assessed: 4 Agree, 2 Partly, 2 Disagree on the 8 new moves (2026-12-06)
+
+**Setup.** An agent with the target's context judged only the moves the triage file didn't know (8 of 20; the other
+12 carried R016's verdicts). It was asked to judge the new terms' weights too.
+
+**Facts.**
+
+- 4 Agree (three moves of one feature's upload classes into their only application; a small holder into its
+  vendor module), 2 Partly, 2 Disagree. Two new candidate pull requests.
+- **Team weight (20): about right.** Neutral in five of the eight moves (between modules the same team leads);
+  where it mattered it agreed with the vendor term and never decided a move alone.
+- **Change-coupling weight (10): too strong**, for two reasons:
+  - one package moves at a time, so a move pays for splitting sibling packages that would rejoin once the group
+    moved;
+  - **gda counted a file pair's joint commits once per class pair**: a file holding several classes multiplied
+    them.
+- One Disagree doesn't compile. A class holding constants *and* code moved away from users of its inlined
+  constants. D060 pins only constants-only classes, and the bytecode doesn't show inlined uses.
+- The other Disagree folds a cohesive data-access library into a widely used one, dragging its beans onto every
+  application. It was driven by merging away arcs (at 3 per dragged class, beans are cheap).
+- The triage harvest linked a verdict to a finding its reason only mentioned.
+
+**Conclusions.**
+
+- Fixed in gda: a file pair's commits are now shared among its class pairs; a verdict's finding is its explicit
+  `Finding:` mark only.
+- Configuration for the next run: pin the two classes the wrong moves carried, freeze the cohesive library.
+- Queued in the plan: inlined constants read from the sources for classes that also hold code; a class's team
+  counts shared among its file's classes (the same multiplication); beans dragged onto applications priced above
+  plain classes.
+
 ## R021, R022: tuning the change-coupling weight on the triage counts (2026-12-06)
 
 **Setup.** The private build, the sibling service as a consumer as it is today, teams, and change coupling (D071).
