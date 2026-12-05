@@ -4,5 +4,6 @@
 | --- | --- | --- |
 | [10-product/10-REQUIREMENTS.md](10-product/10-REQUIREMENTS.md) | Capabilities R001–R019, their status, the milestone roadmap | planning a slice; deciding whether something is in scope |
 | [20-technical/10-ARCHITECTURE.md](20-technical/10-ARCHITECTURE.md) | Packages, the data model, how extraction works through the Tooling API, known pitfalls | changing the extractor, the model or the CLI |
+| [20-technical/20-STRUCTURE-COST.md](20-technical/20-STRUCTURE-COST.md) | The structure cost model: groups, the cost function, its parameters, open questions | working on structure optimization (R020) |
 | [30-testing/10-FIXTURES.md](30-testing/10-FIXTURES.md) | Fixture builds, the `dep-tree` layout and its expected graph | writing a test or a new fixture |
 | [50-decisions/10-DECISIONS.md](50-decisions/10-DECISIONS.md) | Decisions D001+, each with its rationale and the rejected alternative | before reversing or "simplifying" a choice |

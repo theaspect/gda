@@ -56,6 +56,7 @@ round-trips into the same model.
 | R015 | **Merge and extract recommendations.** Merge projects whose dependency sets overlap heavily; move code used by only one project into it. | M002 |
 | R016 | **Method-level call graph** across project boundaries. | M003 |
 | R017 | **Fine-grained extract and inline recommendations** from the call graph. | M003 |
+| R020 | **Structure cost and moves.** Score how classes are grouped into packages and modules with a configurable cost function ([20-STRUCTURE-COST](../20-technical/20-STRUCTURE-COST.md)), and recommend class moves that lower it. | M002 |
 
 ## Out of scope
 
