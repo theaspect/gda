@@ -41,12 +41,12 @@ target (CLAUDE.md, Safety).
 | K6 Copies inside the build | Same source path in several modules | S / medium | S / medium: 22 files, 1 identical | D077, S004 |
 | K5 Runtime lookups (bytecode) | Classes finding classes or beans at runtime | S / medium | S / low on the real target: 5 bean lookups, no `Class.forName` | D079 |
 | K4 Package cycles (bytecode) | Packages of a module in a reference loop | S / medium | see S004 | D080 |
-| A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | S / pending the next run with specs | D072 |
-| A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | S / pending the next run | D081 |
-| K1 Cohesion inside a class (bytecode) | Classes whose method groups share nothing (LCOM4) | M / high | S (the reader keeps member references) / see the next run | D082 |
+| A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | S / high: eleven drops sorted into five reasons (R031) | D072 |
+| A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | S / high: 25 module pairs (R031) | D081 |
+| K1 Cohesion inside a class (bytecode) | Classes whose method groups share nothing (LCOM4) | M / high | S / medium after filtering generated code and controllers; unassessed | D082 |
 | C2 What triggers CI | Workflow path filters | S / medium | S, no code / medium: no path filters; CI seeds Gradle's build cache, so unchanged modules' tests come from cache and the rebuild cost holds for CI too | — |
-| B1 Declared vs used project dependencies | From the build files and the main bytecode | M / high | S (build files read directly) / see the next run | D083 |
-| S1 Table ownership (sources) | Each table's entity module and the modules reaching it | M / high | S (sources, no migrations needed) / see the next run | D084 |
+| B1 Declared vs used project dependencies | From the build files and the main bytecode | M / high | S / medium–high: 22 unused, 30 undeclared (R031) | D083 |
+| S1 Table ownership (sources) | Each table's entity module and the modules reaching it | M / high | S / high: 26 of 80 tables reached from more than one module (R031) | D084 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -103,7 +103,8 @@ target (CLAUDE.md, Safety).
 | Q4 | See test fixtures extending a moved class, Kotlin `internal` across the new bound, re-exports through a removed module's `api(...)` | Ready findings needed extra steps for each (R016) | M / medium |
 | Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual S / high (S005) |
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
-| Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium → done (D085); actual: next run |
+| Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium → built (D085); actual S / negative at 20: it fought agreed moves (journal R030–R032) |
+| Q9 | Price only beans an application doesn't use | A bean moved from an application into a library it depends on stays in its context; only beans reaching applications that never call them hurt | M / medium: class-level reach per application, as foreign entry points |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 
 ## Next: capabilities
