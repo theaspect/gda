@@ -20,7 +20,8 @@ data class Libraries(
     /** Each existing group's own classpath (libraries, transitively resolved). */
     val groupProvides: Map<String, Set<String>> = emptyMap(),
 ) {
-    private val closures = HashMap<String, Set<String>>()
+    // Concurrent: layouts on several threads share one problem, and so this cache.
+    private val closures = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
 
     /** [artifact] and every library it depends on, transitively. */
     fun closure(artifact: String): Set<String> = closures.getOrPut(artifact) {

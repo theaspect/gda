@@ -34,6 +34,10 @@ data class RunConfig(
     val pinEntryPoints: Boolean = true,
     /** Modules that are applications (nothing should depend on them); empty: the deployable projects. */
     val applications: List<String> = emptyList(),
+    /** `A>B`: application A packages application B (the same service in another runtime). */
+    val wraps: Set<Pair<String, String>> = emptySet(),
+    /** Threads evaluating candidate moves; 0: one per processor. */
+    val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
 ) {
     /** Every setting, one `key = value` per line, in the file's own format. */
@@ -55,6 +59,8 @@ data class RunConfig(
         add("entry.classes = ${entry.classes.sorted().joinToString(",")}")
         add("pinEntryPoints = $pinEntryPoints")
         add("applications = ${applications.joinToString(",")}")
+        add("wraps = ${wraps.joinToString(",") { "${it.first}>${it.second}" }}")
+        add("threads = $threads")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -103,7 +109,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -122,6 +128,8 @@ data class RunConfig(
                 skipGenerated = text("skipGenerated")?.toBooleanStrict() ?: true,
                 pinEntryPoints = text("pinEntryPoints")?.toBooleanStrict() ?: true,
                 applications = list(text("applications")),
+                wraps = list(text("wraps")).map { it.substringBefore('>').trim() to it.substringAfter('>').trim() }.toSet(),
+                threads = text("threads")?.toInt() ?: 0,
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),

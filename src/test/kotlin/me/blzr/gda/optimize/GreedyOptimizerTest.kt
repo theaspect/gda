@@ -262,6 +262,21 @@ class GreedyOptimizerTest {
     }
 
     @Test
+    fun `chooses the same moves on several threads as on one`() {
+        for (seed in 1L..3L) {
+            val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 5, scrambled = 10,
+                seed = seed, crossEdges = 3, sizeSpread = 2, siblingEdges = 2)
+            val cost = StructureCost(dependencyWeight = 20.0)
+
+            val one = GreedyOptimizer(threads = 1).optimize(planted.problem, cost)
+            val four = GreedyOptimizer(threads = 4).optimize(planted.problem, cost)
+
+            assertEquals(one.moves.map { it.move }, four.moves.map { it.move })
+            assertEquals(one.endCost, four.endCost, 1e-9 * abs(one.endCost))
+        }
+    }
+
+    @Test
     fun `verifies the incremental cost against a recount every few moves`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 3)
 

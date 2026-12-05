@@ -70,6 +70,8 @@ object StructureAdapter {
         entryPoints: EntryPoints? = null,
         /** Modules that are applications; null: the deployable projects (application or war plugin, Grails). */
         applications: Set<String>? = null,
+        /** (A, B): application A packages application B. */
+        wraps: Set<Pair<String, String>> = emptySet(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -184,7 +186,7 @@ object StructureAdapter {
         val applicationModules = applications ?: projects.filter { it.deployable }.map { it.path }.toSet()
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
         val applicationModel = if (applicationModules.isEmpty()) null
-        else Applications(moduleLevel, applicationModules, entryAtoms)
+        else Applications(moduleLevel, applicationModules, entryAtoms, wraps)
         val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }

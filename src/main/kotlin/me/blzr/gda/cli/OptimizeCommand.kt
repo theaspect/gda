@@ -84,6 +84,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
+            run.wraps,
         )
         val problem = structure.problem
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
@@ -104,6 +105,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             resumeFrom = resumed,
             onMove = { moves -> if (run.checkpointEvery > 0 && moves.size % run.checkpointEvery == 0) Checkpoint.save(checkpoint, moves) },
             verifyEvery = run.verifyEvery,
+            threads = run.threads.takeIf { it > 0 } ?: Runtime.getRuntime().availableProcessors(),
         )
         val result = optimizer.optimize(problem, run.cost)
         if (run.checkpointEvery > 0) Checkpoint.save(checkpoint, result.moves.map { it.move })

@@ -197,6 +197,24 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges nothing for an application packaging another`() {
+        // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
+        val problem = problem {
+            group("svc") { group("ps") { atoms("S", "C") } }
+            group("lambda") { group("pl") { atoms("H") } }
+            edge("H", "S")
+        }
+        val apps = Applications(2, setOf("svc", "lambda"), entryPoints = setOf("C"))
+        val cost = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            applicationArcWeight = 1000.0, foreignEntryWeight = 50.0)
+
+        assertEquals(1050.0, Layout(problem.copy(applications = apps), cost).total)
+        val wrapped = Layout(problem.copy(applications = apps.copy(wraps = setOf("lambda" to "svc"))), cost)
+        assertEquals(0.0, wrapped.total)
+        assertEquals(wrapped.costFromScratch(), wrapped.total)
+    }
+
+    @Test
     fun `charges every atom and non-empty group`() {
         // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
         assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)

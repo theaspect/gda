@@ -40,7 +40,19 @@ sealed interface Constraint {
  * application depending on their group, transitively, gets them scanned into its context: the cost prices each such
  * foreign entry point (the user: a backup endpoint would land in `:svc` with `:lib-dump` folded into `:admin-svc`).
  */
-data class Applications(val level: Int, val groups: Set<String>, val entryPoints: Set<String> = emptySet())
+data class Applications(
+    val level: Int,
+    val groups: Set<String>,
+    val entryPoints: Set<String> = emptySet(),
+    /**
+     * (A, B): application A packages application B (the same service in another runtime): A depending on B costs
+     * nothing, and B's entry points are A's own.
+     */
+    val wraps: Set<Pair<String, String>> = emptySet(),
+) {
+    /** The groups whose entry points [app] owns: itself and what it wraps. */
+    fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }
+}
 
 /**
  * Labeled parts, such as vendors, at the groups of [level]; the cost prices crossing them (no ban, Q36). An atom with

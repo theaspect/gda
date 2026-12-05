@@ -73,11 +73,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         var total = 0
         for (app in apps.groups) {
             if (app !in level) continue
+            val own = apps.own(app)
             val seen = hashSetOf(app)
             val queue = ArrayDeque(listOf(app))
             while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                 queue += to
-                total += counts[to] ?: 0
+                if (to !in own) total += counts[to] ?: 0
             }
         }
         return total
@@ -315,16 +316,17 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         applications?.let { apps ->
             val moduleArcs = edges.map { chain(atomGroup.getValue(it.from.atom))[apps.level - 1] to chain(atomGroup.getValue(it.to.atom))[apps.level - 1] }
                 .filter { (from, to) -> from != to }.toSet()
-            result += cost.applicationArc() * moduleArcs.count { (_, to) -> to in apps.groups }
+            result += cost.applicationArc() * moduleArcs.count { arc -> arc.second in apps.groups && arc !in apps.wraps }
             val counts = apps.entryPoints.filter { it in atomGroup }.groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount()
             val next = moduleArcs.groupBy({ it.first }, { it.second })
             var foreign = 0
             for (app in apps.groups.filter { it in level }) {
+                val own = apps.own(app)
                 val seen = mutableSetOf(app)
                 val queue = ArrayDeque(listOf(app))
                 while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                     queue += to
-                    foreign += counts[to] ?: 0
+                    if (to !in own) foreign += counts[to] ?: 0
                 }
             }
             result += cost.foreignEntry() * foreign
@@ -528,7 +530,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         applications?.let { apps ->
             val from = source[apps.level - 1]
             val to = target[apps.level - 1]
-            if (from != to && to in apps.groups) {
+            if (from != to && to in apps.groups && (from to to) !in apps.wraps) {
                 val key = from to to
                 val weight = applicationArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
                 if (weight == 0L) applicationArcWeight.remove(key) else applicationArcWeight[key] = weight
