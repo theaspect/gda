@@ -34,13 +34,14 @@ target (CLAUDE.md, Safety).
 | Plain metrics | Counts to compare a build before and after a pull request | — | — | D070 |
 | G0 Change coupling (git) | Classes changed together across modules: hidden coupling | S / high: reuses the history already read; finds coupling the references don't show | S (as expected) / not yet known: 8 of 20 moves change, partly against moves an assessment agreed with; 47.5 % of joint changes cross a module bound | D071, S001 |
 | A1 Triage file | Moves judged once are skipped while their sources stay the same | S / high: agents reread the same moves run after run (R014→R016 shared most) | S / high: on its first reuse, 12 of R021's 20 moves were judged already (from R016) | D072, S002 |
-| G1 Feature scatter (git) | Modules one task's commits touch: features cut by module bounds | S / high: the same log plus a regex | see S004 | D073, S004 |
-| G2 Fix density (git) | Fix commits on each move's classes: a risk to check | S / medium: ranks, doesn't change moves | see S004 | D074, S004 |
-| G3 Knowledge per module (git) | Authors per module; bus factor | S / medium: a risk report, not a move | see S004 | D076, S004 |
-| K2 Constructor dependencies (bytecode) | Classes injecting the most collaborators | S / medium | see S004 | D077, S004 |
-| K6 Copies inside the build | Same source path in several modules | S / medium | see S004 | D077, S004 |
+| G1 Feature scatter (git) | Modules one task's commits touch: features cut by module bounds | S / high: the same log plus a regex | S / low as a weight at 20, medium as a metric (2.88 modules per task) | D073, S004 |
+| G2 Fix density (git) | Fix commits on each move's classes: a risk to check | S / medium: ranks, doesn't change moves | S / medium: 7 of 20 moves flagged | D074, S004 |
+| G3 Knowledge per module (git) | Authors per module; bus factor | S / medium: a risk report, not a move | S / medium: 22 modules with bus factor 1 | D076, S004 |
+| K2 Constructor dependencies (bytecode) | Classes injecting the most collaborators | S / medium | S / medium: four classes with 28–41 | D077, S004 |
+| K6 Copies inside the build | Same source path in several modules | S / medium | S / medium: 22 files, 1 identical | D077, S004 |
 | K5 Runtime lookups (bytecode) | Classes finding classes or beans at runtime | S / medium | S / low on the real target: 5 bean lookups, no `Class.forName` | D079 |
 | K4 Package cycles (bytecode) | Packages of a module in a reference loop | S / medium | see S004 | D080 |
+| A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | see D072 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -99,7 +100,7 @@ target (CLAUDE.md, Safety).
 | Q2 | ~~A constants-only class travels with its package or file~~ done with Q6 (D075) | Pinning it (D060) leaves inlined constants behind: the moves don't compile (R016) | S / high: turns non-compiling findings into ready ones |
 | Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high → `newModuleWeight` (D078); actual: see S006 |
 | Q4 | See test fixtures extending a moved class, Kotlin `internal` across the new bound, re-exports through a removed module's `api(...)` | Ready findings needed extra steps for each (R016) | M / medium |
-| Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual: see S005 |
+| Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual S / high (S005) |
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
 | Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting |

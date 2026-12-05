@@ -47,6 +47,68 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R023–R028: the co-change fix, tuning by the assessment, inlined constants, the move budget (2026-12-06)
+
+**Setup.** The private build, one change per run against the previous one:
+
+- R023: R021 with the co-change fix (D071 amended);
+- R024: plus R021's assessment, two pins and one frozen library;
+- R025: plus inlined constants from the sources (D075);
+- R026: `coChangeWeight` 3 instead of 10;
+- R027: plus `featureScatterWeight` 20 (D073);
+- R028: R026 with 40 moves instead of 20.
+
+**Facts** (triage counts against the 28 judged moves of R016 and R021).
+
+| Run | Agree kept | Partly kept | Disagree dropped | New moves |
+| --- | --- | --- | --- | --- |
+| R023 | 9 of 17 | 8 of 8 | 1 of 3 | 1 |
+| R024 | 9 of 17 | 7 of 8 | 2 of 3 | 3 |
+| R025 | 9 of 17 | 4 of 8 | 2 of 3 | 6 |
+| R026 | 9 of 17 | 4 of 8 | 2 of 3 | 6 |
+| R027 | 9 of 17 | 3 of 8 | 2 of 3 | 7 |
+| R028 (40 moves) | **13 of 17** | 4 of 8 | 2 of 3 | — |
+
+- R024's pins and frozen library removed one more disagreed move, as the assessment predicted.
+- R025 read 2709 uses of inlined constants. Three moves R016 judged *Partly* because they left constants behind
+  are gone. Their packages now move together with their constant holders, under new keys.
+- R026: co-change at 3 or 10 changes nothing in the counts any more, once the fix shares a file pair's commits.
+- R027: 318 tasks; an average task touches **2.88 modules**. At weight 20 the term moved nothing towards tasks
+  (2.88 → 2.99 after the moves).
+- R028: with 40 moves, four of the eight "dropped" agreed moves come back after move 20.
+
+**Conclusions.**
+
+- **A dropped judged move is partly the budget, not the weights.** New moves (copies, upload classes, constants)
+  take the first 20 places the agreed vendor moves held before. The triage file needs each move's spec, so a
+  report can re-evaluate a dropped move on the final layout: still wanted (past the budget), or now unwanted
+  (a term fights it).
+- Inlined constants: the expected effect. Moves that didn't compile are replaced by whole moves.
+- Feature scatter at 20 is too weak to act; as a metric, 2.88 modules per task is itself a finding about the build.
+
+## S004: signals from commit messages and the bytecode, expected and actual (2026-12-06)
+
+| Item | Expected | Actual effort | Actual value |
+| --- | --- | --- | --- |
+| G1 feature scatter (D073) | S / high | S (~120 lines with tests) | **low as a weight at 20** (R027 moved nothing towards tasks); medium as a metric: 2.88 modules per task |
+| G2 fix density (D074) | S / medium | S | medium: 7 of R027's 20 moves carry fixed classes, one with 31 fix commits |
+| G3 knowledge per module (D076) | S / medium | S | medium: 22 modules where one person made more than half of the commits in 180 days |
+| K2 constructor dependencies (D077) | S / medium | S | medium: four classes inject 28–41 classes each, the split candidates |
+| K4 package cycles (D080) | S / medium | S | not measured yet (the section reached the build after R028) |
+| K5 runtime lookups (D079) | S / medium | S | low on this target: 5 bean lookups, no `Class.forName` |
+| K6 copies inside the build (D077) | S / medium | S | medium: 22 files at the same path in several modules, 1 identical |
+
+**Conclusions.** The S estimates held. Value was overestimated for the two weights tried on intuition (feature
+scatter, and co-change before it): a signal that reads well as a metric doesn't necessarily steer moves. The report
+sections are worth more than their weights so far.
+
+## S005: inlined constants from the sources, expected and actual (2026-12-06)
+
+**Expected:** S / high (moves leaving constants behind don't compile; R016 and R021 both had one).
+**Actual:** S (~110 lines with a test); high. 2709 uses read on the real build; the three moves that left constants
+behind are replaced by moves carrying them. Whether the new moves compile is for their assessment and a worktree
+check (plan P1).
+
 ## R021 assessed: 4 Agree, 2 Partly, 2 Disagree on the 8 new moves (2026-12-06)
 
 **Setup.** An agent with the target's context judged only the moves the triage file didn't know (8 of 20; the other
