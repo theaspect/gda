@@ -38,6 +38,13 @@ parameter as an unchecked assumption, not as a fact.
 When documenting a decision, lead with the rationale and name the rejected alternative, in one terse *Why* line. The
 code shows what; only the spec keeps why.
 
+## Public Repository
+
+This repository will be published. **Never commit details of a project gda analyzes**: its name, paths, module,
+package or class names, vendors, or run reports. Run configurations and reports go to `~/.gda/runs/`, outside the
+repository; journal entries about real runs are anonymized summaries (VendorA, "a service", "a shared library").
+Agents' findings about a target project are reported to the user, not committed.
+
 ## Safety
 
 **Analyzing a project runs its build scripts** in a Gradle daemon. Run gda only against projects you trust: this

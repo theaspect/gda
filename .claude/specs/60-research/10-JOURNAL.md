@@ -5,9 +5,9 @@ and what it led to. Newest entry first. Entries are never rewritten: a later ent
 
 Each entry: the question, the setup (reproducible: code and command), the facts observed, the conclusions drawn
 from them, and what stays open. **E** entries are synthetic experiments (`MergingExperiment`); **R** entries are runs
-on real projects, each with its configuration saved in [runs/](runs/) and run with
-`gda analyze optimize --config runs/<file>`. **Facts** are what the run printed; **conclusions** are our reading of them and may
-be wrong.
+on real projects. This repository is public: a real project's names, modules, classes and reports stay out of it.
+Run configurations and reports live outside the repository (`~/.gda/runs/`), and R entries here are anonymized
+summaries. **Facts** are what the run printed; **conclusions** are our reading of them and may be wrong.
 
 ## Assumptions not yet checked
 
@@ -21,6 +21,50 @@ be wrong.
 | A6 | The LCA's size is the right size for an edge | D023 | the joined size (E004) is worse; the LCA's size makes the root dominate (E005) |
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
+
+## R001–R011: eleven runs on a private multi-module build, anonymized (2026-12-06)
+
+**Question.** Does the cost recommend moves that someone who knows the code would make?
+
+**Setup.** A private Kotlin/Micronaut build of about 30 modules and 4 900 classes: several deployable services (a
+service, its Lambda packaging, an admin service, two gateways, two legacy web apps, a CLI), shared libraries, API
+modules (contracts only), and vendor-integration modules for several external systems (here VendorA to VendorH), two
+of them large generated SDKs. Each run ran the optimizer at module depth for 20 moves; a subagent that read the
+project's sources then judged every move Agree, Partly or Disagree, in R001 and again in R006.
+
+**Facts.**
+
+| Run | What changed | Outcome |
+| --- | --- | --- |
+| R001 | first run: one service and its closure; modularity default | Agree 1, Partly 6, Disagree 13 |
+| R003, R004 | vendor keywords; dead-code pass | most cross-vendor references were converters between systems, intended; 137 unreachable classes, half of them constants-only file facades |
+| R006 | whole build movable; generics and annotations read; vendor bounds priced; a price per module dependency; swaps instead of renames | Agree 5, Partly 8, Disagree 7 |
+| R007 | libraries weighed by size | merging modules looked cheap (two modules needing the framework paid twice): small modules emptied |
+| R008 | only libraries missing from a module's own classpath priced; entry points pinned; test support frozen | the merges gone |
+| R009 | a price per core → vendor module dependency; packages and file facades moved whole | whole vendor packages moved out of the core |
+| R010 | a price per dependency on an application, applications taken as modules holding an entry point | wrong: libraries holding a controller became leaves |
+| R011 | applications from Gradle (application or war plugin); foreign entry points priced; API modules unfrozen | no contract moved into an application, but API modules merged with other libraries |
+
+What the R001 assessment found missing, and how it was addressed: generic type arguments and annotations (read since
+R006); users outside the analyzed closure (the whole build read, the rest frozen); classes frozen code needs
+(pinned); a module's purpose: vendor, application, API (vendor labels, applications, still open for API modules);
+libraries and annotation processors per module (D046); class-at-a-time moves (packages and file facades as units).
+Still unseen: inlined constants, test code, change frequency.
+
+Agent investigations of the target's history confirmed two of the owner's recollections: a shared library existed so
+two services could reuse one dump/load layer (folding it into either service would make the other depend on it), and
+the Lambda module packages the same service with a different runtime, so its depending on the whole service is
+intended.
+
+**Conclusions.**
+
+1. **Knowledge about module roles, not a better search, raised agreement** from 1 to 5 of 20 moves.
+2. **Every global term needs a check that it doesn't reward merging or emptying modules**: the library term did
+   (R007), the dependency term still might.
+3. **Roles detected by heuristics fail quietly** (R010): prefer what the build declares (Gradle plugins) over what
+   the code suggests (a controller inside).
+4. **Next**: a wrapper relation for packagings of one application (Q41); API modules detected reliably before they
+   are priced (Q42); test bytecode as frozen users; the parallel search (Q40).
 
 ## E007 follow-up: the interface and node terms on the best setting; the new default (2026-12-06)
 
