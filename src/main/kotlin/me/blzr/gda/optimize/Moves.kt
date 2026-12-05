@@ -92,6 +92,28 @@ object PackageMoves : MoveGenerator {
 }
 
 /**
+ * A planned consumer's classes outside its published modules, all at once, into each published module (D068): one
+ * at a time, a class leaving a module the consumer still reaches through another of them gains nothing (R020: three
+ * identical copies in two unpublished modules, one depending on the other).
+ */
+object ConsumerMoves : MoveGenerator {
+    override fun candidates(layout: Layout): List<Relocate> {
+        val apps = layout.problem.applications ?: return emptyList()
+        if (apps.level > 2) return emptyList()
+        return apps.consumerModules.flatMap { (consumer, published) ->
+            val outside = layout.problem.externalUses.filter { it.group == consumer }.map { it.atom }
+                .filter { layout.ancestorOf(it, apps.level) !in published && layout.isMovable(it, 0) }.toSet()
+            // A single class is an atom move already.
+            if (outside.size < 2) return@flatMap emptyList()
+            published.filter { it in layout.groupsAt(apps.level) && layout.isOpen(it) }.map { module ->
+                val target = if (apps.level == 1) Target.Existing(module) else Target.New(Target.Existing(module))
+                Relocate(outside, 0, target)
+            }
+        }
+    }
+}
+
+/**
  * The connected components of each level-1 group's inside edges, of two atoms or more (D032). Each goes into the
  * groups of its outside users, or a new group next to them; one that isn't the whole group may also split off into a
  * new sibling group.

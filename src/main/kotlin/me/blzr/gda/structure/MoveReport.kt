@@ -58,7 +58,7 @@ object MoveReport {
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter)
         }
         appendLine()
-        append(consumerSection(reachedBefore, consumerReach(layout, problem, moduleLevel)))
+        append(consumerSection(problem, reachedBefore, consumerReach(layout, problem, moduleLevel)))
         append(vendorSection)
         extra.forEach(::append)
         sections.forEach(::append)
@@ -171,7 +171,29 @@ object MoveReport {
         }
     }
 
-    private fun consumerSection(before: Map<String, Reach>, after: Map<String, Reach>): String = buildString {
+    /**
+     * The classes a consumer's classes need, transitively, whatever modules hold them: the smallest library that could
+     * carry them, by the module each starts in.
+     */
+    private fun closureTable(problem: Problem, consumer: String): String = buildString {
+        val seeds = problem.externalUses.filter { it.group == consumer }.map { it.atom }
+        val next = problem.edges.groupBy({ it.from.atom }, { it.to.atom })
+        val seen = seeds.toHashSet()
+        val queue = ArrayDeque(seeds)
+        while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
+        val forbidden = problem.applications?.consumerForbidden?.get(consumer).orEmpty()
+        val byModule = seen.groupBy { problem.atoms.getValue(it).substringBefore('/') }
+        appendLine("The classes taken need ${seen.size} classes transitively, ${seen.count { it in forbidden }} of which it can't load:")
+        appendLine()
+        appendLine("| Module (at the start) | Classes needed | Can't load |")
+        appendLine("| --- | --- | --- |")
+        for ((module, atoms) in byModule.entries.sortedByDescending { it.value.size }) {
+            appendLine("| $module | ${atoms.size} | ${atoms.count { it in forbidden }} |")
+        }
+        appendLine()
+    }
+
+    private fun consumerSection(problem: Problem, before: Map<String, Reach>, after: Map<String, Reach>): String = buildString {
         if (before.isEmpty()) return ""
         appendLine("## Planned consumers")
         appendLine()
@@ -185,6 +207,7 @@ object MoveReport {
             appendLine()
             appendLine("Before: ${total(start)}; after: ${total(end)}.")
             appendLine()
+            append(closureTable(problem, consumer))
             appendLine("| Module | Taken | Classes before | after | Entry points before | after | Can't load before | after |")
             appendLine("| --- | --- | --- | --- | --- | --- | --- | --- |")
             val none = Triple(0, 0, 0)

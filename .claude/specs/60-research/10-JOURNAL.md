@@ -47,6 +47,39 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R018–R020: a consumer kept to its published, loadable modules; its copies merged (2026-12-06)
+
+**Setup.** The private build. A sibling service as a consumer (D065) limited to its five published modules
+(D068, `consumerOutsideWeight` 20) and unable to load classes needing the target's framework version or its beans
+(D069, `consumerForbiddenWeight` 50); an application on its classpath at 1 000 000 (D067); its source tree compared
+for copies. R018: it takes the job framework with the whole job service (Q50 a). R019: only the job lifecycle
+classes (Q50 b). R020: it takes only what it takes today, plus its identical copies, no planned extraction. R020
+ran again with `ConsumerMoves` added.
+
+**Facts.**
+
+- Copies: 24 files at the target's paths, 4 identical, 3 diverged under names the consumer also gets from a target
+  jar (a clash), the job entity 220 and the job type 466 differing lines.
+- 835 classes in the build can't load in the consumer.
+- R018 and R019 ended identical (cost 1 348 159 → 243 432). The consumer's reach, counted per module, falls from
+  4449 classes to 3706 and from 713 it can't load to 481. The class-level closure of what it takes is the same in
+  both, 2569 classes, 125 of which it can't load: the lifecycle classes reach the job service anyway (the job
+  controller calls it).
+- R020 without `ConsumerMoves`: nothing moved for the consumer. Its three identical copies outside published modules
+  sit in two modules, one depending on the other; each alone gains little against what it loses.
+- R020 with `ConsumerMoves`: move 1 carries the three copies together into a published module, −61 686; the consumer
+  reaches 144 classes instead of 1377, and 1 it can't load instead of 298. That one is a framework annotation among
+  the copies: publishing it would give the published module the framework.
+
+**Conclusions.**
+
+- Reach per module can't tell seed sets within one module apart; the class-level closure is the measure of the
+  smallest library, so the report prints both.
+- A framework-free library of the job framework would have to rewrite or abstract ~125 classes; with the framework
+  upgraded first, the structural extraction is what the reach table shows.
+- A consumer's scattered seeds need a joint move: greedy single moves miss it (`ConsumerMoves`, D068).
+- The framework rule (D069) rightly flagged the annotation; the finding leaves it out.
+
 ## R017: team ownership and a planned extraction; R016 assessed (2026-12-06)
 
 **R016 assessment.** An agent with the project's context judged R016's 20 moves: **13 Agree, 6 Partly, 1 Disagree**

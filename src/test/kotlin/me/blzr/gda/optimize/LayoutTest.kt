@@ -364,6 +364,32 @@ class LayoutTest {
     }
 
     @Test
+    fun `moves a consumer's classes outside its published modules together, which one at a time gains little`() {
+        // other takes A in low and B in high; high depends on low. Publishing A alone saves only A itself: other
+        // still reaches low through high. Publishing both empties its reach of unpublished modules.
+        val problem = problem(levels = listOf("class", "module", "project")) {
+            group("pub") { atoms("P") }
+            group("low") { atoms("A", "L") }
+            group("high") { atoms("B", "H") }
+            group("other") { }
+            edge("H", "L")
+        }.copy(
+            applications = Applications(1, setOf("other"), consumers = setOf("other"), consumerModules = mapOf("other" to setOf("pub"))),
+            externalUses = listOf(ExternalUse("other", "A"), ExternalUse("other", "B")),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            consumerOutsideWeight = 10.0))
+
+        assertEquals(40.0, layout.total)
+        assertEquals(-10.0, layout.delta(Relocate.atom("A", "pub")))
+        val together = ConsumerMoves.candidates(layout).single()
+        assertEquals(Relocate(setOf("A", "B"), 0, Target.Existing("pub")), together)
+        assertEquals(-40.0, layout.delta(together))
+        layout.apply(together)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges a module the changes made by teams other than its main one`() {
         // m1 holds A (alpha 5 commits) and B (beta 2); m2 holds C (beta 4). m1's main team is alpha: beta's 2 cost.
         val problem = problem {
