@@ -47,6 +47,18 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S003: dropped recommendations as a signal, expected and actual (2026-12-06)
+
+**Expected:** effort **S** (the triage keys exist; a set difference and a table); value **high** (the user: a
+recommendation that disappears is a signal too; a weight that drops moves judged right is miscalibrated).
+
+**Facts.** About 60 lines with a test. R021 against the 20 verdicts from R016: Agree kept 6 of 13, Partly kept 5
+of 6, Disagree dropped 0 of 1. The seven dropped agreed moves are the package moves of three findings (an
+application's vendor sheets into the vendor module), the ones change coupling held back (S001).
+
+**Conclusions.** Effort as expected. Value as expected: one number pair (Agree kept, Disagree dropped) compares
+weight settings without a new assessment. Next: R022 with `coChangeWeight` 2 instead of 10.
+
 ## S002: the triage file, expected and actual (2026-12-06)
 
 **Expected:** effort **S** (a key per move, a file, a report line); value **high** (assessing agents reread the same

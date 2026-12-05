@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | A recommendation that disappears is a signal too | yes: kept/dropped counts and a table of dropped judged moves | D072 |
+| — | Are the 8 moves left to assess really new, or earlier ones skipped? | all 8 new: none shares a class with a judged move | — |
 | — | A file of judged recommendations, indexed with the findings, so agents skip moves already triaged | yes | D072 |
 | — | Each plan idea gets an estimate (simplicity, value) and, when done, the actual; both in the journal | yes | the plan; S entries |
 | Q52 | Which new signals, in what order? | by simplicity × value; the git ideas and CI history (GitHub access exists) into a plan file | [20-PLAN](../10-product/20-PLAN.md); D071 first |
