@@ -258,6 +258,25 @@ object MoveReport {
         }
     }
 
+    /**
+     * The classes with the most constructor dependencies on other classes of the build (D077): beans injecting many
+     * collaborators, candidates for a split (plan K2, K1).
+     */
+    fun injectionSection(problem: Problem, moduleOf: (String) -> String, top: Int = 20): String = buildString {
+        val injected = problem.edges.filter { it.from.name == "<init>" && it.from.atom != it.to.atom }
+            .groupBy({ it.from.atom }, { it.to.atom }).mapValues { it.value.toSet().size }
+            .entries.sortedByDescending { it.value }.take(top).filter { it.value >= 5 }
+        if (injected.isEmpty()) return ""
+        appendLine("## Classes with the most constructor dependencies")
+        appendLine()
+        appendLine("Classes whose constructors take the most other classes of the build (D077): split candidates.")
+        appendLine()
+        appendLine("| Class | Module | Constructor dependencies |")
+        appendLine("| --- | --- | --- |")
+        for ((atom, count) in injected) appendLine("| $atom | ${moduleOf(atom)} | $count |")
+        appendLine()
+    }
+
     /** Module → module dependencies implied by the class edges, with their weight. */
     private fun moduleArcs(layout: Layout, problem: Problem, moduleLevel: Int): Map<Pair<String, String>, Int> {
         val arcs = mutableMapOf<Pair<String, String>, Int>()

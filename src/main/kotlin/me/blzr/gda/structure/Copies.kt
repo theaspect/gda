@@ -49,6 +49,36 @@ object Copies {
         return counts.values.sumOf { kotlin.math.abs(it) }
     }
 
+    /**
+     * Copies inside one build (D077): the same path under a source root in two modules, a class copied rather than
+     * shared. Each with the modules holding it and how many lines differ between the closest two.
+     */
+    fun within(projectDir: File): List<Pair<String, Pair<List<File>, Int>>> =
+        sources(projectDir).filterValues { it.size > 1 }.map { (key, files) ->
+            val texts = files.map { normalize(it.readText()) }
+            var best = Int.MAX_VALUE
+            for (i in texts.indices) for (j in i + 1 until texts.size) best = minOf(best, differing(texts[i], texts[j]))
+            key to (files to best)
+        }.sortedWith(compareBy({ it.second.second }, { it.first }))
+
+    fun withinSection(copies: List<Pair<String, Pair<List<File>, Int>>>, projectDir: File): String = buildString {
+        if (copies.isEmpty()) return ""
+        appendLine("## Copies inside the build")
+        appendLine()
+        appendLine(
+            "Source files at the same path in several modules (D077): copied, not shared. Identical ones (0) can merge into " +
+                "one module both use; diverged ones are two classes under one name.",
+        )
+        appendLine()
+        appendLine("| File | Modules | Differing lines |")
+        appendLine("| --- | --- | --- |")
+        for ((key, found) in copies) {
+            val modules = found.first.map { it.relativeTo(projectDir).invariantSeparatorsPath.substringBefore("/src/") }
+            appendLine("| $key | ${modules.joinToString()} | ${found.second} |")
+        }
+        appendLine()
+    }
+
     /** A report section: each copy, where the target keeps it, and what to do. */
     fun section(name: String, copies: List<Copy>, moduleOf: (String) -> String?, published: Set<String>): String = buildString {
         if (copies.isEmpty()) return ""
