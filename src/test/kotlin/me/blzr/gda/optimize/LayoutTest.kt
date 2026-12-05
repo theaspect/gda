@@ -390,6 +390,23 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each module a move creates`() {
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A") }; group("p2") { atoms("B") } }
+        }
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            newModuleWeight = 50.0))
+
+        assertEquals(0.0, layout.total)
+        // p2 splits off into a module of its own.
+        val split = Relocate(setOf("p2"), 1, Target.New(Target.Existing(ROOT)))
+        assertEquals(50.0, layout.delta(split))
+        layout.apply(split)
+        assertEquals(50.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges each module a task touches beyond its first`() {
         // Task T1 changed A (m1) and B, C (m2): 2 modules, 1 beyond the first. T2 changed only C.
         val problem = problem {

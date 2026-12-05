@@ -293,10 +293,17 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return cost.library() * size + cost.processor() * libraries.missing(group, processorRefs[group]?.keys.orEmpty())
     }
 
+    /** Modules (groups one level under the root) that moves created (D078). */
+    private fun newModules(): Int =
+        // Non-empty only: a move creates its target before it moves anything in, and a delta spans the move alone.
+        if (cost.newModule() == 0.0) 0 else level.count { (group, groupLevel) ->
+            groupLevel == problem.topLevel - 1 && group !in originalGroups && size.getOrDefault(group, 0) > 0
+        }
+
     /** The global terms: those not owned by one group. */
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
-        cost.coChange() * coChangeSplit + cost.featureScatter() * scatter
+        cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules()
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -391,7 +398,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     groupIn.getOrDefault(group, 0L))
         }
         return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost() + rebuildCost() + teamCost() +
-            cost.coChange() * coChangeSplit + cost.featureScatter() * scatter,
+            cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules(),
             labelCost() + cost.contract() * misplacedContracts, library)
     }
 
@@ -473,7 +480,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return inside.entries.single { (group, atoms) -> level[group] == groupLevel && atom in atoms }.value.size
         }
 
-        var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract)
+        var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract) + cost.newModule() * newModules()
         /** Every arc at [arcLevel], from edges and from external uses. */
         fun arcsAt(arcLevel: Int): Set<Pair<String, String>> {
             val fromEdges = edges.map { chain(atomGroup.getValue(it.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(it.to.atom))[arcLevel - 1] }

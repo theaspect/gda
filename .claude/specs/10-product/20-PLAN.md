@@ -97,7 +97,7 @@ target (CLAUDE.md, Safety).
 | --- | --- | --- | --- |
 | Q1 | Assess R017–R020 with an agent, through the triage file (D072); R021 done (4/2/2 on its 8 new moves) | The team, consumer, copy and coupling terms are unassessed; their weights are guesses | S / high: the only check on four new terms |
 | Q2 | ~~A constants-only class travels with its package or file~~ done with Q6 (D075) | Pinning it (D060) leaves inlined constants behind: the moves don't compile (R016) | S / high: turns non-compiling findings into ready ones |
-| Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high |
+| Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high → `newModuleWeight` (D078); actual: see S006 |
 | Q4 | See test fixtures extending a moved class, Kotlin `internal` across the new bound, re-exports through a removed module's `api(...)` | Ready findings needed extra steps for each (R016) | M / medium |
 | Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual: see S005 |
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |

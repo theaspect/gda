@@ -58,6 +58,9 @@ interface CostFunction {
     /** Per atom in the groups an application depends on, transitively, other than its own ([Applications]). */
     fun dragged(): Double = 0.0
 
+    /** Per module (a group one level under the root) a move created. */
+    fun newModule(): Double = 0.0
+
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
@@ -128,6 +131,8 @@ data class StructureCost(
     val foreignEntryWeight: Double = 0.0,
     /** Per class an application drags onto its classpath from the modules it depends on, transitively. */
     val draggedWeight: Double = 0.0,
+    /** Per module a move creates: a new build module's own cost (build file, CI, publishing) (D078). */
+    val newModuleWeight: Double = 0.0,
     /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
     val consumerApplicationWeight: Double = 0.0,
     /** Per class a planned consumer reaches in an existing module it doesn't take (D068). */
@@ -172,6 +177,8 @@ data class StructureCost(
     override fun foreignEntry() = foreignEntryWeight
 
     override fun dragged() = draggedWeight
+
+    override fun newModule() = newModuleWeight
 
     override fun consumerApplication() = consumerApplicationWeight
 

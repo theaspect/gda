@@ -135,6 +135,7 @@ A8 in the journal).
 | `teamWeight` | each commit to a module by a team other than its main one (D064) | 20: a class another team changed 10 times earns 200 by moving to its team's module |
 | `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 2: at 10 it held back moves judged right (journal R021, R022) |
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
+| `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
 | `consumerApplicationWeight` | each application on a consumer's classpath (D067) | 1 000 000: prohibitive, short of a ban |
 | `consumerOutsideWeight` | each class a consumer reaches outside its published modules | 20 |
 | `consumerForbiddenWeight` | each class a consumer reaches that it can't load | 50 |
