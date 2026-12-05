@@ -24,7 +24,7 @@ class AssessmentsTest {
     fun `takes an agent's verdicts from a report, skipping the cached ones, and links a finding`() {
         val report = listOf(
             "# Report", "", "## 1. `a.A`: :m1 → :t, delta -10.0", "", "Key: `aaaaaaaaaaaa` · sources `111111111111`", "",
-            "Terms: ...", "", "**Assessment** (agent with project context): Agree. Its only callers are in :t;", "filed as F001.", "",
+            "Terms: ...", "", "**Assessment** (agent with project context): Agree. Its only callers are in :t, like F009's;", "Finding: F001.", "",
             "## 2. `a.B`: :m1 → :t, delta -5.0", "", "Key: `bbbbbbbbbbbb` · sources `222222222222`", "",
             "**Assessment** (cached from R001, sources unchanged): Partly. Old.", "",
             "## 3. `a.C`: :m1 → :t, delta -1.0", "", "Key: `cccccccccccc` · sources `333333333333`", "", "Terms: ...",
@@ -33,7 +33,7 @@ class AssessmentsTest {
         val entries = Assessments.harvest(report, "R002")
 
         assertEquals(
-            listOf(Assessments.Entry("aaaaaaaaaaaa", "111111111111", "R002", "Agree", "F001", "Its only callers are in :t; filed as F001.")),
+            listOf(Assessments.Entry("aaaaaaaaaaaa", "111111111111", "R002", "Agree", "F001", "Its only callers are in :t, like F009's; Finding: F001.")),
             entries,
         )
     }

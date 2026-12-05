@@ -17,6 +17,7 @@ object Assessments {
     private val VERDICT = Regex("""\*\*Assessment\*\* \(([^)]*)\):\s*(Agree|Partly|Disagree)\.?\s*(.*)""", RegexOption.DOT_MATCHES_ALL)
     private val KEY = Regex("""Key: `(\w+)` · sources `(\w+)`""")
     private val FINDING = Regex("""\b((?:F|RC|B)\d{3})\b""")
+    private val FINDING_MARK = Regex("""Finding: ((?:F|RC|B)\d{3})""")
 
     fun key(atoms: Collection<String>, from: Collection<String>, to: String): String =
         sha1(atoms.sorted().joinToString(",") + "|" + from.toSortedSet().joinToString(",") + "|" + to)
@@ -42,7 +43,8 @@ object Assessments {
 
     /**
      * The verdicts an agent wrote into a report: each move section's key line and its `**Assessment** (...)` paragraph.
-     * Verdicts the report took from the file (`(cached ...)`) are skipped; a finding id in the paragraph links it.
+     * Verdicts the report took from the file (`(cached ...)`) are skipped. The finding is the paragraph's
+     * `Finding: F004` mark, else the first finding id it mentions.
      */
     fun harvest(report: String, run: String): List<Entry> =
         report.split(Regex("""(?m)^(?=## \d+\. )""")).drop(1).mapNotNull { section ->
@@ -52,7 +54,8 @@ object Assessments {
             val verdict = VERDICT.find(paragraph.trim()) ?: return@mapNotNull null
             if (verdict.groupValues[1].startsWith("cached")) return@mapNotNull null
             val reason = verdict.groupValues[3].replace(Regex("\\s+"), " ").trim()
-            Entry(key.groupValues[1], key.groupValues[2], run, verdict.groupValues[2], FINDING.find(reason)?.value.orEmpty(), reason)
+            Entry(key.groupValues[1], key.groupValues[2], run, verdict.groupValues[2],
+                (FINDING_MARK.find(reason)?.groupValues?.get(1) ?: FINDING.find(reason)?.value).orEmpty(), reason)
         }
 
     /** The lines a report prints under a move: its key, and the earlier verdict when there is one. */
