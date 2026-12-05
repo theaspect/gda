@@ -17,11 +17,12 @@ object Cohesion {
      * For each class with at least [minGroups] groups of at least [minMethods] methods each, its groups, largest first.
      * Reads the raw references, which keep the class's own: the optimizer's edges drop them.
      */
-    fun find(bytecode: Map<String, Bytecode>, minGroups: Int = 2, minMethods: Int = 2): List<Split> {
+    fun find(bytecode: Map<String, Bytecode>, minGroups: Int = 2, minMethods: Int = 2, exclude: Set<String> = emptySet()): List<Split> {
         val byClass = bytecode.values.flatMap { it.references }.filter { !it.generated && it.fromMember.isNotEmpty() }
             .groupBy { it.fromClass }
         val buildClasses = bytecode.values.flatMap { it.classes }.toHashSet()
         return byClass.mapNotNull { (cls, references) ->
+            if (cls in exclude) return@mapNotNull null
             // A method has a body: references to members. A field's declaration only names types (no member).
             val methods = references.filter { it.toMember.isNotEmpty() }.map { it.fromMember }
                 .filter { !BOILERPLATE.matches(it.substringAfterLast('.')) }.toSet()
@@ -43,7 +44,8 @@ object Cohesion {
                 Group(group.sorted(), uses)
             }.sortedByDescending { it.methods.size }
             if (groups.size < minGroups) null else Split(cls, groups)
-        }.sortedWith(compareBy({ -it.groups.size }, { -it.groups.sumOf { g -> g.methods.size } }))
+        // A real split has two sizeable halves: rank by the second-largest group, then the largest.
+        }.sortedWith(compareBy({ -it.groups[1].methods.size }, { -it.groups[0].methods.size }))
     }
 
     fun section(splits: List<Split>, top: Int = 25): String = buildString {

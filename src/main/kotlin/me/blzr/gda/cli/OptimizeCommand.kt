@@ -198,7 +198,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
             val cycleSection = me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf))
-            val cohesionSection = me.blzr.gda.structure.Cohesion.section(me.blzr.gda.structure.Cohesion.find(bytecode))
+            // Generated code (frozen) and entry points (a controller's actions are independent by design) aside.
+            val notToSplit = problem.applications?.entryPoints.orEmpty().map { it.substringBefore('@') }.toSet() +
+                bytecode.filterKeys { it in run.freeze }.values.flatMap { it.classes }
+            val cohesionSection = me.blzr.gda.structure.Cohesion.section(me.blzr.gda.structure.Cohesion.find(bytecode, exclude = notToSplit))
             val tableSection = me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
             val dependencySection = me.blzr.gda.structure.DeclaredDependencies.let { d ->
                 d.section(d.compare(d.declared(projectDir, projects.map { it.path }), d.used(bytecode)))
