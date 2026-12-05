@@ -63,7 +63,16 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** Whether any term over the applications' closures costs something. */
     private fun closureWeighed() = cost.foreignEntry() != 0.0 || cost.dragged() != 0.0 || cost.consumerApplication() != 0.0 ||
-        cost.consumerOutside() != 0.0 || cost.consumerForbidden() != 0.0
+        cost.consumerOutside() != 0.0 || cost.consumerForbidden() != 0.0 || cost.draggedBean() != 0.0
+
+    /** Per group at the applications' level: its beans (D085). */
+    private val beanCount = HashMap<String, Int>()
+
+    private fun countBeans(atom: String, sign: Int) {
+        val apps = applications ?: return
+        if (atom !in apps.beans) return
+        beanCount.merge(chain(atomGroup.getValue(atom))[apps.level - 1], sign, Int::plus)
+    }
 
     private val applications = problem.applications?.takeIf { cost.applicationArc() != 0.0 || closureWeighed() }
 
@@ -86,7 +95,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun applicationCost(): Double {
         val reach = closures()
         return cost.applicationArc() * applicationArcWeight.size + cost.foreignEntry() * reach.foreign +
-            cost.dragged() * reach.dragged + cost.consumerApplication() * reach.applications +
+            cost.dragged() * reach.dragged + cost.draggedBean() * reach.beans + cost.consumerApplication() * reach.applications +
             cost.consumerOutside() * reach.outside + cost.consumerForbidden() * reach.forbidden
     }
 
@@ -97,7 +106,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
      * Over every application's transitive dependencies other than its own groups: the entry points it gets, and the
      * atoms it drags onto its classpath; and the applications planned consumers reach.
      */
-    private data class Reach(val foreign: Int, val dragged: Long, val applications: Int, val outside: Long, val forbidden: Long)
+    private data class Reach(val foreign: Int, val dragged: Long, val applications: Int, val outside: Long, val forbidden: Long, val beans: Long = 0L)
 
     private fun closures(): Reach {
         val apps = applications ?: return Reach(0, 0L, 0, 0L, 0L)
@@ -111,6 +120,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         var reached = 0
         var outside = 0L
         var forbidden = 0L
+        var beans = 0L
         for (app in apps.groups) {
             if (app !in level) continue
             // A wrapper depends on what it wraps whatever its code refers to: the runtime brings it in whole.
@@ -121,6 +131,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 queue += to
                 foreign += counts[to] ?: 0
                 dragged += size.getOrDefault(to, 0)
+                beans += beanCount[to] ?: 0
                 if (app !in apps.consumers) continue
                 if (to in apps.groups) reached++
                 val allowed = apps.consumerModules[app]
@@ -128,7 +139,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 forbidden += forbiddenSum[app]?.get(to) ?: 0
             }
         }
-        return Reach(foreign, dragged, reached, outside, forbidden)
+        return Reach(foreign, dragged, reached, outside, forbidden, beans)
     }
 
     private fun groupLabels(group: String) = labels?.groupLabels?.get(group) ?: createdLabels[group].orEmpty()
@@ -346,6 +357,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             else 0.0
         }
         atomGroup.keys.forEach { countForbidden(it, +1) }
+        atomGroup.keys.forEach { countBeans(it, +1) }
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
     }
@@ -533,6 +545,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             var reached = 0
             var outside = 0L
             var forbidden = 0L
+            var beans = 0L
             for (app in apps.groups.filter { it in level }) {
                 val own = apps.own(app).filter { it in level }
                 val seen = own.toMutableSet()
@@ -541,6 +554,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     queue += to
                     foreign += counts[to] ?: 0
                     dragged += inside.getValue(to).size
+                    beans += inside.getValue(to).count { it in apps.beans }
                     if (app !in apps.consumers) continue
                     if (to in apps.groups) reached++
                     val allowed = apps.consumerModules[app]
@@ -549,7 +563,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     forbidden += inside.getValue(to).count { it in cannot }
                 }
             }
-            result += cost.foreignEntry() * foreign + cost.dragged() * dragged + cost.consumerApplication() * reached +
+            result += cost.foreignEntry() * foreign + cost.dragged() * dragged + cost.draggedBean() * beans + cost.consumerApplication() * reached +
                 cost.consumerOutside() * outside + cost.consumerForbidden() * forbidden
         }
         if (labels != null) {
@@ -652,6 +666,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countFeatures(it, -1) }
         countCoChanges(moved, -1)
         moved.forEach { countForbidden(it, -1) }
+        moved.forEach { countBeans(it, -1) }
         moved.forEach { countLibraries(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
@@ -681,6 +696,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countFeatures(it, +1) }
         countCoChanges(moved, +1)
         moved.forEach { countForbidden(it, +1) }
+        moved.forEach { countBeans(it, +1) }
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
 

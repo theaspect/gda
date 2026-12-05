@@ -248,6 +248,10 @@ object StructureAdapter {
         val applicationModel = if (applicationModules.isEmpty()) null
         else Applications(
             moduleLevel, applicationModules, entryAtoms, wraps, consumerGroups.values.toSet(),
+            beans = bytecode.flatMap { (project, read) ->
+                read.annotations.filterValues { names -> names.any { it in BEAN_ANNOTATIONS || it in STEREOTYPES } }.keys
+                    .mapNotNull { resolve(it, project) }
+            }.filter { it in atoms }.toSet(),
             consumerModules = consumerModules.filterKeys { it in consumerGroups }
                 .map { (name, modules) -> consumerGroups.getValue(name) to modules.toSet() }.toMap(),
             consumerForbidden = consumerForbid.filterKeys { it in consumerGroups }.map { (name, prefixes) ->
@@ -352,6 +356,15 @@ object StructureAdapter {
     )
 
     /** Annotations that make a class a bean the container wires in, often through an interface only. */
+    /** Annotations that make a class a bean besides [BEAN_ANNOTATIONS]: controllers, repositories, factories (D085). */
+    private val STEREOTYPES = setOf(
+        "io.micronaut.http.annotation.Controller", "io.micronaut.data.annotation.Repository",
+        "io.micronaut.data.jdbc.annotation.JdbcRepository", "io.micronaut.context.annotation.Factory",
+        "org.springframework.stereotype.Component", "org.springframework.stereotype.Service",
+        "org.springframework.stereotype.Repository", "org.springframework.stereotype.Controller",
+        "org.springframework.web.bind.annotation.RestController",
+    )
+
     private val BEAN_ANNOTATIONS = setOf(
         "jakarta.inject.Singleton", "javax.inject.Singleton", "io.micronaut.context.annotation.Prototype",
         "io.micronaut.context.annotation.Bean", "io.micronaut.context.annotation.Context", "jakarta.inject.Named",
