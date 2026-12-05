@@ -107,7 +107,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             progress("writing the report")
             val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
             val title = "Structure report: ${config?.nameWithoutExtension ?: projectDir.name}"
-            reportFile.writeText(MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel))
+            reportFile.writeText(MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors))
             echo("Report: $reportFile")
         }
     }

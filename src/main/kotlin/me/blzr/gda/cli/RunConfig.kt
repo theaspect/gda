@@ -3,6 +3,7 @@ package me.blzr.gda.cli
 import me.blzr.gda.optimize.SizeMeasure
 import me.blzr.gda.optimize.StructureCost
 import me.blzr.gda.structure.Depth
+import me.blzr.gda.structure.Vendors
 import java.io.File
 import java.util.Properties
 
@@ -24,6 +25,8 @@ data class RunConfig(
     val checkpointEvery: Int = 1,
     /** Recompute the cost from scratch every this many moves and stop on drift; 0 never. */
     val verifyEvery: Int = 10,
+    /** Vendor rules (`vendor.<name>`, `vendor.allow`, `vendor.class.<class>`); empty: no vendor analysis. */
+    val vendors: Vendors = Vendors(emptyMap()),
     val cost: StructureCost = StructureCost(),
 ) {
     /** Every setting, one `key = value` per line, in the file's own format. */
@@ -37,6 +40,9 @@ data class RunConfig(
         add("skipGenerated = $skipGenerated")
         add("checkpointEvery = $checkpointEvery")
         add("verifyEvery = $verifyEvery")
+        vendors.keywords.forEach { (name, words) -> add("vendor.$name = ${words.joinToString(",")}") }
+        if (vendors.allowed.isNotEmpty()) add("vendor.allow = ${vendors.allowed.joinToString(",") { "${it.first}>${it.second}" }}")
+        vendors.overrides.forEach { (cls, names) -> add("vendor.class.$cls = ${names.joinToString(",").ifEmpty { "core" }}") }
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -55,6 +61,21 @@ data class RunConfig(
             "modularityBase", "resolution", "resolutionBase",
         ).map { "cost.$it" }
 
+        /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`. */
+        private fun vendorsOf(properties: Properties): Vendors {
+            val keys = properties.stringPropertyNames().filter { it.startsWith("vendor.") }
+            val keywords = keys.filter { it != "vendor.allow" && !it.startsWith("vendor.class.") }
+                .associate { it.removePrefix("vendor.") to list(properties.getProperty(it)) }
+            val allowed = list(properties.getProperty("vendor.allow")).map {
+                val (from, to) = it.split('>').map(String::trim)
+                from to to
+            }.toSet()
+            val overrides = keys.filter { it.startsWith("vendor.class.") }.associate { key ->
+                key.removePrefix("vendor.class.") to list(properties.getProperty(key)).filter { it != "core" }.toSet()
+            }
+            return Vendors(keywords.toSortedMap(), overrides, allowed)
+        }
+
         private fun list(text: String?) = text?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
         fun load(file: File): RunConfig {
@@ -62,7 +83,7 @@ data class RunConfig(
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
@@ -79,6 +100,7 @@ data class RunConfig(
                 skipGenerated = text("skipGenerated")?.toBooleanStrict() ?: true,
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
+                vendors = vendorsOf(properties),
                 cost = StructureCost(
                     levelBase = number("cost.levelBase", defaults.levelBase),
                     sizeBase = number("cost.sizeBase", defaults.sizeBase),

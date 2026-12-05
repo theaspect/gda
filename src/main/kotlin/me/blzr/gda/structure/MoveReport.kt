@@ -22,6 +22,7 @@ object MoveReport {
         cost: CostFunction,
         result: Result,
         moduleLevel: Int,
+        vendors: Vendors = Vendors(emptyMap()),
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -38,6 +39,7 @@ object MoveReport {
         appendLine("| --- | --- | --- | --- | --- |")
 
         val layout = Layout(problem, cost)
+        val vendorSection = if (vendors.isEmpty) "" else VendorReport.build(problem, vendors) { layout.ancestorOf(it, moduleLevel) }
         val sections = mutableListOf<String>()
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
@@ -53,6 +55,7 @@ object MoveReport {
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter)
         }
         appendLine()
+        append(vendorSection)
         sections.forEach(::append)
     }
 
