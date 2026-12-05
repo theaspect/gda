@@ -148,6 +148,22 @@ class GreedyOptimizerTest {
     }
 
     @Test
+    fun `proposes a package within a module as one move, to the modules it is tied to`() {
+        val problem = problem(levels = listOf("class", "module", "project")) {
+            group("m1") { atoms("a.A1", "a.A2", "b.B1") }
+            group("m2") { atoms("c.C1") }
+        }.let {
+            // Dotted class names: the DSL's edge() would read the dot as a member.
+            it.copy(edges = listOf(Edge(Member("a.A1"), Member("c.C1")), Edge(Member("a.A2"), Member("a.A1"))))
+        }
+
+        val candidates = PackageMoves.candidates(Layout(problem, levelsOnly))
+
+        assertTrue(Relocate(setOf("a.A1", "a.A2"), 0, Target.Existing("m2")) in candidates)
+        assertTrue(candidates.none { "b.B1" in it.nodes })
+    }
+
+    @Test
     fun `refuses a start that already breaks a constraint`() {
         val problem = problem {
             group("m1") { group("p1") { atoms("A") } }

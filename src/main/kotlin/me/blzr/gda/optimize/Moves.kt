@@ -63,6 +63,35 @@ object GroupMoves : MoveGenerator {
 }
 
 /**
+ * The atoms of one package inside a level-1 group, as one move: a cohesive package moves whole rather than a class
+ * at a time (R006). Packages come from the atom names; targets are the level-1 groups the package is tied to, or a
+ * new one next to its group when the package isn't nearly the whole group (a swap does that).
+ */
+object PackageMoves : MoveGenerator {
+    override fun candidates(layout: Layout): List<Relocate> {
+        val tied = mutableMapOf<String, MutableSet<String>>()
+        for (edge in layout.edges) {
+            tied.getOrPut(edge.from.atom) { mutableSetOf() } += layout.parentOf(edge.to.atom, 0)
+            tied.getOrPut(edge.to.atom) { mutableSetOf() } += layout.parentOf(edge.from.atom, 0)
+        }
+        return layout.groupsAt(1).filter(layout::isOpen).flatMap { group ->
+            val inside = layout.atoms.filter { layout.parentOf(it, 0) == group }
+            val movable = inside.filter { layout.isMovable(it, 0) }
+            movable.groupBy { it.substringBefore('@').substringBeforeLast('.', "") }.values
+                .filter { it.size >= 2 && it.size < inside.size }
+                .flatMap { pkg ->
+                    val targets = pkg.flatMap { tied[it].orEmpty() }.toSet() - group
+                    val existing = targets.filter(layout::isOpen).map { Target.Existing(it) }
+                    val parent = layout.parentOfGroup(group)
+                    val new = if (parent != null && layout.isOpen(parent) && pkg.size * 5 <= inside.size * 4)
+                        listOf(Target.New(Target.Existing(parent))) else emptyList()
+                    (existing + new).map { Relocate(pkg.toSet(), 0, it) }
+                }
+        }
+    }
+}
+
+/**
  * The connected components of each level-1 group's inside edges, of two atoms or more (D032). Each goes into the
  * groups of its outside users, or a new group next to them; one that isn't the whole group may also split off into a
  * new sibling group.

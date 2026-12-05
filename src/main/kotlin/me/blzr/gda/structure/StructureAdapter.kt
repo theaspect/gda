@@ -82,13 +82,24 @@ object StructureAdapter {
         val moduleLevel = levels.indexOfFirst { it.name == "module" }
         groups += Group(ROOT, levels.lastIndex, null)
 
+        // A Kotlin file facade (`FooKt`, the top-level code of Foo.kt) moves with the class of the same file: one atom.
+        val facadeOf = projects.flatMap { p ->
+            val classes = bytecode[p.path]?.classes.orEmpty()
+            classes.filter { it.endsWith("Kt") && it.removeSuffix("Kt") in classes }.map { (p.path to it) to it.removeSuffix("Kt") }
+        }.toMap()
+        fun unfacade(cls: String, project: String) = facadeOf[project to cls] ?: cls
+
         // A class name in two projects (two Grails apps' web.BootStrap) is two atoms, each named after its project.
-        val definedIn = projects.flatMap { p -> bytecode[p.path]?.classes.orEmpty().map { it to p.path } }
+        val definedIn = projects.flatMap { p -> bytecode[p.path]?.classes.orEmpty().filter { (p.path to it) !in facadeOf }.map { it to p.path } }
             .groupBy({ it.first }, { it.second })
         fun atomOf(cls: String, project: String) = if (definedIn[cls].orEmpty().size > 1) "$cls@$project" else cls
 
         /** The copy of [cls] a class in [project] means: its own, else one in a project it depends on, else the first. */
-        fun resolve(cls: String, project: String): String? {
+        fun resolve(name: String, project: String): String? {
+            // A facade in the referring project, or in any owner of its class, folds into that class.
+            val cls = unfacade(name, project).takeIf { it != name }
+                ?: projects.firstNotNullOfOrNull { p -> facadeOf[p.path to name] }
+                ?: name
             val owners = definedIn[cls] ?: return null
             if (owners.size == 1) return cls
             val owner = owners.firstOrNull { it == project } ?: owners.firstOrNull { it in dependsOn[project].orEmpty() } ?: owners.first()
@@ -98,6 +109,7 @@ object StructureAdapter {
         for (project in projects) {
             groups += Group(project.path, moduleLevel, ROOT)
             for (name in bytecode[project.path]?.classes.orEmpty().sorted()) {
+                if ((project.path to name) in facadeOf) continue
                 val cls = atomOf(name, project.path)
                 atoms[cls] = when (depth) {
                     Depth.MODULE -> project.path
@@ -114,7 +126,10 @@ object StructureAdapter {
             val from = resolve(reference.fromClass, project) ?: continue
             val to = resolve(reference.toClass, project) ?: continue
             if (from == to || from !in atoms || to !in atoms) continue
-            val key = Member(from, reference.fromMember) to Member(to, reference.toMember)
+            // A facade's members keep their file's name: `FooKt.helper` becomes `Foo` member `Kt.helper`.
+            val fromMember = if (reference.fromClass != from.substringBefore('@') && reference.fromClass.endsWith("Kt")) "Kt.${reference.fromMember}" else reference.fromMember
+            val toMember = if (reference.toClass != to.substringBefore('@') && reference.toClass.endsWith("Kt")) "Kt.${reference.toMember}" else reference.toMember
+            val key = Member(from, fromMember) to Member(to, toMember)
             weights.merge(key, reference.count, Int::plus)
         }
         val edges = weights.map { (members, weight) -> Edge(members.first, members.second, weight) }

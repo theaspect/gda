@@ -40,12 +40,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The dependency term: the price of every distinct arc at every level that has one. */
     private fun dependencyCost() = arcLevels.sumOf { cost.dependency(it) * arcCount[it] }
 
-    private val labels = problem.labels?.takeIf { cost.misplaced() != 0.0 || cost.crossing() != 0.0 }
+    private val labels = problem.labels?.takeIf { cost.misplaced() != 0.0 || cost.crossing() != 0.0 || cost.crossingArc() != 0.0 }
 
     /** Labels of groups created by moves: those their atoms shared. */
     private val createdLabels = mutableMapOf<String, Set<String>>()
     private var misplacedAtoms = 0
     private var badWeight = 0L
+
+    /** Bad dependencies between labeled groups: (from, to) → weight, and how many there are. */
+    private val badArcWeight = HashMap<Pair<String, String>, Long>()
 
     private fun groupLabels(group: String) = labels?.groupLabels?.get(group) ?: createdLabels[group].orEmpty()
 
@@ -64,7 +67,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return from != to && !labels.mayDepend(groupLabels(from), groupLabels(to))
     }
 
-    private fun labelCost() = cost.misplaced() * misplacedAtoms + cost.crossing() * badWeight
+    private fun labelCost() =
+        cost.misplaced() * misplacedAtoms + cost.crossing() * badWeight + cost.crossingArc() * badArcWeight.size
 
     private val libraries = problem.libraries?.takeIf { cost.library() != 0.0 || cost.processor() != 0.0 }
 
@@ -277,9 +281,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         var result = atomCost
         if (labels != null) {
             result += cost.misplaced() * atomGroup.keys.count(::isMisplaced)
-            result += cost.crossing() * edges.filter {
-                isBad(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom)))
-            }.sumOf { it.weight.toLong() }
+            val bad = edges.filter { isBad(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
+            result += cost.crossing() * bad.sumOf { it.weight.toLong() }
+            result += cost.crossingArc() * bad.map {
+                chain(atomGroup.getValue(it.from.atom))[labels.level - 1] to chain(atomGroup.getValue(it.to.atom))[labels.level - 1]
+            }.toSet().size
         }
         for (edge in edges) {
             val (a, b) = edge.from.atom to edge.to.atom
@@ -468,7 +474,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
         for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
-        if (isBad(source, target)) badWeight += sign.toLong() * edge.weight
+        if (isBad(source, target)) {
+            badWeight += sign.toLong() * edge.weight
+            val level = labels!!.level - 1
+            val key = source[level] to target[level]
+            val weight = badArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
+            if (weight == 0L) badArcWeight.remove(key) else badArcWeight[key] = weight
+        }
         for (i in 0 until lca) {
             val arcLevel = i + 1
             if (arcLevel !in arcLevels) continue

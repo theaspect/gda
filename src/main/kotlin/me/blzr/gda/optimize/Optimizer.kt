@@ -28,7 +28,7 @@ fun interface Optimizer {
  * until none improves or [maxMoves] are made. Ties go to the first candidate, in the order of [generators].
  */
 class GreedyOptimizer(
-    private val generators: List<MoveGenerator> = listOf(AtomMoves, GroupMoves, ClusterMoves),
+    private val generators: List<MoveGenerator> = listOf(AtomMoves, GroupMoves, ClusterMoves, PackageMoves),
     private val maxMoves: Int = 10_000,
     /** Receives a line after each move, and every [progressEvery] while a step scans its candidates. */
     private val progress: (String) -> Unit = {},

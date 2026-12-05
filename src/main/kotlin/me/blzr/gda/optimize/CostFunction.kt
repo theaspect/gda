@@ -46,6 +46,9 @@ interface CostFunction {
     /** Per unit of weight of the dependencies between labeled groups that aren't fine ([Labels]). */
     fun crossing(): Double = 0.0
 
+    /** Per distinct dependency between labeled groups that isn't fine, whatever its weight ([Labels]). */
+    fun crossingArc(): Double = 0.0
+
     /** Per class in the closure of the external libraries a group needs ([Libraries]). */
     fun library(): Double = 0.0
 
@@ -83,6 +86,9 @@ data class StructureCost(
     val misplacedWeight: Double = 0.0,
     /** Per unit of reference weight from core to a vendor, or from a vendor to another. */
     val crossingWeight: Double = 0.0,
+    /** Per distinct module dependency from core to a vendor, or between vendors (R006: a tiny vendor module core
+     * depended on came out cheaper than leaving its classes in place). */
+    val crossingArcWeight: Double = 0.0,
     /** Per class of the external libraries a module needs, transitively (D046). */
     val libraryWeight: Double = 0.0,
     /** Per annotation processor a module needs but doesn't declare (D046). */
@@ -103,6 +109,8 @@ data class StructureCost(
     override fun misplaced() = misplacedWeight
 
     override fun crossing() = crossingWeight
+
+    override fun crossingArc() = crossingArcWeight
 
     override fun library() = libraryWeight
 

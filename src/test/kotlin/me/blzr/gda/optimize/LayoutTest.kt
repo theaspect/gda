@@ -149,7 +149,7 @@ class LayoutTest {
             groupLabels = mapOf("m0" to emptySet(), "m1" to setOf("vendora"), "m2" to setOf("vendorb")),
             allowed = setOf("vendora" to "vendorb"),
         ))
-        val layout = Layout(labeled, StructureCost(misplacedWeight = 300.0, crossingWeight = 7.0))
+        val layout = Layout(labeled, StructureCost(misplacedWeight = 300.0, crossingWeight = 7.0, crossingArcWeight = 40.0))
 
         repeat(300) {
             layout.apply(randomMove(layout, random) ?: return@repeat)
