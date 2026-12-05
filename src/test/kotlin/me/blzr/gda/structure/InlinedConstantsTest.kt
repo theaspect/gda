@@ -1,0 +1,39 @@
+package me.blzr.gda.structure
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+/** Uses of inlined constants, which the bytecode can't show, found in the sources. */
+class InlinedConstantsTest {
+    private val sources = mapOf(
+        // Holders: an object with constants (and code), a file with a top-level constant, a Java class.
+        "a/Codes.kt" to "package a\n\nobject Codes {\n    const val DOMAIN = \"x\"\n    fun describe() = DOMAIN\n}\n",
+        "a/Limits.kt" to "package a\n\nconst val MAX_ROWS = 10\n\nclass Limits\n",
+        "j/Names.java" to "package j;\n\npublic class Names {\n    public static final String NAME = \"n\";\n}\n",
+        // Users: by import of the holder, by import of a top-level constant, in the same package, from Java.
+        "b/Link.kt" to "package b\n\nimport a.Codes\n\nclass Link { val d = Codes.DOMAIN }\n",
+        "b/Export.kt" to "package b\n\nimport a.MAX_ROWS\n\nclass Export { val n = MAX_ROWS }\n",
+        "a/Report.kt" to "package a\n\nclass Report { val d = Codes.DOMAIN }\n",
+        "c/Use.java" to "package c;\n\nimport j.Names;\n\nclass Use { String n = Names.NAME; }\n",
+        // Not a use: another package's `Codes` without an import.
+        "d/Other.kt" to "package d\n\nclass Other { val d = Codes.DOMAIN }\n",
+    )
+    private val classesOf = mapOf(
+        "a/Codes.kt" to listOf("a.Codes"), "a/Limits.kt" to listOf("a.Limits"), "j/Names.java" to listOf("j.Names"),
+        "b/Link.kt" to listOf("b.Link"), "b/Export.kt" to listOf("b.Export"), "a/Report.kt" to listOf("a.Report"),
+        "c/Use.java" to listOf("c.Use"), "d/Other.kt" to listOf("d.Other"),
+    )
+
+    @Test
+    fun `finds the users of inlined constants by import, top-level import and same package`() {
+        assertEquals(
+            mapOf(
+                ("b.Link" to "a.Codes") to 1,
+                ("b.Export" to "a.Limits") to 1,
+                ("a.Report" to "a.Codes") to 1,
+                ("c.Use" to "j.Names") to 1,
+            ),
+            InlinedConstants.find(sources, classesOf),
+        )
+    }
+}

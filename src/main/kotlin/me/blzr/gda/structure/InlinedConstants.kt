@@ -1,0 +1,77 @@
+package me.blzr.gda.structure
+
+import java.io.File
+
+/**
+ * Uses of compile-time constants, read from the sources (D075): the compiler inlines a constant's value, so the
+ * bytecode of its user doesn't name the class declaring it. Moving that class away from its users still breaks their
+ * compilation (R016, R021). A source file uses a holder when it imports the holder or one of its constants, or names
+ * `Holder.NAME` in the holder's own package.
+ */
+object InlinedConstants {
+    private val PACKAGE = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)
+    private val IMPORT = Regex("""^\s*import\s+(?:static\s+)?([\w.]+)(\.\*)?""", RegexOption.MULTILINE)
+    private val KOTLIN_CONST = Regex("""\bconst\s+val\s+(\w+)""")
+    private val JAVA_CONST = Regex("""\bstatic\s+final\s+[\w<>\[\], ]+?\s+(\w+)\s*=""")
+    private val QUALIFIED = Regex("""\b([A-Z]\w*)\.([A-Z_][A-Z0-9_]*)\b""")
+
+    private class Source(val key: String, val pkg: String, val imports: Set<String>, val wildcards: Set<String>, val text: String)
+
+    /**
+     * Per (user class, holder class), how many source files of the user use the holder's constants. [sources] maps
+     * each source path under its root (`com/x/Foo.kt`) to its text; [classesOf] maps it to its top-level classes.
+     */
+    fun find(sources: Map<String, String>, classesOf: Map<String, List<String>>): Map<Pair<String, String>, Int> {
+        val parsed = sources.map { (key, text) ->
+            val imports = IMPORT.findAll(text).toList()
+            Source(
+                key, PACKAGE.find(text)?.groupValues?.get(1).orEmpty(),
+                imports.filter { it.groupValues[2].isEmpty() }.map { it.groupValues[1] }.toSet(),
+                imports.filter { it.groupValues[2].isNotEmpty() }.map { it.groupValues[1] }.toSet(), text,
+            )
+        }
+        // A holder: its classes, keyed by simple name, and its constant names; a file's top-level constants belong to
+        // its first class (a Kotlin file facade folds into it).
+        data class Holder(val pkg: String, val classes: Map<String, String>, val constants: Set<String>)
+        val holders = parsed.mapNotNull { source ->
+            val constants = (KOTLIN_CONST.findAll(source.text) + JAVA_CONST.findAll(source.text)).map { it.groupValues[1] }.toSet()
+            val classes = classesOf[source.key].orEmpty()
+            if (constants.isEmpty() || classes.isEmpty()) null
+            else source.key to Holder(source.pkg, classes.associateBy { it.substringAfterLast('.') }, constants)
+        }.toMap()
+        val bySimpleName = holders.entries.flatMap { (key, holder) -> holder.classes.map { (simple, cls) -> simple to (key to cls) } }
+            .groupBy({ it.first }, { it.second })
+        val byConstantImport = holders.entries.flatMap { (key, holder) ->
+            holder.constants.map { "${holder.pkg}.$it" to (key to holder.classes.values.first()) }
+        }.groupBy({ it.first }, { it.second })
+
+        val uses = HashMap<Pair<String, String>, Int>()
+        for (source in parsed) {
+            val users = classesOf[source.key].orEmpty().ifEmpty { continue }
+            val used = HashSet<String>()
+            // `import pkg.CONST` (a top-level constant) and `import pkg.Holder.CONST` or `import pkg.Holder`.
+            for (import in source.imports) {
+                byConstantImport[import]?.forEach { (key, cls) -> if (key != source.key) used += cls }
+                val holderName = import.substringBeforeLast('.')
+                (bySimpleName[import.substringAfterLast('.')].orEmpty() + bySimpleName[holderName.substringAfterLast('.')].orEmpty())
+                    .filter { (key, cls) -> key != source.key && (cls == import || cls == holderName) }
+                    .forEach { used += it.second }
+            }
+            // `Holder.CONST` where Holder is in the same package or under a wildcard import.
+            for (match in QUALIFIED.findAll(source.text)) {
+                for ((key, cls) in bySimpleName[match.groupValues[1]].orEmpty()) {
+                    if (key == source.key) continue
+                    val holder = holders.getValue(key)
+                    if (match.groupValues[2] !in holder.constants) continue
+                    if (holder.pkg == source.pkg || holder.pkg in source.wildcards) used += cls
+                }
+            }
+            for (holder in used) for (user in users) if (user != holder) uses.merge(user to holder, 1, Int::plus)
+        }
+        return uses
+    }
+
+    /** Reads every main source file of [projectDir] for [find]. */
+    fun texts(projectDir: File): Map<String, String> =
+        Copies.sources(projectDir).mapValues { (_, files) -> files.joinToString("\n") { it.readText() } }
+}
