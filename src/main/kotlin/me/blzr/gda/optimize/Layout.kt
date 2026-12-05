@@ -50,6 +50,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Bad dependencies between labeled groups: (from, to) → weight, and how many there are. */
     private val badArcWeight = HashMap<Pair<String, String>, Long>()
 
+    private val applications = problem.applications?.takeIf { cost.applicationArc() != 0.0 }
+
+    /** Dependencies on application groups: (from, to) → weight. */
+    private val applicationArcWeight = HashMap<Pair<String, String>, Long>()
+
+    private fun applicationCost() = cost.applicationArc() * applicationArcWeight.size
+
     private fun groupLabels(group: String) = labels?.groupLabels?.get(group) ?: createdLabels[group].orEmpty()
 
     private fun atomLabels(atom: String) = labels?.atomLabels?.get(atom).orEmpty()
@@ -114,7 +121,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** The global terms: those not owned by one group. */
-    private fun globalCost() = dependencyCost() + labelCost()
+    private fun globalCost() = dependencyCost() + labelCost() + applicationCost()
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -197,7 +204,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge, dependencyCost(), labelCost(), library)
+        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost(), labelCost(), library)
     }
 
     fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
@@ -279,6 +286,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
 
         var result = atomCost
+        applications?.let { apps ->
+            val arcs = edges.map { chain(atomGroup.getValue(it.from.atom))[apps.level - 1] to chain(atomGroup.getValue(it.to.atom))[apps.level - 1] }
+                .filter { (from, to) -> from != to && to in apps.groups }.toSet()
+            result += cost.applicationArc() * arcs.size
+        }
         if (labels != null) {
             result += cost.misplaced() * atomGroup.keys.count(::isMisplaced)
             val bad = edges.filter { isBad(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
@@ -474,6 +486,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
         for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
+        applications?.let { apps ->
+            val from = source[apps.level - 1]
+            val to = target[apps.level - 1]
+            if (from != to && to in apps.groups) {
+                val key = from to to
+                val weight = applicationArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
+                if (weight == 0L) applicationArcWeight.remove(key) else applicationArcWeight[key] = weight
+            }
+        }
         if (isBad(source, target)) {
             badWeight += sign.toLong() * edge.weight
             val level = labels!!.level - 1

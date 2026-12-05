@@ -32,6 +32,8 @@ data class RunConfig(
     val entry: EntryPoints = EntryPoints(),
     /** Keep entry points (controllers, `main`, Lambda handlers) in their modules. */
     val pinEntryPoints: Boolean = true,
+    /** Modules that are applications (nothing should depend on them); empty: those holding an entry point. */
+    val applications: List<String> = emptyList(),
     val cost: StructureCost = StructureCost(),
 ) {
     /** Every setting, one `key = value` per line, in the file's own format. */
@@ -52,6 +54,7 @@ data class RunConfig(
         add("entry.supertypes = ${entry.supertypes.sorted().joinToString(",")}")
         add("entry.classes = ${entry.classes.sorted().joinToString(",")}")
         add("pinEntryPoints = $pinEntryPoints")
+        add("applications = ${applications.joinToString(",")}")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -66,6 +69,7 @@ data class RunConfig(
         add("cost.misplacedWeight = ${cost.misplacedWeight}")
         add("cost.crossingWeight = ${cost.crossingWeight}")
         add("cost.crossingArcWeight = ${cost.crossingArcWeight}")
+        add("cost.applicationArcWeight = ${cost.applicationArcWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -73,7 +77,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -98,7 +102,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -116,6 +120,7 @@ data class RunConfig(
                 maxMoves = text("maxMoves")?.toInt() ?: 50,
                 skipGenerated = text("skipGenerated")?.toBooleanStrict() ?: true,
                 pinEntryPoints = text("pinEntryPoints")?.toBooleanStrict() ?: true,
+                applications = list(text("applications")),
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
@@ -140,6 +145,7 @@ data class RunConfig(
                     misplacedWeight = number("cost.misplacedWeight", defaults.misplacedWeight),
                     crossingWeight = number("cost.crossingWeight", defaults.crossingWeight),
                     crossingArcWeight = number("cost.crossingArcWeight", defaults.crossingArcWeight),
+                    applicationArcWeight = number("cost.applicationArcWeight", defaults.applicationArcWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

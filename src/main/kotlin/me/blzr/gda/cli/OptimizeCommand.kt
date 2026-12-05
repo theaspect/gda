@@ -83,9 +83,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val frozen = run.freeze.toSet() + outOfScope
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
-            read.libraries, run.entry.takeIf { run.pinEntryPoints },
+            read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
         )
         val problem = structure.problem
+        problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +
                 "(${structure.references} references); read in ${clock.elapsedNow()}",

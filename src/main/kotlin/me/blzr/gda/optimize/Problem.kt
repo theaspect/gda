@@ -32,6 +32,13 @@ sealed interface Constraint {
 }
 
 /**
+ * The groups at [level] that are applications (deployables: a service, a CLI, a Lambda): leaves of the dependency
+ * graph, which nothing else should depend on. The cost prices every dependency on one, so a library shared by two
+ * applications doesn't fold into one of them (R006: `:lib-dump` into the `:admin-svc` app, though `:svc` uses it).
+ */
+data class Applications(val level: Int, val groups: Set<String>)
+
+/**
  * Labeled parts, such as vendors, at the groups of [level]; the cost prices crossing them (no ban, Q36). An atom with
  * labels A belongs in a group labeled G when A = G: an unlabeled (core) atom in an unlabeled (core) group, a vendor's
  * atom in that vendor's group. A dependency from a group labeled F to one labeled T is fine when every label of T is
@@ -63,6 +70,7 @@ data class Problem(
     val constraints: List<Constraint> = emptyList(),
     val labels: Labels? = null,
     val libraries: Libraries? = null,
+    val applications: Applications? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

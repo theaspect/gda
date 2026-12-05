@@ -158,6 +158,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each dependency on an application`() {
+        val problem = problem {
+            group("app1") { group("p1") { atoms("A") } }
+            group("app2") { group("p2") { atoms("B") } }
+            group("lib") { group("pl") { atoms("L") } }
+            edge("A", "L", weight = 3)
+            edge("B", "L")
+        }.copy(applications = Applications(2, setOf("app1", "app2")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            applicationArcWeight = 1000.0))
+
+        // Both apps depend on the library: fine.
+        assertEquals(0.0, layout.total)
+        // The library folded into app1: app2 now depends on an application.
+        assertEquals(1000.0, layout.delta(Relocate.atom("L", "p1")))
+        layout.apply(Relocate.atom("L", "p1"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges every atom and non-empty group`() {
         // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
         assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)

@@ -3,6 +3,7 @@ package me.blzr.gda.structure
 import me.blzr.gda.model.BuildModel
 import me.blzr.gda.model.Component
 import me.blzr.gda.model.ProjectInfo
+import me.blzr.gda.optimize.Applications
 import me.blzr.gda.optimize.Constraint
 import me.blzr.gda.optimize.Edge
 import me.blzr.gda.optimize.ExposureUnit
@@ -67,6 +68,8 @@ object StructureAdapter {
         libraries: StructureCache.LibraryData = StructureCache.LibraryData(),
         /** When given, classes called from outside (controllers, `main`, Lambda handlers) stay in their modules. */
         entryPoints: EntryPoints? = null,
+        /** Modules that are applications; null: those holding an entry point. */
+        applications: Set<String>? = null,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -176,7 +179,15 @@ object StructureAdapter {
             groupProcessors = projects.associate { it.path to it.processors },
             groupProvides = projects.associate { it.path to it.artifacts.keys },
         )
-        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel)
+        // An application is a module holding an entry point, unless the run lists them.
+        val applicationModules = applications ?: entryPoints?.let { entry ->
+            DeadCode.roots(atoms.keys, bytecode, entry, emptySet()).keys.map { atom ->
+                generateSequence(atoms.getValue(atom)) { id -> groups.first { it.id == id }.parent }
+                    .first { id -> groups.first { it.id == id }.level == moduleLevel }
+            }.toSet()
+        }.orEmpty()
+        val applicationModel = if (applicationModules.isEmpty()) null else Applications(moduleLevel, applicationModules)
+        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
 
