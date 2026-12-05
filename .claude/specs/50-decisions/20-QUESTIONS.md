@@ -8,7 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| Q39 | Model build capabilities: a class needing a kapt processor only where the module has it? | open | 20-STRUCTURE-COST "Ideas" |
+| Q39 | Model build capabilities: a class needing a kapt processor only where the module has it? | yes, priced by how many libraries the module would need, weighted by their size | D046 |
 | — | Vendor bounds: a ban or a weight? (asked again by my mistake: I had built a ban) | a large weight, no bans | `misplacedWeight`, `crossingWeight` |
 | — | Renames (nearly a whole module to a new one)? | most should stay; once most moved, swap if dependencies allow | the swap in `ClusterMoves` |
 | — | Analyze only svc's closure? | add the other modules: there aren't many | R006: the whole build |
