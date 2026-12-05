@@ -89,6 +89,18 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 progress("read team ownership of ${it.size} source files (${run.teams.keys.joinToString()})")
             }
         } else emptyMap()
+        // A consumer's copies of the target's classes (D068): identical ones are classes it takes from the target.
+        val baseDir = config?.absoluteFile?.parentFile ?: java.io.File(".")
+        val copies = run.consumerCopies.mapValues { (name, path) ->
+            me.blzr.gda.structure.Copies.find(projectDir, java.io.File(baseDir, path).normalize()).also { found ->
+                progress("$name holds ${found.size} files at the target's paths, ${found.count { it.identical }} identical")
+            }
+        }
+        val classesOfSource = bytecode.values.flatMap { read -> read.sources.map { (cls, source) -> source to cls } }
+            .groupBy({ it.first }, { it.second })
+        val consumers = (run.consumers.keys + copies.keys).associateWith { name ->
+            run.consumers[name].orEmpty() + copies[name].orEmpty().filter { it.identical }.flatMap { classesOfSource[it.key].orEmpty() }
+        }
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -96,9 +108,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
-            history, read.testProjects, ownership, run.consumers,
+            history, read.testProjects, ownership, consumers, run.consumerModules, run.consumerForbid,
         )
         val problem = structure.problem
+        problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +
@@ -133,8 +146,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
             val dead = DeadCode.find(problem, bytecode, run.entry, run.pin.toSet())
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
+            val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()
+            val copySections = copies.map { (name, found) ->
+                me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, run.consumerModules[name].orEmpty().toSet())
+            }
             reportFile.writeText(
-                MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, listOf(deadSection)),
+                MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + deadSection),
             )
             echo("Report: $reportFile")
         }

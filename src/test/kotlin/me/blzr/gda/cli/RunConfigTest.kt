@@ -42,12 +42,16 @@ class RunConfigTest {
         historyMetric = "churn",
         teams = mapOf("alpha" to listOf("Ann", "bob@example.com"), "beta" to listOf("Cy")),
         consumers = mapOf("other" to listOf("com.example.jobs.*", "com.example.Tool")),
+        consumerModules = mapOf("other" to listOf(":shared", ":util")),
+        consumerForbid = mapOf("other" to listOf("io.framework", "x.Bean")),
+        consumerCopies = mapOf("other" to "../other"),
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
             edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
             dependencyWeight = 11.0, misplacedWeight = 12.0, crossingWeight = 13.0, crossingArcWeight = 14.0,
             applicationArcWeight = 15.0, foreignEntryWeight = 16.0, draggedWeight = 17.0, contractWeight = 18.0,
             rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
+            consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
         ),
     )
 
@@ -66,9 +70,18 @@ class RunConfigTest {
         // Java reflection over the data classes' fields: kotlin-reflect is not on the classpath.
         fun fields(type: Class<*>) = type.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
         // Teams are written one key per team.
-        val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta" - "consumers" + "consumer.other"
+        val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta" - "consumers" + "consumer.other" -
+            "consumerModules" - "consumerForbid" - "consumerCopies" + "consumer.other.modules" + "consumer.other.forbid" +
+            "consumer.other.copies"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
+    }
+
+    @Test
+    fun `refuses an unknown consumer setting`() {
+        val file = File(dir, "consumer.properties").apply { writeText("consumer.other.modulez = :a\n") }
+
+        assertThrows<IllegalArgumentException> { RunConfig.load(file) }
     }
 
     @Test

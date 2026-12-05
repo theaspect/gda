@@ -48,6 +48,12 @@ data class RunConfig(
     val teams: Map<String, List<String>> = emptyMap(),
     /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
     val consumers: Map<String, List<String>> = emptyMap(),
+    /** Per consumer: the modules it takes, published (D068); `consumer.<name>.modules`. */
+    val consumerModules: Map<String, List<String>> = emptyMap(),
+    /** Per consumer: library or annotation prefixes it can't load (D069); `consumer.<name>.forbid`. */
+    val consumerForbid: Map<String, List<String>> = emptyMap(),
+    /** Per consumer: its source tree, compared for copies of the target's classes (D068); `consumer.<name>.copies`. */
+    val consumerCopies: Map<String, String> = emptyMap(),
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -79,6 +85,9 @@ data class RunConfig(
         add("historyMetric = $historyMetric")
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
+        consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
+        consumerForbid.forEach { (consumer, prefixes) -> add("consumer.$consumer.forbid = ${prefixes.joinToString(",")}") }
+        consumerCopies.forEach { (consumer, path) -> add("consumer.$consumer.copies = $path") }
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -97,6 +106,8 @@ data class RunConfig(
         add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
         add("cost.draggedWeight = ${cost.draggedWeight}")
         add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
+        add("cost.consumerOutsideWeight = ${cost.consumerOutsideWeight}")
+        add("cost.consumerForbiddenWeight = ${cost.consumerForbiddenWeight}")
         add("cost.contractWeight = ${cost.contractWeight}")
         add("cost.rebuildWeight = ${cost.rebuildWeight}")
         add("cost.teamWeight = ${cost.teamWeight}")
@@ -107,7 +118,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "contractWeight", "rebuildWeight", "teamWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -140,6 +151,15 @@ data class RunConfig(
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
             fun number(key: String, default: Double) = text(key)?.toDouble() ?: default
 
+            /** `consumer.<name><suffix>` keys; a consumer's name holds no dot. */
+            fun consumerKeys(suffix: String) = properties.stringPropertyNames().filter { key ->
+                val rest = key.removePrefix("consumer.")
+                key.startsWith("consumer.") && rest.endsWith(suffix) && '.' !in rest.removeSuffix(suffix)
+            }.sorted()
+            val badConsumerKeys = properties.stringPropertyNames().filter { it.startsWith("consumer.") } -
+                listOf("", ".modules", ".forbid", ".copies").flatMap(::consumerKeys).toSet()
+            require(badConsumerKeys.isEmpty()) { "Unknown keys in $file: $badConsumerKeys" }
+
             val defaults = StructureCost()
             return RunConfig(
                 project = text("project")?.let { File(file.absoluteFile.parentFile, it).normalize() },
@@ -159,8 +179,13 @@ data class RunConfig(
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
-                consumers = properties.stringPropertyNames().filter { it.startsWith("consumer.") }.sorted()
-                    .associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },
+                consumers = consumerKeys("").associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },
+                consumerModules = consumerKeys(".modules")
+                    .associate { it.removePrefix("consumer.").removeSuffix(".modules") to list(properties.getProperty(it)) },
+                consumerForbid = consumerKeys(".forbid")
+                    .associate { it.removePrefix("consumer.").removeSuffix(".forbid") to list(properties.getProperty(it)) },
+                consumerCopies = consumerKeys(".copies")
+                    .associate { it.removePrefix("consumer.").removeSuffix(".copies") to properties.getProperty(it).trim() },
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
@@ -189,6 +214,8 @@ data class RunConfig(
                     foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
                     draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
                     consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
+                    consumerOutsideWeight = number("cost.consumerOutsideWeight", defaults.consumerOutsideWeight),
+                    consumerForbiddenWeight = number("cost.consumerForbiddenWeight", defaults.consumerForbiddenWeight),
                     contractWeight = number("cost.contractWeight", defaults.contractWeight),
                     rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
                     teamWeight = number("cost.teamWeight", defaults.teamWeight),

@@ -93,6 +93,13 @@ object StructureAdapter {
         ownership: Map<String, Map<String, Int>> = emptyMap(),
         /** Planned consumers (D065): another service's name → the classes it will take as a library (`a.B`, `a.b.*`). */
         consumers: Map<String, List<String>> = emptyMap(),
+        /** Per consumer: the modules it takes (published); absent: any (D068). */
+        consumerModules: Map<String, List<String>> = emptyMap(),
+        /**
+         * Per consumer: what it can't load (D069), as prefixes of library coordinates (`io.micronaut`) or of annotation
+         * names (`jakarta.inject.Singleton`): a class referring to such a library, or annotated so, is forbidden.
+         */
+        consumerForbid: Map<String, List<String>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -220,7 +227,21 @@ object StructureAdapter {
         val applicationModules = (applications ?: projects.filter { it.deployable }.map { it.path }.toSet()) + consumerGroups.values
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
         val applicationModel = if (applicationModules.isEmpty()) null
-        else Applications(moduleLevel, applicationModules, entryAtoms, wraps, consumerGroups.values.toSet())
+        else Applications(
+            moduleLevel, applicationModules, entryAtoms, wraps, consumerGroups.values.toSet(),
+            consumerModules = consumerModules.filterKeys { it in consumerGroups }
+                .map { (name, modules) -> consumerGroups.getValue(name) to modules.toSet() }.toMap(),
+            consumerForbidden = consumerForbid.filterKeys { it in consumerGroups }.map { (name, prefixes) ->
+                val byLibrary = atomArtifacts.filterValues { libraries ->
+                    libraries.any { library -> prefixes.any { library.removePrefix("module:").startsWith(it) } }
+                }.keys
+                val byAnnotation = bytecode.flatMap { (project, read) ->
+                    read.annotations.filterValues { names -> names.any { name -> prefixes.any { name.startsWith(it) } } }.keys
+                        .mapNotNull { resolve(it, project) }
+                }
+                consumerGroups.getValue(name) to (byLibrary + byAnnotation).filter { it in atoms }.toSet()
+            }.toMap(),
+        )
         // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
         val externalUses = testUses.flatMap { (project, uses) ->
             if (groups.none { it.id == project }) return@flatMap emptyList()

@@ -90,6 +90,13 @@ data class Applications(
      * consumer's reach, however indirect, lands on that service's classpath with its own model and services.
      */
     val consumers: Set<String> = emptySet(),
+    /**
+     * Per consumer: the existing groups it may take (its published modules, D068); absent: any. A group created by a
+     * move may be published, so it is always allowed.
+     */
+    val consumerModules: Map<String, Set<String>> = emptyMap(),
+    /** Per consumer: the atoms it can't load (they need a library or framework it lacks, D069). */
+    val consumerForbidden: Map<String, Set<String>> = emptyMap(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }

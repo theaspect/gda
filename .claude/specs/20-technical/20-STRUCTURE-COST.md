@@ -329,7 +329,9 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   Run settings beside them: `pinEntryPoints`, `applications`, `wraps` (D056), `threads` (D057); tests are read as
   external uses (D058). `consumer.<name> = classes` models a planned extraction for another service (D065): a frozen,
   empty application module using those classes, priced by `draggedWeight` and `foreignEntryWeight`, and by
-  `consumerApplicationWeight` per application in its reach, however indirect (D067).
+  `consumerApplicationWeight` per application in its reach, however indirect (D067). `consumer.<name>.modules`
+  (published) with `consumerOutsideWeight`, and `consumer.<name>.copies` for the classes it copied (D068);
+  `consumer.<name>.forbid` with `consumerForbiddenWeight` for the classes it can't load (D069).
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of a shared library as an
   artifact (R002).
 

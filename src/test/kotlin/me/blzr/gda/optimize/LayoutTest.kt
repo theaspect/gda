@@ -335,6 +335,35 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a consumer the classes it reaches outside its published modules, and those it can't load`() {
+        // other takes S in pub (published); S needs U in priv (not published, 2 classes, one of them, U, needing a
+        // framework other lacks). Moving U into pub: nothing outside, but U still can't load.
+        val problem = problem {
+            group("pub") { group("pp") { atoms("S") } }
+            group("priv") { group("pv") { atoms("U", "V") } }
+            group("other") { }
+            edge("S", "U")
+        }.copy(
+            applications = Applications(
+                2, setOf("other"), consumers = setOf("other"),
+                consumerModules = mapOf("other" to setOf("pub")), consumerForbidden = mapOf("other" to setOf("U")),
+            ),
+            externalUses = listOf(ExternalUse("other", "S")),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            consumerOutsideWeight = 10.0, consumerForbiddenWeight = 100.0))
+
+        assertEquals(2 * 10.0 + 100.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(-20.0, layout.delta(Relocate.atom("U", "pp")))
+        layout.apply(Relocate.atom("U", "pp"))
+        assertEquals(layout.costFromScratch(), layout.total)
+        // A module a move creates may be published: U alone in a new module costs only its framework.
+        layout.apply(Relocate.atom("U", "pv"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges a module the changes made by teams other than its main one`() {
         // m1 holds A (alpha 5 commits) and B (beta 2); m2 holds C (beta 4). m1's main team is alpha: beta's 2 cost.
         val problem = problem {

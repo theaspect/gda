@@ -149,8 +149,8 @@ object MoveReport {
             .sortedByDescending { it.out + it.`in` }
     }
 
-    /** What one planned consumer reaches: per module, its classes and entry points. */
-    private data class Reach(val seeds: Int, val modules: Map<String, Pair<Int, Int>>)
+    /** What one planned consumer reaches: per module, its classes, entry points, and classes it can't load. */
+    private data class Reach(val seeds: Int, val modules: Map<String, Triple<Int, Int, Int>>, val published: Set<String>?)
 
     /** Per planned consumer (D065): the modules its classes reach, transitively, as the library it would take. */
     private fun consumerReach(layout: Layout, problem: Problem, moduleLevel: Int): Map<String, Reach> {
@@ -158,15 +158,16 @@ object MoveReport {
         if (uses.isEmpty()) return emptyMap()
         val next = moduleArcs(layout, problem, moduleLevel).keys.groupBy({ it.first }, { it.second })
         val entryPoints = problem.applications?.entryPoints.orEmpty()
-        return uses.mapValues { (_, seeds) ->
+        return uses.mapValues { (consumer, seeds) ->
+            val forbidden = problem.applications?.consumerForbidden?.get(consumer).orEmpty()
             val start = seeds.map { layout.ancestorOf(it.atom, moduleLevel) }.toSet()
             val seen = start.toMutableSet()
             val queue = ArrayDeque(start)
             while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
             Reach(seeds.size, seen.associateWith { module ->
                 val atoms = layout.atomsIn(module, moduleLevel)
-                atoms.size to atoms.count { it in entryPoints }
-            })
+                Triple(atoms.size, atoms.count { it in entryPoints }, atoms.count { it in forbidden })
+            }, problem.applications?.consumerModules?.get(consumer))
         }
     }
 
@@ -178,17 +179,25 @@ object MoveReport {
         appendLine()
         for ((consumer, start) in before) {
             val end = after.getValue(consumer)
-            fun total(reach: Reach) = "${reach.modules.values.sumOf { it.first }} classes, ${reach.modules.values.sumOf { it.second }} entry points"
+            fun total(reach: Reach) = "${reach.modules.values.sumOf { it.first }} classes, ${reach.modules.values.sumOf { it.second }} entry points, " +
+                "${reach.modules.values.sumOf { it.third }} it can't load"
             appendLine("### ${consumer.removePrefix(StructureAdapter.CONSUMER)}: ${start.seeds} classes taken")
             appendLine()
             appendLine("Before: ${total(start)}; after: ${total(end)}.")
             appendLine()
-            appendLine("| Module | Classes before | after | Entry points before | after |")
-            appendLine("| --- | --- | --- | --- | --- |")
+            appendLine("| Module | Taken | Classes before | after | Entry points before | after | Can't load before | after |")
+            appendLine("| --- | --- | --- | --- | --- | --- | --- | --- |")
+            val none = Triple(0, 0, 0)
             for (module in (start.modules.keys + end.modules.keys).sortedByDescending { start.modules[it]?.first ?: 0 }) {
-                val (b, be) = start.modules[module] ?: (0 to 0)
-                val (a, ae) = end.modules[module] ?: (0 to 0)
-                appendLine("| $module | $b | $a | $be | $ae |")
+                val (b, be, bf) = start.modules[module] ?: none
+                val (a, ae, af) = end.modules[module] ?: none
+                val taken = when {
+                    module.startsWith(StructureAdapter.CONSUMER) -> "itself"
+                    start.published == null || module in start.published -> "yes"
+                    module !in start.modules && module.startsWith("new-") -> "new"
+                    else -> "**no**"
+                }
+                appendLine("| $module | $taken | $b | $a | $be | $ae | $bf | $af |")
             }
             appendLine()
         }

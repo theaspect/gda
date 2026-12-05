@@ -61,6 +61,12 @@ interface CostFunction {
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
+    /** Per class a planned consumer reaches in an existing module outside its published ones. */
+    fun consumerOutside(): Double = 0.0
+
+    /** Per class a planned consumer reaches that it can't load. */
+    fun consumerForbidden(): Double = 0.0
+
     /** Per contract outside an API group, or non-contract inside one ([Contracts]). */
     fun contract(): Double = 0.0
 
@@ -118,6 +124,10 @@ data class StructureCost(
     val draggedWeight: Double = 0.0,
     /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
     val consumerApplicationWeight: Double = 0.0,
+    /** Per class a planned consumer reaches in an existing module it doesn't take (D068). */
+    val consumerOutsideWeight: Double = 0.0,
+    /** Per class a planned consumer reaches that needs a library or framework it lacks (D069). */
+    val consumerForbiddenWeight: Double = 0.0,
     /** Per contract that left its API module, or class in an API module that isn't an interface or a DTO (Q43). */
     val contractWeight: Double = 0.0,
     /** Per change (a commit touching a class's file) times the test suites it reruns (D062). */
@@ -154,6 +164,10 @@ data class StructureCost(
     override fun dragged() = draggedWeight
 
     override fun consumerApplication() = consumerApplicationWeight
+
+    override fun consumerOutside() = consumerOutsideWeight
+
+    override fun consumerForbidden() = consumerForbiddenWeight
 
     override fun contract() = contractWeight
 

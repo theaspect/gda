@@ -8,6 +8,10 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q50 | Take the whole job service into the sibling service's library, or only the job lifecycle classes? | both, compared | two runs |
+| Q49 | Will the sibling service replace its own job framework with the target's, copying its table? | ideally yes, but measure how far they diverged first | the copy comparison (D068) counts differing lines per file |
+| Q48 | The framework gap: upgrade the target first (a), or a framework-free library (b)? | (b) if it isn't hard, else (a) | D069: measure the classes a library would carry that need the framework |
+| — | The sibling service's copies of three classes: verify, record pull requests for that service, and have the optimizer recommend merging | one identical, one identical but for a comment, three diverged (a live clash); pull requests recorded privately | D068 |
 | — | The application must not end up in the sibling service: it brings another model and other services | prohibitive, by the user | D067 |
 | Q47 | The authors' mapping to teams, and the authors not named | the mapping holds; one person may use several emails; one more developer joins the core team; the director: any team or none; a non-programmer: ignore | D066 (outside the teams: not counted); mapping in private runs |
 | Q46 | The sibling service's stack, to price the libraries it would take | the same framework, a newer version; the domain descriptions may be compatible | not priced yet (D065) |
