@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | The application must not end up in the sibling service: it brings another model and other services | prohibitive, by the user | D067 |
 | Q47 | The authors' mapping to teams, and the authors not named | the mapping holds; one person may use several emails; one more developer joins the core team; the director: any team or none; a non-programmer: ignore | D066 (outside the teams: not counted); mapping in private runs |
 | Q46 | The sibling service's stack, to price the libraries it would take | the same framework, a newer version; the domain descriptions may be compatible | not priced yet (D065) |
 | Q45 | The sibling service's database: the same tables, or its own? | its own database, part of the schema shared; it already holds copies of the job repositories, and the tables will be copied | an agent compares the two; then decide whether repositories follow or stay behind interfaces |

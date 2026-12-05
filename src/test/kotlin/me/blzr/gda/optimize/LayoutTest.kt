@@ -312,6 +312,29 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a consumer each application on its classpath, however indirectly`() {
+        // other uses S in lib; lib needs H in the application app, which needs nothing else: one application reached.
+        // Moving H out of app into lib frees the consumer of the application.
+        val problem = problem {
+            group("lib") { group("pl") { atoms("S") } }
+            group("app") { group("pa") { atoms("H", "M") } }
+            group("other") { }
+            edge("S", "H")
+        }.copy(
+            applications = Applications(2, setOf("app", "other"), consumers = setOf("other")),
+            externalUses = listOf(ExternalUse("other", "S")),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            consumerApplicationWeight = 1000.0))
+
+        assertEquals(1000.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(-1000.0, layout.delta(Relocate.atom("H", "pl")))
+        layout.apply(Relocate.atom("H", "pl"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges a module the changes made by teams other than its main one`() {
         // m1 holds A (alpha 5 commits) and B (beta 2); m2 holds C (beta 4). m1's main team is alpha: beta's 2 cost.
         val problem = problem {

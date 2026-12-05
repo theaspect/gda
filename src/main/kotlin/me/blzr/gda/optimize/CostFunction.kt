@@ -58,6 +58,9 @@ interface CostFunction {
     /** Per atom in the groups an application depends on, transitively, other than its own ([Applications]). */
     fun dragged(): Double = 0.0
 
+    /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
+    fun consumerApplication(): Double = 0.0
+
     /** Per contract outside an API group, or non-contract inside one ([Contracts]). */
     fun contract(): Double = 0.0
 
@@ -113,6 +116,8 @@ data class StructureCost(
     val foreignEntryWeight: Double = 0.0,
     /** Per class an application drags onto its classpath from the modules it depends on, transitively. */
     val draggedWeight: Double = 0.0,
+    /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
+    val consumerApplicationWeight: Double = 0.0,
     /** Per contract that left its API module, or class in an API module that isn't an interface or a DTO (Q43). */
     val contractWeight: Double = 0.0,
     /** Per change (a commit touching a class's file) times the test suites it reruns (D062). */
@@ -147,6 +152,8 @@ data class StructureCost(
     override fun foreignEntry() = foreignEntryWeight
 
     override fun dragged() = draggedWeight
+
+    override fun consumerApplication() = consumerApplicationWeight
 
     override fun contract() = contractWeight
 

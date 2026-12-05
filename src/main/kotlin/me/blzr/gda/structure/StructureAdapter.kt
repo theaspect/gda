@@ -220,7 +220,7 @@ object StructureAdapter {
         val applicationModules = (applications ?: projects.filter { it.deployable }.map { it.path }.toSet()) + consumerGroups.values
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
         val applicationModel = if (applicationModules.isEmpty()) null
-        else Applications(moduleLevel, applicationModules, entryAtoms, wraps)
+        else Applications(moduleLevel, applicationModules, entryAtoms, wraps, consumerGroups.values.toSet())
         // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
         val externalUses = testUses.flatMap { (project, uses) ->
             if (groups.none { it.id == project }) return@flatMap emptyList()

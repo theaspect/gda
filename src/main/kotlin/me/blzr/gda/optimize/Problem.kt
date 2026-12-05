@@ -85,6 +85,11 @@ data class Applications(
      * nothing, and B's entry points are A's own.
      */
     val wraps: Set<Pair<String, String>> = emptySet(),
+    /**
+     * Planned consumers among [groups] (D065): another service taking classes as a library. Every application in a
+     * consumer's reach, however indirect, lands on that service's classpath with its own model and services.
+     */
+    val consumers: Set<String> = emptySet(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }

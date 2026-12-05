@@ -47,7 +47,7 @@ class RunConfigTest {
             edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
             dependencyWeight = 11.0, misplacedWeight = 12.0, crossingWeight = 13.0, crossingArcWeight = 14.0,
             applicationArcWeight = 15.0, foreignEntryWeight = 16.0, draggedWeight = 17.0, contractWeight = 18.0,
-            rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0,
+            rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
         ),
     )
 

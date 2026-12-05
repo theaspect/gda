@@ -47,6 +47,50 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R017: team ownership and a planned extraction; R016 assessed (2026-12-06)
+
+**R016 assessment.** An agent with the project's context judged R016's 20 moves: **13 Agree, 6 Partly, 1 Disagree**
+(R014: 9 / 5 / 6, R006: 5 / 8 / 7, R001: 1 / 6 / 13). It filed ten more candidate pull requests in the private
+findings log. Its main objections:
+
+- Pinning constants-only classes (D060) now breaks compilation: three moves carry services into a vendor module
+  but leave behind the `const val` holders they import. An inlined constant still needs its declaration at compile
+  time. R014 moved those packages whole. The better rule: a constants-only class travels with its package or file.
+- Three moves create new single-user modules where an existing vendor module fits; later moves then add arcs from
+  that vendor module to the new ones. Most of the build-time value sits in these moves (classes with ~40 commits in
+  six months inside libraries whose changes rerun 11–12 test suites).
+- What the optimizer can't see: test fixtures extending a moved class, Kotlin `internal` members used across the
+  new boundary, dependencies re-exported through a removed module's `api(...)`, and an `*-api` module that is a
+  vendor client layer rather than a contract module (the contract price fights the owner's own plan there).
+
+**Setup (R017).** R016 plus team ownership (D064: three teams, 180 days, `teamWeight` 20, guessed) and a planned
+consumer (D065): a sibling service taking 89 classes (a job framework and a chat-tool core) as a library.
+
+**Facts.**
+
+- 2978 source files carry team counts. Cost 269 739 → 185 807 in 20 moves, 2 min 18 s.
+- The consumer reached 4449 classes and 147 entry points before; 3764 and 32 after. The application it reached at
+  first (382 classes, 115 entry points) left its reach in move 2.
+- Move 2 carried 209 classes, the job controllers among them, from that application into a *vendor* library
+  (−13 232: dependencies −19 528 against vendor bounds +4210). The consumer then reaches the vendor library and two
+  generated vendor clients (~1900 classes). Later moves pull pieces back out (the chat tools to a new module, then
+  the product-specific tools back to the application).
+- An agent compared the sibling service read-only: it runs a newer major version of the framework (the target's
+  framework-generated bean code doesn't load there, and the target still uses `javax` transactions and
+  validation). Every jar it takes today is framework-free. It has its own job framework under the same class name
+  and table name, with different columns, in its own database. The chat-tool registry gets its tools injected (no
+  hard-coded list), but the job service (1000 lines) mixes vendor schedulers with the job lifecycle.
+
+**Conclusions.**
+
+- A seed class with a large fan-out (the job service) drags its whole neighbourhood: no move can fix that without
+  splitting the class (methods as atoms, open). The report's reach table is then the list of what the split must
+  cut, which is useful in itself.
+- `draggedWeight` 3 per class is too weak to keep a consumer out of an application or a vendor library: the user
+  wants an application on a consumer's classpath to cost beyond any gain (D067).
+- The framework gap is the real constraint: a class needing the target's framework can't be loaded by the
+  consumer at all. The consumer needs a price per dragged class that needs a library it can't take (open, Q48).
+
 ## R015, R016: unplaceable classes pinned, tests read, api modules kept to contracts (2026-12-06)
 
 **Setup.** The private build (anonymized). R015: R014 plus unplaceable classes pinned (D060), one vendor arc per

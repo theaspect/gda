@@ -96,6 +96,7 @@ data class RunConfig(
         add("cost.applicationArcWeight = ${cost.applicationArcWeight}")
         add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
         add("cost.draggedWeight = ${cost.draggedWeight}")
+        add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
         add("cost.contractWeight = ${cost.contractWeight}")
         add("cost.rebuildWeight = ${cost.rebuildWeight}")
         add("cost.teamWeight = ${cost.teamWeight}")
@@ -106,7 +107,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "contractWeight", "rebuildWeight", "teamWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "contractWeight", "rebuildWeight", "teamWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -187,6 +188,7 @@ data class RunConfig(
                     applicationArcWeight = number("cost.applicationArcWeight", defaults.applicationArcWeight),
                     foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
                     draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
+                    consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
                     contractWeight = number("cost.contractWeight", defaults.contractWeight),
                     rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
                     teamWeight = number("cost.teamWeight", defaults.teamWeight),
