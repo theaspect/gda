@@ -47,6 +47,47 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R030–R032 and S007: replayed drops, report sections, the bean price (2026-12-06)
+
+**Setup.** The private build; R030 = R029 (40 moves, a new module at 500). The triage file's 28 judged moves got
+their move specs (15 from reruns, 13 rebuilt from the original reports). R031: R030 with every new report section.
+R032: R031 plus `draggedBeanWeight` 20.
+
+**Facts.**
+
+- Replayed drops (R031): three agreed moves of one feature are still wanted (deltas −42 to −124), past the 40-move
+  budget. Two partly agreed vendor moves are now fought (+952, +1637): the new-module price keeps their classes in
+  a new module the run already made. Two disagreed moves are blocked by the configuration's pins (the assessment's
+  fix). Two moves are done already by other moves carrying their constants (delta 0).
+- Net result (R031): 25 (from, to) module pairs. The largest: 88 classes from the main application into the
+  vendor's module, 25 vendor parsers out of a shared library.
+- Declared against used project dependencies: 22 declared but unused (main code), 30 used but not declared
+  (arriving through another module's `api`).
+- Tables: 80 mapped tables; **26 reached from more than one module**.
+- Cohesion: the first list was led by generated vendor classes and web controllers (independent actions by
+  design); both are now left out.
+- Package cycles: 14 within modules.
+- R032 (beans at 20): Agree kept **9 of 17** (13 at 0). The term holds back the agreed vendor-sheet moves.
+  Those services are beans, and moving them from the application into a library it depends on counts them as
+  dragged, though they stay in the same application's context.
+
+**Conclusions.**
+
+- A3 works: of eleven drops, three are the budget, two are fought, two blocked by design, two done, two gone.
+  Weighs a weight change without an assessment.
+- The bean price is wrong as built. A bean hurts in an application that doesn't use it, not in one that does.
+  Count beans the way foreign entry points are counted: by class-level reach from the application's own code
+  (plan Q9). Left at 0.
+
+| Item | Expected | Actual |
+| --- | --- | --- |
+| A3 replay dropped judged moves | S / high | S / high: eleven drops sorted into five reasons |
+| A4 net result | S / high | S / high: 25 module pairs, the pull requests' scopes |
+| B1 declared vs used dependencies | M / high | S (build files read directly) / medium–high: 52 rows, needs triage like moves |
+| S1 tables | M / high | S (sources only) / high: 26 of 80 tables shared, the sibling-extraction question in one table |
+| K1 cohesion | M / high | S / medium after filtering; unassessed |
+| Q8 bean price | S / medium | S / **negative at 20**: it fought agreed moves; redesign (Q9) |
+
 ## S006: the price of a new module, expected and actual (2026-12-06)
 
 **Expected:** effort **S** (a count of non-original modules); value **high** (R016's assessment: three moves created
