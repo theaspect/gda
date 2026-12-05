@@ -24,7 +24,7 @@ class MetricsTest {
         // A change to B reruns base's, lib's and app's suites (3); to L, lib's and app's (2); to A, app's (1).
         changes = Changes(1, mapOf("B" to 1, "L" to 2, "A" to 1), testGroups = setOf("app", "lib", "base")),
         // lib: alpha 3, beta 1 commits: 1 of 4 foreign. app: alpha 4.
-        teams = Teams(1, mapOf("L" to mapOf("alpha" to 3), "F" to mapOf("beta" to 1), "A" to mapOf("alpha" to 4))),
+        teams = Teams(1, mapOf("L" to mapOf("alpha" to 3.0), "F" to mapOf("beta" to 1.0), "A" to mapOf("alpha" to 4.0))),
     )
 
     @Test

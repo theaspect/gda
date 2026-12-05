@@ -178,7 +178,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val teams = problem.teams?.takeIf { cost.team() != 0.0 }
 
     /** Per group at the teams' level: commits per team. */
-    private val teamSum = HashMap<String, HashMap<String, Long>>()
+    private val teamSum = HashMap<String, HashMap<String, Double>>()
 
     private val coChanges = problem.coChanges?.takeIf { cost.coChange() != 0.0 }
 
@@ -230,13 +230,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val teams = teams ?: return
         val owners = teams.atomTeams[atom] ?: return
         val sums = teamSum.getOrPut(chain(atomGroup.getValue(atom))[teams.level - 1]) { HashMap() }
-        for ((team, commits) in owners) sums.merge(team, sign.toLong() * commits, Long::plus)
+        for ((team, commits) in owners) sums.merge(team, sign * commits, Double::plus)
     }
 
     /** Σ over groups of the commits by teams other than the group's main one. */
     private fun teamCost(): Double {
         if (teams == null) return 0.0
-        return cost.team() * teamSum.values.sumOf { sums -> sums.values.sum() - (sums.values.maxOrNull() ?: 0L) }
+        return cost.team() * teamSum.values.sumOf { sums -> sums.values.sum() - (sums.values.maxOrNull() ?: 0.0) }
     }
 
     private val contracts = problem.contracts?.takeIf { cost.contract() != 0.0 }
@@ -498,13 +498,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             }
         }
         teams?.let { t ->
-            val sums = HashMap<String, HashMap<String, Long>>()
+            val sums = HashMap<String, HashMap<String, Double>>()
             for ((atom, owners) in t.atomTeams) {
                 if (atom !in atomGroup) continue
                 val group = sums.getOrPut(chain(atomGroup.getValue(atom))[t.level - 1]) { HashMap() }
-                for ((team, commits) in owners) group.merge(team, commits.toLong(), Long::plus)
+                for ((team, commits) in owners) group.merge(team, commits, Double::plus)
             }
-            result += cost.team() * sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0L) }
+            result += cost.team() * sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0.0) }
         }
         changes?.let { ch ->
             val sums = HashMap<String, Long>()

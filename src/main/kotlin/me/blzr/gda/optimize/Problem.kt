@@ -48,9 +48,10 @@ data class Changes(val level: Int, val frequency: Map<String, Int>, val testGrou
 /**
  * Which teams change each atom, for Conway's law (D064): per atom, the commits each team made to it. A group at
  * [level] costs the changes made by teams other than its main one (the team with the most), so moving atoms into
- * their own team's groups pays: module boundaries follow team boundaries.
+ * their own team's groups pays: module boundaries follow team boundaries. A file's commits are shared among its
+ * classes, so a file weighs its commits whatever it holds (R021's assessment).
  */
-data class Teams(val level: Int, val atomTeams: Map<String, Map<String, Int>>)
+data class Teams(val level: Int, val atomTeams: Map<String, Map<String, Double>>)
 
 /**
  * Atoms changed together (D071): per pair of atoms, the commits touching both. A pair split between groups at

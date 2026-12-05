@@ -100,7 +100,7 @@ target (CLAUDE.md, Safety).
 | Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high |
 | Q4 | See test fixtures extending a moved class, Kotlin `internal` across the new bound, re-exports through a removed module's `api(...)` | Ready findings needed extra steps for each (R016) | M / medium |
 | Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual: see S005 |
-| Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium |
+| Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
 | Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting |
 

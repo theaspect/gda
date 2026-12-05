@@ -97,13 +97,13 @@ object Metrics {
         }
 
         problem.teams?.let { teams ->
-            val sums = HashMap<String, HashMap<String, Long>>()
+            val sums = HashMap<String, HashMap<String, Double>>()
             for ((atom, owners) in teams.atomTeams) {
                 val module = moduleOf[atom] ?: continue
-                for ((team, commits) in owners) sums.getOrPut(module) { HashMap() }.merge(team, commits.toLong(), Long::plus)
+                for ((team, commits) in owners) sums.getOrPut(module) { HashMap() }.merge(team, commits, Double::plus)
             }
             val total = sums.values.sumOf { it.values.sum() }
-            val foreign = sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0L) }
+            val foreign = sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0.0) }
             if (total > 0) result["teamForeignShare"] = 100.0 * foreign / total
         }
         problem.features?.let { f ->
