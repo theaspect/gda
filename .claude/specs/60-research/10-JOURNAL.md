@@ -22,6 +22,28 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R015, R016: unplaceable classes pinned, tests read, api modules kept to contracts (2026-12-06)
+
+**Setup.** The private build (anonymized). R015: R014 plus unplaceable classes pinned (D060), one vendor arc per
+module and vendor (D059), tests read as external uses (D058), api modules and a generated client frozen. R016: the
+api modules unfrozen and kept to contracts by their own price (D061, `contractWeight` 2000), and a class's own unit
+test moving with it.
+
+**Facts.**
+
+- R015: the largest move of R014 (a service class out of a heavily shared library into its only application,
+  −10 830) disappeared: its unit test, read as a fixed user, made the library depend on the application.
+- R016, with own unit tests moving with their class: that move came back first (−20 100). With the api modules
+  unfrozen, no contract left an api module (R011–R014 moved up to 48 at once); instead three implementation classes
+  left api modules for their vendor modules, one of them for exactly the non-contract price (−2 000).
+- Steps took 5–7 s on 16 threads; a full read with test compilation took about two minutes once.
+
+**Conclusions.**
+
+1. **A dedicated signal stopped what no weight could**: api modules keep their contracts and shed implementations.
+2. **Fixed users need care**: a unit test is part of its class; only other tests hold a class in place.
+3. **Next**: an assessment of R016 against R014 (9/5/6).
+
 ## R014 assessed: Agree 9, Partly 5, Disagree 6 (R006: 5, 8, 7; R001: 1, 6, 13) (2026-12-06)
 
 **Setup.** R014 (the private build, anonymized; see the R012–R014 entry) assessed by a subagent with the target's
