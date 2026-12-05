@@ -29,7 +29,7 @@ Code: `Problem.kt`, `CostFunction.kt`, `Layout.kt` (the assignment and the incre
 (`GreedyOptimizer`). Tests build problems with `ProblemDsl.kt` and `PlantedPartition.kt`.
 
 - **Any number of levels.** Module / package / class is one case; a model can try 2 or 5.
-- **Only atoms move**, one at a time. Moving whole groups (a package into another module) is a later step.
+- **Moves**: implemented so far, one atom at a time into an existing level-1 group. Planned: `Relocate`, below (D030).
 - **Size of a group** is the number of atoms in it.
 
 ## Cost
@@ -96,6 +96,85 @@ in log space if larger problems come up.
 Both terms are sums over groups. Moving an atom changes `size`, `W` and `exposed` only for the groups on the two paths
 from its old and new group up to their LCA, so a move's delta is computed from those groups alone, not from the whole
 problem.
+
+### Group cost (planned, D031)
+
+Every non-empty group pays `groupCost(level)`, by default `levelBase^level`: the price of one edge at that level.
+A new group costs it; a group that a move empties disappears and saves it. Without it nothing stops the optimizer
+from creating ever more small groups.
+
+## Moves (planned, D030)
+
+Moving one atom at a time gets stuck: moving one method of a tightly knit cluster turns its edges inside the cluster
+into outside edges, so every single move costs more, even when moving the whole cluster would save. Hence one
+general move:
+
+```
+Relocate(nodes, target)
+  nodes:   any number of nodes of one level k: atoms (k = 0) or groups (k ≥ 1)
+  target:  a parent at level k + 1, existing or new; a new one is created under an existing group of level k + 2,
+           or as a chain of new groups (a new module → a new package → a new class)
+```
+
+Moving one atom is `Relocate({A}, p2)`; moving a package to another module is `Relocate({p}, m2)`; extracting is
+`Relocate({methods}, a new class in package X)`.
+
+- **New groups** get generated ids (`new-1`, ...); the report names them by place: "a new class in package X".
+- **Emptied groups** are removed and listed in the result.
+- **`Pinned`** applies to groups too.
+- **The delta stays incremental**: take the nodes' edges out of the counters, rehang the nodes, put the edges back;
+  only the groups on the affected paths are recomputed.
+
+Since every subset can't be tried, candidate generators propose moves, each pluggable:
+
+1. **Atoms**: each atom into each level-1 group (today's move).
+2. **Groups**: each group under each possible parent one level up.
+3. **Clusters**: the connected components of each group's inside edges, each tried in the group where its outside
+   users are, existing or new under the same parent. This catches a knit set of methods used only from another
+   module. Community detection (Leiden) may replace components later (D032).
+
+## Interfaces (planned, D033–D036)
+
+An interface hides implementations: a client that depends on it is not bound to the module of the implementations.
+The model should reward that where it pays, and penalize an interface for every class. It does so with no special
+bonus, through the same cost:
+
+- **Atom kind**: `CONCRETE` or `ABSTRACT` (an interface or an abstract class).
+- **Edge kind**, each with a weight multiplier in the cost function (D033):
+
+  | Kind | From bytecode | Multiplier by default |
+  | --- | --- | --- |
+  | `CALL` | a method call, a field access | 1 |
+  | `INHERIT` | `implements` / `extends` | 1 |
+  | `INSTANTIATE` | `new A()`: explicit wiring | 1 |
+  | `DYNAMIC` | an instance found by dynamic lookup (ServiceLoader, a DI container) | 0 |
+
+  An edge to an interface is priced by where the interface lives, not where the implementations do. Dynamic lookup
+  is invisible in bytecode: the adapter must recognize it (a ServiceLoader file, DI configuration).
+- **Atoms pay too**: the group cost of D031 applies at level 0, so a new interface costs 1 (D036).
+- **No abstraction bonus** (D034): an edge to an abstract atom costs the same as any other. Revisit after experiments.
+- **Two moves** (D035):
+  - `ExtractInterface(impls, target)` creates an abstract atom `I` with the members that every implementation has
+    and that are called from outside; redirects the clients' `CALL` edges to `I`; adds an `INHERIT` edge from each
+    implementation to `I`; places `I` under `target`, existing or new. `INSTANTIATE` edges stay: someone still
+    creates the objects.
+  - `InlineInterface(I)` undoes it; it finds interfaces in existing code that don't pay for themselves.
+
+Worked example: levels cost 10 / 100 / 1000, `sizeBase = 1`, `λ = 1`, a node costs `levelBase^level`. `Client` in
+module app calls `A.run` and `B.run` of module impl; `Main` in app creates A and B.
+
+| Variant | Edges | Interface | Nodes | Total |
+| --- | --- | --- | --- | --- |
+| No interface | 4000 | 224 | 0 | **4224** |
+| `I` in a new api module, explicit `new` | 5000 | 334 | 111 | 5445: worse |
+| `I` in the api module, dynamic lookup | 3000 | 112 | 111 | **3223**: better |
+| No interface, 5 clients | 12 000 | ... | 0 | ≈ 12 200 |
+| `I`, explicit `new`, 5 clients | 9000 | ... | 111 | ≈ 9 400: better |
+| An interface for one class | + one `INHERIT` edge | + 1 | + nodes | always worse |
+
+An interface for a single class only retargets the same client edges and adds an `INHERIT` edge, a node and an
+exposed element. One for two implementations wins once it hides the wiring or serves enough clients, each holding
+one edge instead of two.
 
 ## Optimizer
 
