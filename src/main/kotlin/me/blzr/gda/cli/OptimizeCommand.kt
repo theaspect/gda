@@ -133,6 +133,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
         } else emptyMap()
         val fixes = me.blzr.gda.history.CommitMessages.fixes(messages, Regex(run.fixPattern))
+        // Inlined constants' uses, from the sources (D075): the bytecode can't show them.
+        val constantUses = me.blzr.gda.structure.InlinedConstants.find(me.blzr.gda.structure.InlinedConstants.texts(projectDir), classesOfSource)
+            .also { progress("read ${it.size} uses of inlined constants from the sources") }
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -140,7 +143,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
-            history, read.testProjects, ownership, coChange, tasks, consumers, run.consumerModules, run.consumerForbid,
+            history, read.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }

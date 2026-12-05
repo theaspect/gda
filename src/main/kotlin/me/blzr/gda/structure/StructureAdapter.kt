@@ -97,6 +97,8 @@ object StructureAdapter {
         coChange: Map<Pair<String, String>, Int> = emptyMap(),
         /** Per task id, the source files its commits changed (D073); empty: no feature-scatter term. */
         tasks: Map<String, Set<String>> = emptyMap(),
+        /** Uses of inlined constants read from the sources, per (user class, holder class) (D075). */
+        constantUses: Map<Pair<String, String>, Int> = emptyMap(),
         /** Planned consumers (D065): another service's name → the classes it will take as a library (`a.B`, `a.b.*`). */
         consumers: Map<String, List<String>> = emptyMap(),
         /** Per consumer: the modules it takes (published); absent: any (D068). */
@@ -175,6 +177,15 @@ object StructureAdapter {
             val key = Member(from, fromMember) to Member(to, toMember)
             weights.merge(key, reference.count, Int::plus)
         }
+        // An inlined constant's user still needs its holder to compile: the bytecode doesn't show it, the sources do.
+        val constantUsers = HashSet<String>()
+        for ((pair, count) in constantUses) {
+            val from = resolve(pair.first, "") ?: continue
+            val to = resolve(pair.second, "") ?: continue
+            if (from == to || from !in atoms || to !in atoms) continue
+            weights.merge(Member(from) to Member(to), count, Int::plus)
+            constantUsers += to
+        }
         val edges = weights.map { (members, weight) -> Edge(members.first, members.second, weight) }
 
         // A class frozen code refers to stays put: moving it would make frozen code depend on its new module.
@@ -183,7 +194,9 @@ object StructureAdapter {
         // An entry point belongs to its deployable: moving a controller or a main class changes what ships where.
         val entryPinned = entryPoints?.let { DeadCode.roots(atoms.keys, bytecode, it, emptySet()).keys }.orEmpty()
         val unplaceable = if (!pinUnplaceable) emptySet() else {
+            // A constants-only class whose users the sources show moves with them; only one with no known user is pinned.
             val constants = bytecode.flatMap { (project, read) -> read.constantHolders.mapNotNull { resolve(it, project) } }
+                .filter { it !in constantUsers }
             val referenced = edges.map { it.to.atom }.toSet()
             val beans = bytecode.flatMap { (project, read) ->
                 read.annotations.filterValues { names -> names.any { it in BEAN_ANNOTATIONS } }.keys.mapNotNull { resolve(it, project) }
