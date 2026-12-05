@@ -303,6 +303,12 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   (`@MappedEntity` needs Micronaut Data's; `@Singleton`, `@Controller`, `@Introspected` need Micronaut's) can only
   live in a module whose `kapt` configuration has it. R001 moved an entity into `:svc-api`, which has none.
   Readable from Gradle (each module's `kapt` dependencies); not yet modeled.
+- **Applications, the idea above entry points** (the user). An entry point is a class called from outside our
+  code; an application is a module holding entry points, deployed whole (a service, a CLI, a Lambda). Entry points
+  stay in their application (`pinEntryPoints`), and nothing depends on an application: `applicationArcWeight`
+  prices every dependency on one, so a library two applications share (`:lib-dump`, used by `:svc` and
+  `:admin-svc`) doesn't fold into either. Applications are the modules holding an entry point, unless the run lists
+  them (`applications`).
 - **A parallel search** (the user, Q40, for later). Each step's candidates are evaluated independently, so they
   split across cores: one `Layout` copy per thread (a delta mutates and restores its layout), the best move applied
   to every copy afterwards. Close to linear in cores; R006–R007 take 6–10 s a move on one.
