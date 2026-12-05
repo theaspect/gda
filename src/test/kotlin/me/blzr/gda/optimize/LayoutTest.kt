@@ -291,6 +291,22 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a module the changes made by teams other than its main one`() {
+        // m1 holds A (alpha 5 commits) and B (beta 2); m2 holds C (beta 4). m1's main team is alpha: beta's 2 cost.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") } }
+            group("m2") { group("p2") { atoms("C") } }
+        }.copy(teams = Teams(2, mapOf("A" to mapOf("alpha" to 5), "B" to mapOf("beta" to 2), "C" to mapOf("beta" to 4))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            teamWeight = 10.0))
+
+        assertEquals(20.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // B joins beta's m2: no module is touched by a second team.
+        assertEquals(-20.0, layout.delta(Relocate.atom("B", "p2")))
+    }
+
+    @Test
     fun `charges nothing for an application packaging another`() {
         // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
         val problem = problem {

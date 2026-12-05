@@ -84,6 +84,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 progress("read ${it.size} changed source files from ${run.historyDays} days of git history (${run.historyMetric})")
             }
         } else emptyMap()
+        val ownership = if (run.teams.isNotEmpty() && run.cost.teamWeight != 0.0 && run.historyDays > 0) {
+            me.blzr.gda.history.TeamOwnership.read(projectDir, run.historyDays, run.teams).also {
+                progress("read team ownership of ${it.size} source files (${run.teams.keys.joinToString()})")
+            }
+        } else emptyMap()
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -91,7 +96,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
-            history, read.testProjects,
+            history, read.testProjects, ownership,
         )
         val problem = structure.problem
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }

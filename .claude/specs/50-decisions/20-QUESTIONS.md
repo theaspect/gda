@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Reward module boundaries along team boundaries (Conway's law), from the commit history: a third weighter? | yes, three teams named by the user (kept in private runs) | D064 |
 | — | Make the history window and every weight configurable, and tested; the history analysis pluggable | yes | D063; `RunConfigTest` |
 | — | Weigh classes and modules by how often they change, so moving a package cuts the average build? | yes (D044 was approved earlier); the history window configurable, and check whether 30, 90, 180 or 365 days matter | D062; experiment |
 | — | Keep a log of good findings to become pull requests for the target? | yes, one self-contained PR each | `runs/FINDINGS.md` (git-ignored) |

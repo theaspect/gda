@@ -40,6 +40,7 @@ class RunConfigTest {
         apiModules = listOf(":svc-api"),
         historyDays = 180,
         historyMetric = "churn",
+        teams = mapOf("alpha" to listOf("Ann", "bob@example.com"), "beta" to listOf("Cy")),
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
             edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
@@ -63,7 +64,8 @@ class RunConfigTest {
         // Every constructor parameter of the run and of the cost appears, except the project path (absent here).
         // Java reflection over the data classes' fields: kotlin-reflect is not on the classpath.
         fun fields(type: Class<*>) = type.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
-        val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry"
+        // Teams are written one key per team.
+        val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

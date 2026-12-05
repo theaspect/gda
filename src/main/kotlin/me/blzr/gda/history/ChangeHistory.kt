@@ -71,6 +71,32 @@ object LineChurn : ChangeMetric {
     }
 }
 
+/**
+ * Which team changes each file (Conway's law, D064): for each main source file, the commits by each team within the
+ * window. A team is a set of authors, matched by name or email, case-insensitive; commits by anyone else don't count.
+ */
+object TeamOwnership {
+    /** Starts each commit's header: `%x01`, since `@` appears in emails. */
+    const val COMMIT = '\u0001'
+
+    fun read(projectDir: File, days: Int, teams: Map<String, List<String>>): Map<String, Map<String, Int>> =
+        count(Git.log(projectDir, days, "--name-only", "--format=tformat:%x01%an%x09%ae"), teams)
+
+    /** Counts per file and team in `git log --name-only --format=tformat:%x01name%x09email` output (emails hold `@`). */
+    fun count(log: String, teams: Map<String, List<String>>): Map<String, Map<String, Int>> {
+        val byAuthor = teams.flatMap { (team, authors) -> authors.map { it.trim().lowercase() to team } }.toMap()
+        val counts = HashMap<String, HashMap<String, Int>>()
+        for (commit in log.split(COMMIT).drop(1)) {
+            val lines = commit.lines()
+            val (name, email) = lines.first().split('\t').let { it.first().trim().lowercase() to it.getOrElse(1) { "" }.trim().lowercase() }
+            val team = byAuthor[name] ?: byAuthor[email] ?: continue
+            val files = lines.drop(1).map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull(Git::sourceKey).toSet()
+            for (file in files) counts.getOrPut(file) { HashMap() }.merge(team, 1, Int::plus)
+        }
+        return counts
+    }
+}
+
 private object Git {
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 

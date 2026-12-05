@@ -16,6 +16,7 @@ import me.blzr.gda.optimize.Libraries
 import me.blzr.gda.optimize.Level
 import me.blzr.gda.optimize.Member
 import me.blzr.gda.optimize.Problem
+import me.blzr.gda.optimize.Teams
 
 /** How deep the optimizer looks (D037): modules only, or packages inside modules too. Atoms are classes either way. */
 enum class Depth { MODULE, PACKAGE }
@@ -88,6 +89,8 @@ object StructureAdapter {
         history: Map<String, Int> = emptyMap(),
         /** Projects with tests, whose suites a change reruns. */
         testProjects: Set<String> = emptySet(),
+        /** Per source file, the commits each team made to it; empty: no team term. */
+        ownership: Map<String, Map<String, Int>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -243,8 +246,16 @@ object StructureAdapter {
             }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, counts) -> counts.max() }
         val changeModel = if (frequency.isEmpty()) null else Changes(moduleLevel, frequency, testProjects.filter { p -> groups.any { it.id == p } }.toSet())
+        val atomTeams = if (ownership.isEmpty()) emptyMap() else bytecode.flatMap { (project, read) ->
+            read.sources.mapNotNull { (cls, source) ->
+                val owners = ownership[source] ?: return@mapNotNull null
+                resolve(cls, project)?.takeIf { it in atoms }?.let { it to owners }
+            }
+        }.toMap()
+        val teamModel = if (atomTeams.isEmpty()) null else Teams(moduleLevel, atomTeams)
         val problem = Problem(
-            levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel, changeModel,
+            levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
+            changeModel, teamModel,
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }

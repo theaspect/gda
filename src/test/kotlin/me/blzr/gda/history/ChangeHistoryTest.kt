@@ -29,6 +29,21 @@ class ChangeHistoryTest {
         assertEquals(mapOf("com/x/Foo.kt" to 15, "com/y/Bar.java" to 10), LineChurn.count(log))
     }
 
+    @Test
+    fun `counts each file's commits by team, matching authors by name or email`() {
+        val log = listOf(
+            "${TeamOwnership.COMMIT}Ann Lee\tann@example.com", "", "lib/src/main/kotlin/com/x/Foo.kt",
+            "${TeamOwnership.COMMIT}Someone\tbob@example.com", "", "lib/src/main/kotlin/com/x/Foo.kt", "lib/src/main/kotlin/com/x/Bar.kt",
+            "${TeamOwnership.COMMIT}Stranger\twho@example.com", "", "lib/src/main/kotlin/com/x/Foo.kt",
+        ).joinToString("\n")
+        val teams = mapOf("alpha" to listOf("ann lee"), "beta" to listOf("BOB@example.com"))
+
+        assertEquals(
+            mapOf("com/x/Foo.kt" to mapOf("alpha" to 1, "beta" to 1), "com/x/Bar.kt" to mapOf("beta" to 1)),
+            TeamOwnership.count(log, teams),
+        )
+    }
+
     /** The parsers above get prepared text; this runs real git, which caught an invalid `--format` once. */
     @Test
     fun `reads gda's own history through git`() {

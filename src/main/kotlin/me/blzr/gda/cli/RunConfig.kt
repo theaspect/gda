@@ -44,6 +44,8 @@ data class RunConfig(
     val historyDays: Int = 90,
     /** Which change metric reads the history (`commits`, `churn`, `none`). */
     val historyMetric: String = "commits",
+    /** Teams by name, each a list of authors (names or emails), for Conway's law (D064); kept in private runs. */
+    val teams: Map<String, List<String>> = emptyMap(),
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -73,6 +75,7 @@ data class RunConfig(
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
+        teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -92,6 +95,7 @@ data class RunConfig(
         add("cost.draggedWeight = ${cost.draggedWeight}")
         add("cost.contractWeight = ${cost.contractWeight}")
         add("cost.rebuildWeight = ${cost.rebuildWeight}")
+        add("cost.teamWeight = ${cost.teamWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -99,7 +103,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "contractWeight", "rebuildWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "contractWeight", "rebuildWeight", "teamWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -126,7 +130,7 @@ data class RunConfig(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
@@ -149,6 +153,8 @@ data class RunConfig(
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
+                teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
+                    .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
@@ -178,6 +184,7 @@ data class RunConfig(
                     draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
                     contractWeight = number("cost.contractWeight", defaults.contractWeight),
                     rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
+                    teamWeight = number("cost.teamWeight", defaults.teamWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

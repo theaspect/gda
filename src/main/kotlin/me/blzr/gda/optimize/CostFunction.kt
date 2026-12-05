@@ -64,6 +64,9 @@ interface CostFunction {
     /** Per change of an atom times the test suites it reruns ([Changes]). */
     fun rebuild(): Double = 0.0
 
+    /** Per change to a group by a team other than its main one ([Teams]). */
+    fun team(): Double = 0.0
+
     /** Per class in the closure of the external libraries a group needs ([Libraries]). */
     fun library(): Double = 0.0
 
@@ -114,6 +117,8 @@ data class StructureCost(
     val contractWeight: Double = 0.0,
     /** Per change (a commit touching a class's file) times the test suites it reruns (D062). */
     val rebuildWeight: Double = 0.0,
+    /** Per change to a module by a team other than its main one: Conway's law (D064). */
+    val teamWeight: Double = 0.0,
     /** Per class of the external libraries a module needs, transitively (D046). */
     val libraryWeight: Double = 0.0,
     /** Per annotation processor a module needs but doesn't declare (D046). */
@@ -146,6 +151,8 @@ data class StructureCost(
     override fun contract() = contractWeight
 
     override fun rebuild() = rebuildWeight
+
+    override fun team() = teamWeight
 
     override fun library() = libraryWeight
 
