@@ -56,7 +56,7 @@ ownership); value **high** (it finds coupling the references don't show, so it s
 
 **Setup.** D071: commits touching each pair of main source files, commits over 20 files skipped, pairs under 2
 dropped; `coChangeWeight` 10 per commit of a pair split between modules (guessed: a pair changed together 20 times in
-180 days costs 200 split). R021: R020 (the private build, the sibling as it is today) plus the weight.
+180 days costs 200 split). R021: R020 (the private build, the sibling service as it is today) plus the weight.
 
 **Facts.**
 
