@@ -111,6 +111,8 @@ data class Applications(
     val consumerModules: Map<String, Set<String>> = emptyMap(),
     /** Per consumer: the atoms it can't load (they need a library or framework it lacks, D069). */
     val consumerForbidden: Map<String, Set<String>> = emptyMap(),
+    /** Beans (singletons, controllers, repositories): dragged onto an application, each joins its context (D085). */
+    val beans: Set<String> = emptySet(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }
