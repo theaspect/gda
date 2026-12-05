@@ -76,8 +76,29 @@ class AssessmentsTest {
             Assessments.keptSummary(known, setOf("a1", "new")),
         )
         val section = Assessments.droppedSection(known, setOf("a1"))
-        assertEquals(true, "| Agree | `a2` | R001 | F002 | also good |" in section)
-        assertEquals(true, "| Disagree | `d1` | R001 |  | bad |" in section)
+        assertEquals(true, "| Agree | `a2` | R001 | F002 | no move recorded | also good |" in section)
+        assertEquals(true, "| Disagree | `d1` | R001 |  | no move recorded | bad |" in section)
         assertEquals(false, "`a1`" in section)
+    }
+
+    @Test
+    fun `replays a dropped judged move to tell the move budget from a term fighting it`() {
+        val move = me.blzr.gda.optimize.Relocate(setOf("a.B", "a.A"), 0, me.blzr.gda.optimize.Target.New(me.blzr.gda.optimize.Target.Existing("root")))
+        val spec = Assessments.encode(move)!!
+        assertEquals("0|a.A,a.B|+root", spec)
+        assertEquals(move, Assessments.decode(spec))
+
+        val known = listOf(
+            Assessments.Entry("w", "s", "R001", "Agree", "F001", "wanted", "0|a.A|=m1"),
+            Assessments.Entry("f", "s", "R001", "Agree", "F002", "fought", "0|a.B|=m2"),
+            Assessments.Entry("g", "s", "R001", "Agree", "", "gone", "0|a.Gone|=m1"),
+        ).associateBy { it.key }
+        val section = Assessments.droppedSection(known, emptySet()) { m ->
+            when (m.nodes.single()) { "a.A" -> -12.0; "a.B" -> 30.0; else -> null }
+        }
+
+        assertEquals(true, "still wanted (delta -12): past the move budget" in section)
+        assertEquals(true, "a term fights it (delta +30)" in section)
+        assertEquals(true, "can't replay (classes or target gone)" in section)
     }
 }

@@ -1,7 +1,10 @@
 package me.blzr.gda.structure
 
+import me.blzr.gda.optimize.Relocate
+import me.blzr.gda.optimize.Target
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * The triage file (D072): every recommended move an assessing agent has judged, so a later run's identical move,
@@ -9,13 +12,17 @@ import java.security.MessageDigest
  * (a module a move creates is just "new"); its verdict holds while the moved classes' sources stay the same.
  *
  * The file is tab-separated, newest line last; the last line for a key wins:
- * `key  sources  run  verdict  finding  reason`.
+ * `key  sources  run  verdict  finding  reason  move`; `move` replays the move on a later run's layout
+ * (`level|nodes|target`, target `=group`, or `+parent` for a new group under it).
  */
 object Assessments {
-    data class Entry(val key: String, val sources: String, val run: String, val verdict: String, val finding: String, val reason: String)
+    data class Entry(
+        val key: String, val sources: String, val run: String, val verdict: String, val finding: String, val reason: String,
+        val move: String = "",
+    )
 
     private val VERDICT = Regex("""\*\*Assessment\*\* \(([^)]*)\):\s*(Agree|Partly|Disagree)\.?\s*(.*)""", RegexOption.DOT_MATCHES_ALL)
-    private val KEY = Regex("""Key: `(\w+)` · sources `(\w+)`""")
+    private val KEY = Regex("""Key: `(\w+)` · sources `(\w+)`(?: · move `([^`]*)`)?""")
     private val FINDING_MARK = Regex("""Finding: ((?:F|RC|B)\d{3})""")
 
     fun key(atoms: Collection<String>, from: Collection<String>, to: String): String =
@@ -28,15 +35,15 @@ object Assessments {
         if (!file.isFile) return emptyMap()
         return file.readLines().drop(1).filter { it.isNotBlank() }.mapNotNull { line ->
             val f = line.split('\t')
-            if (f.size < 6) null else Entry(f[0], f[1], f[2], f[3], f[4], f[5])
+            if (f.size < 6) null else Entry(f[0], f[1], f[2], f[3], f[4], f[5], f.getOrElse(6) { "" })
         }.associateBy { it.key }
     }
 
     fun append(file: File, entries: List<Entry>) {
         if (entries.isEmpty()) return
-        if (!file.isFile) file.writeText("key\tsources\trun\tverdict\tfinding\treason\n")
+        if (!file.isFile) file.writeText("key\tsources\trun\tverdict\tfinding\treason\tmove\n")
         file.appendText(entries.joinToString("") { e ->
-            listOf(e.key, e.sources, e.run, e.verdict, e.finding, e.reason).joinToString("\t") { it.replace(Regex("\\s+"), " ").trim() } + "\n"
+            listOf(e.key, e.sources, e.run, e.verdict, e.finding, e.reason, e.move).joinToString("\t") { it.replace(Regex("\\s+"), " ").trim() } + "\n"
         })
     }
 
@@ -55,12 +62,22 @@ object Assessments {
             if (verdict.groupValues[1].startsWith("cached")) return@mapNotNull null
             val reason = verdict.groupValues[3].replace(Regex("\\s+"), " ").trim()
             Entry(key.groupValues[1], key.groupValues[2], run, verdict.groupValues[2],
-                FINDING_MARK.find(reason)?.groupValues?.get(1).orEmpty(), reason)
+                FINDING_MARK.find(reason)?.groupValues?.get(1).orEmpty(), reason, key.groupValues[3])
         }
 
+    /** Each move key in a report with its replayable spec, for entries recorded before specs were (A3). */
+    fun specs(report: String): Map<String, String> =
+        KEY.findAll(report).filter { it.groupValues[3].isNotEmpty() }.associate { it.groupValues[1] to it.groupValues[3] }
+
+    /** Known entries without a spec that [report] has one for, completed. */
+    fun completed(known: Map<String, Entry>, report: String): List<Entry> {
+        val specs = specs(report)
+        return known.values.filter { it.move.isEmpty() && it.key in specs }.map { it.copy(move = specs.getValue(it.key)) }
+    }
+
     /** The lines a report prints under a move: its key, and the earlier verdict when there is one. */
-    fun lines(key: String, sources: String, known: Entry?): List<String> = buildList {
-        add("Key: `$key` · sources `$sources`")
+    fun lines(key: String, sources: String, known: Entry?, move: String = ""): List<String> = buildList {
+        add("Key: `$key` · sources `$sources`" + if (move.isEmpty()) "" else " · move `$move`")
         if (known == null) return@buildList
         val finding = if (known.finding.isEmpty()) "" else " → ${known.finding}"
         if (known.sources == sources) {
@@ -87,8 +104,34 @@ object Assessments {
             "Disagree dropped ${disagree - disagreeKept} of $disagree."
     }
 
-    /** The judged moves this run no longer recommends, by verdict: a dropped Agree may mean a term now fights it. */
-    fun droppedSection(known: Map<String, Entry>, current: Set<String>): String = buildString {
+    /** A move as text, to replay it later (A3): `level|node,node|=group`, or `…|+parent` for a new group under parent. */
+    fun encode(move: Relocate): String? {
+        val target = when (val t = move.target) {
+            is Target.Existing -> "=${t.id}"
+            is Target.New -> (t.under as? Target.Existing)?.let { "+${it.id}" } ?: return null
+        }
+        return "${move.level}|${move.nodes.sorted().joinToString(",")}|$target"
+    }
+
+    fun decode(spec: String): Relocate? {
+        val parts = spec.split('|')
+        if (parts.size != 3) return null
+        val level = parts[0].toIntOrNull() ?: return null
+        val target = when (parts[2].firstOrNull()) {
+            '=' -> Target.Existing(parts[2].drop(1))
+            '+' -> Target.New(Target.Existing(parts[2].drop(1)))
+            else -> return null
+        }
+        return Relocate(parts[1].split(',').filter { it.isNotEmpty() }.toSet(), level, target)
+    }
+
+    /**
+     * The judged moves this run no longer recommends, by verdict. With [replay] (a move's delta on the final layout, or
+     * null when it can't be replayed), each says why: still wanted (a negative delta: past the move budget), a term
+     * now fights it (a positive delta), or gone (its classes or target no longer exist). A3: after R028, half the
+     * drops at 20 moves were the budget.
+     */
+    fun droppedSection(known: Map<String, Entry>, current: Set<String>, replay: (Relocate) -> Double? = { null }): String = buildString {
         val dropped = known.values.filter { it.key !in current }
         if (dropped.isEmpty()) return ""
         appendLine("### Judged moves this run no longer recommends")
@@ -98,11 +141,18 @@ object Assessments {
                 "an improvement.",
         )
         appendLine()
-        appendLine("| Verdict | Key | Judged in | Finding | Reason (start) |")
-        appendLine("| --- | --- | --- | --- | --- |")
+        appendLine("| Verdict | Key | Judged in | Finding | Now | Reason (start) |")
+        appendLine("| --- | --- | --- | --- | --- | --- |")
         for (entry in dropped.sortedWith(compareBy({ listOf("Agree", "Partly", "Disagree").indexOf(it.verdict) }, { it.finding }, { it.key }))) {
             val reason = entry.reason.take(140).replace("|", "/") + if (entry.reason.length > 140) "…" else ""
-            appendLine("| ${entry.verdict} | `${entry.key}` | ${entry.run} | ${entry.finding} | $reason |")
+            val delta = decode(entry.move)?.let(replay)
+            val now = when {
+                entry.move.isEmpty() -> "no move recorded"
+                delta == null -> "can't replay (classes or target gone)"
+                delta < 0 -> "still wanted (delta ${"%.0f".format(Locale.ROOT, delta)}): past the move budget"
+                else -> "a term fights it (delta +${"%.0f".format(Locale.ROOT, delta)})"
+            }
+            appendLine("| ${entry.verdict} | `${entry.key}` | ${entry.run} | ${entry.finding} | $now | $reason |")
         }
         appendLine()
     }

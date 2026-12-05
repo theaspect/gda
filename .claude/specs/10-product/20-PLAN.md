@@ -41,7 +41,7 @@ target (CLAUDE.md, Safety).
 | K6 Copies inside the build | Same source path in several modules | S / medium | S / medium: 22 files, 1 identical | D077, S004 |
 | K5 Runtime lookups (bytecode) | Classes finding classes or beans at runtime | S / medium | S / low on the real target: 5 bean lookups, no `Class.forName` | D079 |
 | K4 Package cycles (bytecode) | Packages of a module in a reference loop | S / medium | see S004 | D080 |
-| A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | see D072 |
+| A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | S / pending the next run with specs | D072 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
