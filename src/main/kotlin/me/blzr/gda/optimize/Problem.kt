@@ -54,9 +54,10 @@ data class Teams(val level: Int, val atomTeams: Map<String, Map<String, Int>>)
 
 /**
  * Atoms changed together (D071): per pair of atoms, the commits touching both. A pair split between groups at
- * [level] costs its commits: hidden coupling the references don't show, paid on every such change.
+ * [level] costs its commits: hidden coupling the references don't show, paid on every such change. A pair's weight is
+ * its files' joint commits shared among their classes, so a file pair weighs its commits whatever the files hold (R021).
  */
-data class CoChanges(val level: Int, val pairs: Map<Pair<String, String>, Int>)
+data class CoChanges(val level: Int, val pairs: Map<Pair<String, String>, Double>)
 
 /**
  * Tasks and the atoms their commits changed (D073): a task whose atoms sit in several groups at [level] costs each

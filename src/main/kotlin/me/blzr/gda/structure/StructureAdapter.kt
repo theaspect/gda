@@ -295,11 +295,14 @@ object StructureAdapter {
         val atomsOfSource = if (coChange.isEmpty()) emptyMap() else bytecode.flatMap { (project, read) ->
             read.sources.mapNotNull { (cls, source) -> resolve(cls, project)?.takeIf { it in atoms }?.let { source to it } }
         }.groupBy({ it.first }, { it.second })
-        val atomPairs = HashMap<Pair<String, String>, Int>()
+        // A file pair's joint commits are shared among its class pairs, so a pair of files holding several classes
+        // each weighs its commits once, not once per class pair (R021's assessment).
+        val atomPairs = HashMap<Pair<String, String>, Double>()
         for ((files, commits) in coChange) {
             val left = atomsOfSource[files.first] ?: continue
             val right = atomsOfSource[files.second] ?: continue
-            for (a in left) for (b in right) if (a != b) atomPairs.merge(if (a < b) a to b else b to a, commits, ::maxOf)
+            val share = commits.toDouble() / (left.size * right.size)
+            for (a in left) for (b in right) if (a != b) atomPairs.merge(if (a < b) a to b else b to a, share, Double::plus)
         }
         val coChangeModel = if (atomPairs.isEmpty()) null else CoChanges(moduleLevel, atomPairs)
         val atomsOfFile = if (tasks.isEmpty()) emptyMap() else atomsOfSource.ifEmpty {
