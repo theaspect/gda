@@ -8,6 +8,10 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q39 | Model build capabilities: a class needing a kapt processor only where the module has it? | open | 20-STRUCTURE-COST "Ideas" |
+| — | Vendor bounds: a ban or a weight? (asked again by my mistake: I had built a ban) | a large weight, no bans | `misplacedWeight`, `crossingWeight` |
+| — | Renames (nearly a whole module to a new one)? | most should stay; once most moved, swap if dependencies allow | the swap in `ClusterMoves` |
+| — | Analyze only svc's closure? | add the other modules: there aren't many | R006: the whole build |
 | Q38 | Dead code: list unreachable classes in the report for review first, then a rewarded `Delete` move? | open | 20-STRUCTURE-COST "Ideas" |
 | Q37 | Entry points: by annotations (`@Controller`, `@Scheduled`, `@EventListener`, Lambda handlers, `main`) plus an explicit list? | open (the user: "top-level classes that are entry points are needed") | 20-STRUCTURE-COST "Ideas" |
 | Q36 | Vendor ↔ vendor: a ban or a large penalty? | a penalty | 20-STRUCTURE-COST "Ideas" |

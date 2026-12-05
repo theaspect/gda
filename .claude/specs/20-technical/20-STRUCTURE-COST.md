@@ -288,8 +288,21 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   is (dynamic dispatch, conservatively); the unreachable are candidates, listed in the report and reviewed before any
   `Delete` move earns a reward. Reflection, class names in configuration files, Jackson DTOs and Micronaut
   introspection can hide uses. Needs the bytecode reader to keep annotations.
-- **Vendor boundaries** are reported (R003): vendors by keyword per run, overridable per class, with allowed pairs
-  (`vendora>vendorc`); a penalty, not a ban, for crossing them (Q36), not yet in the cost.
+- **Vendor boundaries** (R003, R006): vendors by keyword per run (any CamelCase word of the name), overridable per
+  class, with allowed pairs (`vendora>vendorc`); priced, never banned (Q36): `misplacedWeight` per class sitting
+  where its labels don't belong (a core class in a vendor module, a vendor's class in core or another vendor's),
+  `crossingWeight` per unit of weight from a core module to a vendor's or from one vendor's to another's. A module a
+  move creates takes the labels its classes share.
+- **Module dependencies cost** (`dependencyWeight`, per distinct arc between two groups at a level), so a move that
+  makes three more modules depend on a target pays for it.
+- **Swap, not rename**: when nearly all (> 80 %) of a module would move to a new one, the few left move out instead.
+- **Scope**: the whole build is read; projects outside `include` stay frozen but their uses count; classes frozen
+  code refers to are pinned; a class name defined in two projects is two atoms (`name@:project`), each reference
+  resolving to its own project's copy, then to a dependency's.
+- **Build capabilities** (from the API-module investigation, Q39): a class needing an annotation processor
+  (`@MappedEntity` needs Micronaut Data's; `@Singleton`, `@Controller`, `@Introspected` need Micronaut's) can only
+  live in a module whose `kapt` configuration has it. R001 moved an entity into `:svc-api`, which has none.
+  Readable from Gradle (each module's `kapt` dependencies); not yet modeled.
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
   artifact (R002).
 
