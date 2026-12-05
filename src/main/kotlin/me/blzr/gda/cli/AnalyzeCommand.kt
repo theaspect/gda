@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.CoreCliktCommand
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.core.subcommands
+import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
@@ -32,7 +33,7 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
     ).split(",").default(emptyList())
 
     init {
-        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand())
+        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand())
     }
 
     override fun help(context: Context) = "Analyze a Gradle project."
@@ -83,5 +84,23 @@ class ExportCommand : CoreCliktCommand(name = "export") {
 
     override fun run() {
         echo("Not yet implemented")
+    }
+}
+
+/** Takes the verdicts an agent wrote into a report into the triage file (D072), so later runs skip those moves. */
+class AssessmentsCommand : CoreCliktCommand(name = "assessments") {
+    private val report by argument(help = "A run's report with the agent's verdicts.").file(mustExist = true, canBeDir = false)
+
+    private val file by option("--file", help = "The triage file (default: assessments.tsv next to the report).")
+        .file(canBeDir = false)
+
+    override fun help(context: Context) = "Record an assessed report's verdicts, so later runs skip the moves already judged."
+
+    override fun run() {
+        val target = file ?: File(report.absoluteFile.parentFile, "assessments.tsv")
+        val run = report.name.substringBefore('-').substringBefore('.')
+        val entries = me.blzr.gda.structure.Assessments.harvest(report.readText(), run)
+        me.blzr.gda.structure.Assessments.append(target, entries)
+        echo("Recorded ${entries.size} verdicts from $run in $target")
     }
 }

@@ -58,6 +58,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     private val baseline by option("--baseline", help = "Metrics written earlier (say, on main), to compare with.")
         .file(mustExist = true, canBeDir = false)
 
+    private val assessments by option(
+        "--assessments",
+        help = "The triage file of moves judged before (D072; default: assessments.tsv next to --config).",
+    ).file(canBeDir = false)
+
     override fun help(context: Context) =
         "Recommend class moves between modules (and packages) that make the structure cheaper. Compiles the projects."
 
@@ -176,8 +181,19 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val copySections = copies.map { (name, found) ->
                 me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, run.consumerModules[name].orEmpty().toSet())
             }
+            // A class's source text, for the triage key: its file under any source root of the target.
+            val sourceFiles by lazy { me.blzr.gda.structure.Copies.sources(projectDir) }
+            val sourceOfClass = bytecode.values.flatMap { read -> read.sources.entries }.associate { it.key to it.value }
+            val sourceOf = { atom: String ->
+                sourceOfClass[atom.substringBefore('@')]?.let { key -> sourceFiles[key]?.joinToString("\u0000") { it.readText() } }
+            }
+            val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
+            val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
-                MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + deadSection),
+                MoveReport.build(
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + deadSection,
+                    sourceOf, known,
+                ),
             )
             echo("Report: $reportFile")
         }

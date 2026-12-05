@@ -26,6 +26,10 @@ object MoveReport {
         vendors: Vendors = Vendors(emptyMap()),
         /** Further sections about the starting layout, placed before the moves. */
         extra: List<String> = emptyList(),
+        /** A class's source text, for the triage key (D072); null when unknown. */
+        sourceOf: (String) -> String? = { null },
+        /** Moves judged in earlier runs, by key (D072). */
+        assessments: Map<String, Assessments.Entry> = emptyMap(),
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -44,6 +48,7 @@ object MoveReport {
         val layout = Layout(problem, cost)
         val vendorSection = if (vendors.isEmpty) "" else VendorReport.build(problem, vendors) { layout.ancestorOf(it, moduleLevel) }
         val sections = mutableListOf<String>()
+        val toAssess = mutableListOf<Int>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
         val metricsBefore = Metrics.compute(layout, moduleLevel)
         for ((i, move) in result.moves.withIndex()) {
@@ -57,8 +62,17 @@ object MoveReport {
             val arcsAfter = moduleArcs(layout, problem, moduleLevel)
 
             appendLine("| ${i + 1} | ${what(move, atoms)} | ${source(move)} | ${target(move)} | ${number(move.delta)} |")
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter)
+            val key = Assessments.key(atoms, move.from.values, if (move.created.isEmpty()) move.to else "new")
+            val sources = Assessments.sourcesHash(atoms.sorted().map(sourceOf))
+            val known = assessments[key]
+            if (known == null || known.sources != sources) toAssess += i + 1
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, Assessments.lines(key, sources, known))
         }
+        appendLine()
+        appendLine(
+            "Triage (D072): ${result.moves.size - toAssess.size} of ${result.moves.size} moves judged in earlier runs on the same sources; " +
+                "to assess: ${toAssess.joinToString().ifEmpty { "none" }}.",
+        )
         appendLine()
         appendLine("## Metrics")
         appendLine()
@@ -82,9 +96,12 @@ object MoveReport {
         partners: List<Partner>,
         arcsBefore: Map<Pair<String, String>, Int>,
         arcsAfter: Map<Pair<String, String>, Int>,
+        triage: List<String> = emptyList(),
     ) = buildString {
         appendLine("## ${index}. ${what(move, atoms)}: ${source(move)} → ${target(move)}, delta ${number(move.delta)}")
         appendLine()
+        triage.forEach(::appendLine)
+        if (triage.isNotEmpty()) appendLine()
         appendLine(
             "Terms: modularity ${signed(after.modularity - before.modularity)}, " +
                 "interface ${signed(after.exposure - before.exposure)}, " +
