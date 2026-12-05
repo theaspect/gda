@@ -62,4 +62,22 @@ class AssessmentsTest {
             Assessments.lines("k", "s2", entry).last(),
         )
     }
+
+    @Test
+    fun `counts the judged moves a run keeps and drops, and lists the dropped ones`() {
+        val known = listOf(
+            Assessments.Entry("a1", "s", "R001", "Agree", "F001", "good"),
+            Assessments.Entry("a2", "s", "R001", "Agree", "F002", "also good"),
+            Assessments.Entry("d1", "s", "R001", "Disagree", "", "bad"),
+        ).associateBy { it.key }
+
+        assertEquals(
+            "Of the moves judged before: Agree kept 1 of 2, Partly kept 0 of 0, Disagree dropped 1 of 1.",
+            Assessments.keptSummary(known, setOf("a1", "new")),
+        )
+        val section = Assessments.droppedSection(known, setOf("a1"))
+        assertEquals(true, "| Agree | `a2` | R001 | F002 | also good |" in section)
+        assertEquals(true, "| Disagree | `d1` | R001 |  | bad |" in section)
+        assertEquals(false, "`a1`" in section)
+    }
 }

@@ -72,6 +72,41 @@ object Assessments {
         }
     }
 
+    /**
+     * How a run treats the moves judged before (the user: a recommendation that disappears is a signal too): judged
+     * right and still recommended is good, judged wrong and gone is good. Comparing runs on these two counts tells
+     * whether a weight change helped.
+     */
+    fun keptSummary(known: Map<String, Entry>, current: Set<String>): String {
+        if (known.isEmpty()) return ""
+        fun count(verdict: String) = known.values.filter { it.verdict == verdict }.let { all -> all.count { it.key in current } to all.size }
+        val (agreeKept, agree) = count("Agree")
+        val (partlyKept, partly) = count("Partly")
+        val (disagreeKept, disagree) = count("Disagree")
+        return "Of the moves judged before: Agree kept $agreeKept of $agree, Partly kept $partlyKept of $partly, " +
+            "Disagree dropped ${disagree - disagreeKept} of $disagree."
+    }
+
+    /** The judged moves this run no longer recommends, by verdict: a dropped Agree may mean a term now fights it. */
+    fun droppedSection(known: Map<String, Entry>, current: Set<String>): String = buildString {
+        val dropped = known.values.filter { it.key !in current }
+        if (dropped.isEmpty()) return ""
+        appendLine("### Judged moves this run no longer recommends")
+        appendLine()
+        appendLine(
+            "A dropped *Agree* may mean a term or weight now works against a move judged right; a dropped *Disagree* is " +
+                "an improvement.",
+        )
+        appendLine()
+        appendLine("| Verdict | Key | Judged in | Finding | Reason (start) |")
+        appendLine("| --- | --- | --- | --- | --- |")
+        for (entry in dropped.sortedWith(compareBy({ listOf("Agree", "Partly", "Disagree").indexOf(it.verdict) }, { it.finding }, { it.key }))) {
+            val reason = entry.reason.take(140).replace("|", "/") + if (entry.reason.length > 140) "…" else ""
+            appendLine("| ${entry.verdict} | `${entry.key}` | ${entry.run} | ${entry.finding} | $reason |")
+        }
+        appendLine()
+    }
+
     private fun sha1(text: String) =
         MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
 }

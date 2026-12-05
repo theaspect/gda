@@ -49,6 +49,7 @@ object MoveReport {
         val vendorSection = if (vendors.isEmpty) "" else VendorReport.build(problem, vendors) { layout.ancestorOf(it, moduleLevel) }
         val sections = mutableListOf<String>()
         val toAssess = mutableListOf<Int>()
+        val currentKeys = mutableSetOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
         val metricsBefore = Metrics.compute(layout, moduleLevel)
         for ((i, move) in result.moves.withIndex()) {
@@ -65,15 +66,17 @@ object MoveReport {
             val key = Assessments.key(atoms, move.from.values, if (move.created.isEmpty()) move.to else "new")
             val sources = Assessments.sourcesHash(atoms.sorted().map(sourceOf))
             val known = assessments[key]
+            currentKeys += key
             if (known == null || known.sources != sources) toAssess += i + 1
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, Assessments.lines(key, sources, known))
         }
         appendLine()
         appendLine(
             "Triage (D072): ${result.moves.size - toAssess.size} of ${result.moves.size} moves judged in earlier runs on the same sources; " +
-                "to assess: ${toAssess.joinToString().ifEmpty { "none" }}.",
+                "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(assessments, currentKeys)}",
         )
         appendLine()
+        append(Assessments.droppedSection(assessments, currentKeys))
         appendLine("## Metrics")
         appendLine()
         appendLine("Plain counts, no weights (D070), before and after all the moves above.")
