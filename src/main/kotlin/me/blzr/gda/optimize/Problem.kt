@@ -53,6 +53,12 @@ data class Changes(val level: Int, val frequency: Map<String, Int>, val testGrou
 data class Teams(val level: Int, val atomTeams: Map<String, Map<String, Int>>)
 
 /**
+ * Atoms changed together (D071): per pair of atoms, the commits touching both. A pair split between groups at
+ * [level] costs its commits: hidden coupling the references don't show, paid on every such change.
+ */
+data class CoChanges(val level: Int, val pairs: Map<Pair<String, String>, Int>)
+
+/**
  * API groups at [level] hold contracts only (Q43): interfaces and DTOs another application depends on instead of on
  * the implementation. The cost prices an atom in an API group that isn't contract-shaped ([shaped]: an interface, an
  * enum, a data class, a declarative client), and a contract that started in an API group ([contracts]) leaving it.
@@ -139,6 +145,7 @@ data class Problem(
     val contracts: Contracts? = null,
     val changes: Changes? = null,
     val teams: Teams? = null,
+    val coChanges: CoChanges? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

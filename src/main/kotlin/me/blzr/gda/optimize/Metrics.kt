@@ -20,6 +20,7 @@ object Metrics {
         "vendorCrossings" to "references crossing a vendor bound",
         "contractsMisplaced" to "non-contracts in api modules, contracts outside them",
         "teamForeignShare" to "% of commits to a module by a team other than its main one",
+        "coChangeSplitShare" to "% of class pairs' joint commits that span two modules (hidden coupling)",
     )
 
     fun compute(layout: Layout, moduleLevel: Int): Map<String, Double> {
@@ -103,6 +104,11 @@ object Metrics {
             val total = sums.values.sumOf { it.values.sum() }
             val foreign = sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0L) }
             if (total > 0) result["teamForeignShare"] = 100.0 * foreign / total
+        }
+        problem.coChanges?.let { c ->
+            val total = c.pairs.values.sumOf { it.toLong() }
+            val split = c.pairs.entries.filter { (pair, _) -> moduleOf[pair.first] != moduleOf[pair.second] }.sumOf { it.value.toLong() }
+            if (total > 0) result["coChangeSplitShare"] = 100.0 * split / total
         }
         return result
     }

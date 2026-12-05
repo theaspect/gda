@@ -41,6 +41,8 @@ class RunConfigTest {
         historyDays = 180,
         historyMetric = "churn",
         teams = mapOf("alpha" to listOf("Ann", "bob@example.com"), "beta" to listOf("Cy")),
+        coChangeMaxFiles = 9,
+        coChangeMin = 3,
         consumers = mapOf("other" to listOf("com.example.jobs.*", "com.example.Tool")),
         consumerModules = mapOf("other" to listOf(":shared", ":util")),
         consumerForbid = mapOf("other" to listOf("io.framework", "x.Bean")),
@@ -52,6 +54,7 @@ class RunConfigTest {
             applicationArcWeight = 15.0, foreignEntryWeight = 16.0, draggedWeight = 17.0, contractWeight = 18.0,
             rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
             consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
+            coChangeWeight = 26.0,
         ),
     )
 

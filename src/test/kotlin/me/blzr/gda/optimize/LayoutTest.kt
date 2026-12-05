@@ -390,6 +390,27 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each commit that changed two classes now in different modules`() {
+        // A and B changed together 3 times, but sit in m1 and m2; B and C (both in m2) 5 times.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A") } }
+            group("m2") { group("p2") { atoms("B", "C") } }
+        }.copy(coChanges = CoChanges(2, mapOf(("A" to "B") to 3, ("B" to "C") to 5)))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            coChangeWeight = 10.0))
+
+        assertEquals(30.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // A joins B: nothing split. B alone to m1 would split B from C (5) and join it to A: +20.
+        assertEquals(-30.0, layout.delta(Relocate.atom("A", "p2")))
+        assertEquals(20.0, layout.delta(Relocate.atom("B", "p1")))
+        // Both B and C to m1: all three together.
+        assertEquals(-30.0, layout.delta(Relocate(setOf("B", "C"), 0, Target.Existing("p1"))))
+        layout.apply(Relocate(setOf("B", "C"), 0, Target.Existing("p1")))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges a module the changes made by teams other than its main one`() {
         // m1 holds A (alpha 5 commits) and B (beta 2); m2 holds C (beta 4). m1's main team is alpha: beta's 2 cost.
         val problem = problem {

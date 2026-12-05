@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q52 | Which new signals, in what order? | by simplicity × value; the git ideas and CI history (GitHub access exists) into a plan file | [20-PLAN](../10-product/20-PLAN.md); D071 first |
+| Q51 | What to do next (assessments, quality fixes, capabilities, practice)? | by simplicity × value; measure a finding in a detached worktree of the target (allowed: no branch); defer the framework-migration study | the plan |
+| — | Capture the work patterns (run, agent assessment, registration, conclusions) in CLAUDE.md | yes | CLAUDE.md |
 | — | Simple metrics to count and compare a pull request's effect | yes | D070 |
 | — | How incompatible are the framework's major versions really? Record it as a blocker | binary-incompatible beans (from memory, unverified); source changes moderate; recorded as a blocker | private findings |
 | Q50 | Take the whole job service into the sibling service's library, or only the job lifecycle classes? | both, compared | two runs |

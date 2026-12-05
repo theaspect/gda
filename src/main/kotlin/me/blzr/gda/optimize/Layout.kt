@@ -180,6 +180,28 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Per group at the teams' level: commits per team. */
     private val teamSum = HashMap<String, HashMap<String, Long>>()
 
+    private val coChanges = problem.coChanges?.takeIf { cost.coChange() != 0.0 }
+
+    /** Per atom: the atoms it changed with, and how often. */
+    private val coChangedWith: Map<String, List<Pair<String, Int>>> = coChanges?.pairs.orEmpty().entries
+        .flatMap { (pair, commits) -> listOf(pair.first to (pair.second to commits), pair.second to (pair.first to commits)) }
+        .groupBy({ it.first }, { it.second })
+
+    /** Commits changing two atoms in different groups at the co-change level. */
+    private var coChangeSplit = 0L
+
+    /** Adds or removes the split pairs touching [moved], each pair once. */
+    private fun countCoChanges(moved: Collection<String>, sign: Int) {
+        val coChanges = coChanges ?: return
+        val inMove = moved as? Set<String> ?: moved.toHashSet()
+        for (atom in moved) for ((other, commits) in coChangedWith[atom].orEmpty()) {
+            if (other in inMove && other < atom) continue
+            if (other !in atomGroup) continue
+            val apart = chain(atomGroup.getValue(atom))[coChanges.level - 1] != chain(atomGroup.getValue(other))[coChanges.level - 1]
+            if (apart) coChangeSplit += sign.toLong() * commits
+        }
+    }
+
     private fun countTeams(atom: String, sign: Int) {
         val teams = teams ?: return
         val owners = teams.atomTeams[atom] ?: return
@@ -249,7 +271,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** The global terms: those not owned by one group. */
     private fun globalCost() =
-        dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost()
+        dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
+        cost.coChange() * coChangeSplit
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -285,6 +308,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
+        if (coChanges != null) coChangeSplit = coChanges.pairs.entries.sumOf { (pair, commits) ->
+            if (pair.first !in atomGroup || pair.second !in atomGroup) 0L
+            else if (chain(atomGroup.getValue(pair.first))[coChanges.level - 1] != chain(atomGroup.getValue(pair.second))[coChanges.level - 1]) commits.toLong()
+            else 0L
+        }
         atomGroup.keys.forEach { countForbidden(it, +1) }
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
@@ -337,7 +365,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost() + rebuildCost() + teamCost(),
+        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost() + rebuildCost() + teamCost() +
+            cost.coChange() * coChangeSplit,
             labelCost() + cost.contract() * misplacedContracts, library)
     }
 
@@ -431,6 +460,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return (fromEdges + fromUses).filter { (from, to) -> from != to }.toSet()
         }
         for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
+        coChanges?.let { c ->
+            result += cost.coChange() * c.pairs.entries.sumOf { (pair, commits) ->
+                if (pair.first !in atomGroup || pair.second !in atomGroup) 0L
+                else if (chain(atomGroup.getValue(pair.first))[c.level - 1] != chain(atomGroup.getValue(pair.second))[c.level - 1]) commits.toLong()
+                else 0L
+            }
+        }
         teams?.let { t ->
             val sums = HashMap<String, HashMap<String, Long>>()
             for ((atom, owners) in t.atomTeams) {
@@ -576,6 +612,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val contractsBefore = moved.count(::isMisplacedContract)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
+        countCoChanges(moved, -1)
         moved.forEach { countForbidden(it, -1) }
         moved.forEach { countLibraries(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
@@ -603,6 +640,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
+        countCoChanges(moved, +1)
         moved.forEach { countForbidden(it, +1) }
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }

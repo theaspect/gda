@@ -76,6 +76,9 @@ interface CostFunction {
     /** Per change to a group by a team other than its main one ([Teams]). */
     fun team(): Double = 0.0
 
+    /** Per commit changing two atoms in different groups ([CoChanges]). */
+    fun coChange(): Double = 0.0
+
     /** Per class in the closure of the external libraries a group needs ([Libraries]). */
     fun library(): Double = 0.0
 
@@ -134,6 +137,8 @@ data class StructureCost(
     val rebuildWeight: Double = 0.0,
     /** Per change to a module by a team other than its main one: Conway's law (D064). */
     val teamWeight: Double = 0.0,
+    /** Per commit that changed two classes now in different modules: hidden coupling (D071). */
+    val coChangeWeight: Double = 0.0,
     /** Per class of the external libraries a module needs, transitively (D046). */
     val libraryWeight: Double = 0.0,
     /** Per annotation processor a module needs but doesn't declare (D046). */
@@ -174,6 +179,8 @@ data class StructureCost(
     override fun rebuild() = rebuildWeight
 
     override fun team() = teamWeight
+
+    override fun coChange() = coChangeWeight
 
     override fun library() = libraryWeight
 

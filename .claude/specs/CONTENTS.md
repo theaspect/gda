@@ -3,6 +3,7 @@
 | File | What it holds | Read it when |
 | --- | --- | --- |
 | [10-product/10-REQUIREMENTS.md](10-product/10-REQUIREMENTS.md) | Capabilities R001–R019, their status, the milestone roadmap | planning a slice; deciding whether something is in scope |
+| [10-product/20-PLAN.md](10-product/20-PLAN.md) | The plan: signals done and next (git, CI, build, bytecode, schema, runtime), recommendation quality, capabilities, practice checks, deferred | choosing what to build next; adding a signal |
 | [20-technical/10-ARCHITECTURE.md](20-technical/10-ARCHITECTURE.md) | Packages, the data model, how extraction works through the Tooling API, known pitfalls | changing the extractor, the model or the CLI |
 | [20-technical/20-STRUCTURE-COST.md](20-technical/20-STRUCTURE-COST.md) | The structure optimizer: its general model, the cost (edge and interface terms), the optimizer, testing, open questions | working on structure optimization (R020) |
 | [30-testing/10-FIXTURES.md](30-testing/10-FIXTURES.md) | Fixture builds, the `dep-tree` layout and its expected graph | writing a test or a new fixture |

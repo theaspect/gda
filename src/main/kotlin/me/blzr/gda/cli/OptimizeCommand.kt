@@ -110,6 +110,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val consumers = (run.consumers.keys + copies.keys).associateWith { name ->
             run.consumers[name].orEmpty() + copies[name].orEmpty().filter { it.identical }.flatMap { classesOfSource[it.key].orEmpty() }
         }
+        val coChange = if (run.historyDays > 0 && (run.cost.coChangeWeight != 0.0 || metrics)) {
+            me.blzr.gda.history.CoChange.read(projectDir, run.historyDays, run.coChangeMaxFiles).filterValues { it >= run.coChangeMin }.also {
+                progress("read ${it.size} pairs of source files changed together at least ${run.coChangeMin} times")
+            }
+        } else emptyMap()
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -117,7 +122,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
-            history, read.testProjects, ownership, consumers, run.consumerModules, run.consumerForbid,
+            history, read.testProjects, ownership, coChange, consumers, run.consumerModules, run.consumerForbid,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }

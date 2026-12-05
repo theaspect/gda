@@ -44,6 +44,21 @@ class ChangeHistoryTest {
         )
     }
 
+    @Test
+    fun `counts the commits changing each pair of files, skipping commits that touch too many`() {
+        val log = listOf(
+            "@", "", "a/src/main/kotlin/x/A.kt", "b/src/main/kotlin/y/B.kt", "a/src/test/kotlin/x/ATest.kt",
+            "@", "", "a/src/main/kotlin/x/A.kt", "b/src/main/kotlin/y/B.kt", "c/src/main/kotlin/z/C.kt",
+            "@", "", "a/src/main/kotlin/x/A.kt", "b/src/main/kotlin/y/B.kt", "c/src/main/kotlin/z/C.kt", "d/src/main/kotlin/w/D.kt",
+            "@", "", "a/src/main/kotlin/x/A.kt",
+        ).joinToString("\n")
+
+        assertEquals(
+            mapOf(("x/A.kt" to "y/B.kt") to 2, ("x/A.kt" to "z/C.kt") to 1, ("y/B.kt" to "z/C.kt") to 1),
+            CoChange.count(log, maxFiles = 3),
+        )
+    }
+
     /** The parsers above get prepared text; this runs real git, which caught an invalid `--format` once. */
     @Test
     fun `reads gda's own history through git`() {

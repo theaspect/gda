@@ -46,6 +46,10 @@ data class RunConfig(
     val historyMetric: String = "commits",
     /** Teams by name, each a list of authors (names or emails), for Conway's law (D064); kept in private runs. */
     val teams: Map<String, List<String>> = emptyMap(),
+    /** Commits touching more files than this say nothing about coupling (D071). */
+    val coChangeMaxFiles: Int = 20,
+    /** Pairs changed together fewer times than this are noise (D071). */
+    val coChangeMin: Int = 2,
     /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
     val consumers: Map<String, List<String>> = emptyMap(),
     /** Per consumer: the modules it takes, published (D068); `consumer.<name>.modules`. */
@@ -83,6 +87,8 @@ data class RunConfig(
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
+        add("coChangeMaxFiles = $coChangeMaxFiles")
+        add("coChangeMin = $coChangeMin")
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
@@ -111,6 +117,7 @@ data class RunConfig(
         add("cost.contractWeight = ${cost.contractWeight}")
         add("cost.rebuildWeight = ${cost.rebuildWeight}")
         add("cost.teamWeight = ${cost.teamWeight}")
+        add("cost.coChangeWeight = ${cost.coChangeWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -118,7 +125,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -143,7 +150,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -177,6 +184,8 @@ data class RunConfig(
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
+                coChangeMaxFiles = text("coChangeMaxFiles")?.toInt() ?: 20,
+                coChangeMin = text("coChangeMin")?.toInt() ?: 2,
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
                 consumers = consumerKeys("").associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },
@@ -219,6 +228,7 @@ data class RunConfig(
                     contractWeight = number("cost.contractWeight", defaults.contractWeight),
                     rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
                     teamWeight = number("cost.teamWeight", defaults.teamWeight),
+                    coChangeWeight = number("cost.coChangeWeight", defaults.coChangeWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

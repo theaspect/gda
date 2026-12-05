@@ -16,6 +16,7 @@ import me.blzr.gda.optimize.Libraries
 import me.blzr.gda.optimize.Level
 import me.blzr.gda.optimize.Member
 import me.blzr.gda.optimize.Problem
+import me.blzr.gda.optimize.CoChanges
 import me.blzr.gda.optimize.Teams
 
 /** How deep the optimizer looks (D037): modules only, or packages inside modules too. Atoms are classes either way. */
@@ -91,6 +92,8 @@ object StructureAdapter {
         testProjects: Set<String> = emptySet(),
         /** Per source file, the commits each team made to it; empty: no team term. */
         ownership: Map<String, Map<String, Int>> = emptyMap(),
+        /** Per pair of source files, the commits changing both (D071); empty: no co-change term. */
+        coChange: Map<Pair<String, String>, Int> = emptyMap(),
         /** Planned consumers (D065): another service's name → the classes it will take as a library (`a.B`, `a.b.*`). */
         consumers: Map<String, List<String>> = emptyMap(),
         /** Per consumer: the modules it takes (published); absent: any (D068). */
@@ -285,9 +288,20 @@ object StructureAdapter {
             }
         }.toMap()
         val teamModel = if (atomTeams.isEmpty()) null else Teams(moduleLevel, atomTeams)
+        // A file's classes (a Kotlin file may hold several) all changed with the other file's.
+        val atomsOfSource = if (coChange.isEmpty()) emptyMap() else bytecode.flatMap { (project, read) ->
+            read.sources.mapNotNull { (cls, source) -> resolve(cls, project)?.takeIf { it in atoms }?.let { source to it } }
+        }.groupBy({ it.first }, { it.second })
+        val atomPairs = HashMap<Pair<String, String>, Int>()
+        for ((files, commits) in coChange) {
+            val left = atomsOfSource[files.first] ?: continue
+            val right = atomsOfSource[files.second] ?: continue
+            for (a in left) for (b in right) if (a != b) atomPairs.merge(if (a < b) a to b else b to a, commits, ::maxOf)
+        }
+        val coChangeModel = if (atomPairs.isEmpty()) null else CoChanges(moduleLevel, atomPairs)
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
-            changeModel, teamModel,
+            changeModel, teamModel, coChangeModel,
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }

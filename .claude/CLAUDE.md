@@ -80,6 +80,8 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
    - Penalties, never bans: a ban hides what it costs.
    - Measure before deciding: count what an option would carry (Q48) rather than argue it.
    - When greedy single moves miss a gain that only a joint move reaches, add a move generator (`ConsumerMoves`).
+   - New signals and queued work live in the [plan](specs/10-product/20-PLAN.md), ordered by simplicity × value;
+     an idea from a conversation goes there, and a done item moves to its *Done* table.
 
 **Facts about a target come from its sources, read-only**: `git grep`, `git log`, `git shortlog`, reading files.
 Never run another project's build (Safety). A sibling project is compared from its sources (`Copies`), not built. A

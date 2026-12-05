@@ -97,6 +97,28 @@ object TeamOwnership {
     }
 }
 
+/**
+ * Files changed together (D071): per pair of main source files, the commits touching both. Pairs a static graph
+ * can't see (a change here always needs one there) are hidden coupling. A commit touching more than [maxFiles]
+ * files (a rename, a reformat, a dependency bump) says nothing about coupling and is skipped.
+ */
+object CoChange {
+    fun read(projectDir: File, days: Int, maxFiles: Int): Map<Pair<String, String>, Int> =
+        count(Git.log(projectDir, days, "--name-only", "--format=tformat:@"), maxFiles)
+
+    /** Counts per file pair (ordered `first < second`) in `git log --name-only --format=tformat:@` output. */
+    fun count(log: String, maxFiles: Int): Map<Pair<String, String>, Int> {
+        val counts = HashMap<Pair<String, String>, Int>()
+        for (commit in log.split('@').drop(1)) {
+            val files = commit.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull(Git::sourceKey).toSortedSet()
+            if (files.size < 2 || files.size > maxFiles) continue
+            val list = files.toList()
+            for (i in list.indices) for (j in i + 1 until list.size) counts.merge(list[i] to list[j], 1, Int::plus)
+        }
+        return counts
+    }
+}
+
 private object Git {
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 
