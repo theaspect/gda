@@ -19,6 +19,8 @@ data class ProjectInfo(
     val configurations: List<ConfigurationGraph>,
     val failures: Map<String, String>,
     val classesDirs: List<File> = emptyList(),
+    /** The test source set's class output directories, likewise. */
+    val testClassesDirs: List<File> = emptyList(),
     /** compileClasspath's external jars by component id (`module:g:a:v`), when asked for. */
     val artifacts: Map<String, File> = emptyMap(),
     /** Declared annotation processors (`kapt`, `annotationProcessor`) as `group:name`, when asked for. */

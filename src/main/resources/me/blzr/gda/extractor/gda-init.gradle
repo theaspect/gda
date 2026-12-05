@@ -5,6 +5,7 @@
 //   configurations: { name: { direct: [id], edges: { id: [id] } } }
 //   failures:       { name: message }
 //   classesDirs:    [absolute path]   the main source set's class output directories; empty without a java plugin
+//   testClassesDirs: [absolute path]  the test source set's, likewise
 //   artifacts:      { id: absolute path }   compileClasspath's external jars, only with -Pgda.artifacts=true
 //   processors:     ["group:name"]          declared kapt / annotationProcessor dependencies, likewise
 //   deployable:     boolean                 applies the application or war plugin, or Grails: something that ships
@@ -60,6 +61,7 @@ class GdaModelBuilder implements ToolingModelBuilder {
             configurations: configurations,
             failures: failures,
             classesDirs: classesDirsOf(project),
+            testClassesDirs: classesDirsOf(project, 'test'),
             artifacts: wantArtifacts ? artifactsOf(project) : [:],
             processors: wantArtifacts ? processorsOf(project) : [],
             deployable: ['application', 'war', 'org.grails.grails-web', 'org.grails.grails-core']
@@ -95,8 +97,8 @@ class GdaModelBuilder implements ToolingModelBuilder {
             .sort()
     }
 
-    private static List<String> classesDirsOf(Project project) {
-        def main = project.extensions.findByName('sourceSets')?.findByName('main')
+    private static List<String> classesDirsOf(Project project, String sourceSet = 'main') {
+        def main = project.extensions.findByName('sourceSets')?.findByName(sourceSet)
         if (main == null) return []
         main.output.classesDirs.files.collect { it.absolutePath }.sort()
     }

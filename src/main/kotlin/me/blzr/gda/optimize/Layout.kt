@@ -23,6 +23,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     private val size = mutableMapOf<String, Int>()
 
+    /** External uses (tests) of each atom, by index into the problem's list. */
+    private val usesOf: Map<String, List<Int>> = problem.externalUses.indices.groupBy { problem.externalUses[it].atom }
+
     /**
      * Per group above level 1, with SizeMeasure.JOINED only: the weight of the edges whose LCA it is, by the pair of its
      * children holding the two ends; they give the joined size.
@@ -191,6 +194,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             addDegrees(atom, 0, group, +1)
         }
         edges.indices.forEach { count(it, +1) }
+        problem.externalUses.indices.forEach { countUse(it, +1) }
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
@@ -325,12 +329,24 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
 
         var result = atomCost
+        /** Every arc at [arcLevel], from edges and from external uses. */
+        fun arcsAt(arcLevel: Int): Set<Pair<String, String>> {
+            val fromEdges = edges.map { chain(atomGroup.getValue(it.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(it.to.atom))[arcLevel - 1] }
+            val fromUses = problem.externalUses.mapNotNull { use ->
+                val groupLevel = level[use.group] ?: return@mapNotNull null
+                if (arcLevel < groupLevel) return@mapNotNull null
+                chain(use.group)[arcLevel - groupLevel] to chain(atomGroup.getValue(use.atom))[arcLevel - 1]
+            }
+            return (fromEdges + fromUses).filter { (from, to) -> from != to }.toSet()
+        }
+        for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
         applications?.let { apps ->
             val moduleArcs = edges.map { chain(atomGroup.getValue(it.from.atom))[apps.level - 1] to chain(atomGroup.getValue(it.to.atom))[apps.level - 1] }
                 .filter { (from, to) -> from != to }.toSet()
+            val allModuleArcs = if (apps.level in arcLevels) arcsAt(apps.level) else moduleArcs
             result += cost.applicationArc() * moduleArcs.count { arc -> arc.second in apps.groups && arc !in apps.wraps }
             val counts = apps.entryPoints.filter { it in atomGroup }.groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount()
-            val next = moduleArcs.groupBy({ it.first }, { it.second })
+            val next = allModuleArcs.groupBy({ it.first }, { it.second })
             var foreign = 0
             var dragged = 0L
             for (app in apps.groups.filter { it in level }) {
@@ -376,11 +392,6 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 val needed = atoms.flatMapTo(HashSet()) { libraries.atomProcessors[it].orEmpty() }
                 result += cost.library() * libraries.missingSize(direct, provides(group)) +
                     cost.processor() * libraries.missing(group, needed)
-            }
-            if (groupLevel in arcLevels) {
-                val arcs = edges.filter { it.from.atom in atoms && it.to.atom !in atoms }
-                    .map { e -> chain(atomGroup.getValue(e.to.atom))[groupLevel - 1] }.toSet()
-                result += cost.dependency(groupLevel) * arcs.size
             }
             val insideWeight = edges.filter { it.from.atom in atoms && it.to.atom in atoms }.sumOf { it.weight.toLong() }
             result -= modularityGain(groupLevel, insideWeight, atoms.sumOf { outWeight[it] ?: 0L },
@@ -447,6 +458,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
         touched.forEach { count(it, -1) }
+        val touchedUses = moved.flatMap { usesOf[it].orEmpty() }
+        touchedUses.forEach { countUse(it, -1) }
         for ((node, to) in placement) {
             val atomCount = if (nodeLevel == 0) 1 else size.getOrDefault(node, 0)
             val from = parentOf(node, nodeLevel)
@@ -462,6 +475,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             addDegrees(node, nodeLevel, to, +1)
         }
         touched.forEach { count(it, +1) }
+        touchedUses.forEach { countUse(it, +1) }
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
@@ -473,7 +487,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** Removes the empty groups among [candidates]' chains, with their (necessarily empty) descendants. */
     private fun removeEmptied(candidates: Set<String>): List<String> {
-        val empty = candidates.flatMap(::chain).filter { size.getOrDefault(it, 0) == 0 }.toSet()
+        // A group external code lives in (its tests) stays, even with no atom left.
+        val inUse = problem.externalUses.flatMap { chain(it.group) }.toSet()
+        val empty = candidates.flatMap(::chain).filter { size.getOrDefault(it, 0) == 0 && it !in inUse }.toSet()
         val removed = level.keys.filter { group -> chain(group).any { it in empty } }
         removed.forEach(::deleteGroup)
         return removed
@@ -535,6 +551,26 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** Adds ([sign] = +1) or removes (-1) edge [index]'s share of `W` and of the inbound counters. */
+    /** Adds ([sign] = +1) or removes (-1) external use [index] from the arcs between groups. */
+    private fun countUse(index: Int, sign: Int) {
+        val use = problem.externalUses[index]
+        val groupLevel = level[use.group] ?: return
+        val source = chain(use.group)
+        val target = chain(atomGroup.getValue(use.atom))
+        for (arcLevel in arcLevels) {
+            if (arcLevel < groupLevel) continue
+            val from = source[arcLevel - groupLevel]
+            val to = target[arcLevel - 1]
+            if (from == to) continue
+            val key = Triple(arcLevel, from, to)
+            val old = arcWeight.getOrDefault(key, 0L)
+            val new = old + sign.toLong() * use.weight
+            if (new == 0L) arcWeight.remove(key) else arcWeight[key] = new
+            if (old == 0L && new != 0L) arcCount[arcLevel]++
+            if (old != 0L && new == 0L) arcCount[arcLevel]--
+        }
+    }
+
     private fun count(index: Int, sign: Int) {
         val edge = edges[index]
         val source = chain(atomGroup.getValue(edge.from.atom))

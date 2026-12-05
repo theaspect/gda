@@ -84,7 +84,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
-            run.wraps,
+            run.wraps, read.testUses,
         )
         val problem = structure.problem
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
@@ -136,7 +136,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val projects = build.projects.filter { it.classesDirs.isNotEmpty() }
         progress("compiling ${projects.size} projects")
         try {
-            extractor.compile(projectDir, projects.map { it.path })
+            extractor.compile(projectDir, projects.map { it.path }, tests = true)
         } catch (e: org.gradle.tooling.GradleConnectionException) {
             progress("some projects failed to compile; reading what was compiled: ${e.message?.lineSequence()?.firstOrNull()}")
         }
@@ -147,6 +147,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val dependsOn = projects.associate { project ->
             project.path to StructureAdapter.selectProjects(build, project.path).map { it.path }.toSet() - project.path
         }
+        // What each project's tests use: they never move, but a class leaving them makes their module depend on it.
+        val testUses = projects.associate { project ->
+            val read = BytecodeReader.read(project.testClassesDirs)
+            project.path to read.references.filter { it.toClass !in read.classes }
+                .groupingBy { it.toClass }.fold(0) { sum, r -> sum + r.count }
+        }.filterValues { it.isNotEmpty() }
         progress("indexing the external libraries")
         val jars = projects.flatMap { it.artifacts.entries }.associate { it.key to it.value }
         val index = me.blzr.gda.structure.LibraryIndex.read(jars)
@@ -163,7 +169,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             dependsOn = libraryDeps,
         )
         progress("indexed ${index.size.size} libraries, ${libraries.classArtifact.size} referenced classes")
-        return StructureCache.Read(projects, bytecode, dependsOn, libraries)
+        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses)
     }
 
     private fun externalId(component: me.blzr.gda.model.Component): String {

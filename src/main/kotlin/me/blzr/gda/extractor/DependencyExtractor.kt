@@ -47,13 +47,15 @@ class DependencyExtractor {
     }
 
     /**
-     * Compiles the main classes of [projectPaths] by running their `classes` tasks, so their bytecode can be read.
-     * Up-to-date projects cost only Gradle's up-to-date check. This runs the target's build: trust it.
+     * Compiles the main classes of [projectPaths] by running their `classes` tasks (and `testClasses` with [tests]),
+     * so their bytecode can be read. Up-to-date projects cost only Gradle's up-to-date check. This runs the target's
+     * build: trust it.
      */
-    fun compile(projectDir: File, projectPaths: Collection<String>) {
+    fun compile(projectDir: File, projectPaths: Collection<String>, tests: Boolean = false) {
         require(projectDir.isDirectory) { "Not a directory: $projectDir" }
         if (projectPaths.isEmpty()) return
-        val tasks = projectPaths.map { if (it == ":") ":classes" else "$it:classes" }
+        val names = if (tests) listOf("classes", "testClasses") else listOf("classes")
+        val tasks = projectPaths.flatMap { path -> names.map { if (path == ":") ":$it" else "$path:$it" } }
         GradleConnector.newConnector()
             .forProjectDirectory(projectDir)
             .connect()
@@ -111,11 +113,12 @@ private fun parseProject(path: String, raw: Map<String, Any?>): ProjectInfo {
     val configurations = raw.mapOf("configurations").map { (name, graph) -> parseGraph(name, graph.asMap()) }
     val failures = raw.mapOf("failures").mapValues { (_, message) -> message as String }
     val classesDirs = (raw["classesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
+    val testClassesDirs = (raw["testClassesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
     val artifacts = (raw["artifacts"] as Map<*, *>? ?: emptyMap<Any, Any>()).entries
         .associate { (id, file) -> id as String to File(file as String) }
     val processors = (raw["processors"] as List<*>? ?: emptyList<Any>()).map { it as String }.toSet()
     val deployable = raw["deployable"] as Boolean? ?: false
-    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, artifacts, processors, deployable)
+    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, testClassesDirs, artifacts, processors, deployable)
 }
 
 private fun parseGraph(name: String, raw: Map<String, Any?>): ConfigurationGraph {

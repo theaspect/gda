@@ -217,6 +217,23 @@ class LayoutTest {
     }
 
     @Test
+    fun `counts a test's use of a class in the module dependencies`() {
+        // m1's tests use A; moving A to m2 makes m1 depend on m2 (its tests would no longer compile without it).
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A") } }
+            group("m2") { group("p2") { atoms("B") } }
+        }.copy(externalUses = listOf(ExternalUse("m1", "A", weight = 3)))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            dependencyWeight = 7.0))
+
+        assertEquals(0.0, layout.total)
+        // Module m1 → m2: 7 × 10; package p1 → p2? No: the use sits in the module, not in a package.
+        assertEquals(70.0, layout.delta(Relocate.atom("A", "p2")))
+        layout.apply(Relocate.atom("A", "p2"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges nothing for an application packaging another`() {
         // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
         val problem = problem {

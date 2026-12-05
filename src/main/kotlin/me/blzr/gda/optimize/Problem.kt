@@ -17,6 +17,13 @@ data class Member(val atom: String, val name: String = "") {
 /** A dependency: [from] references [to] [weight] times. */
 data class Edge(val from: Member, val to: Member, val weight: Int = 1)
 
+/**
+ * Code in [group] that is not part of the problem, such as its tests, uses [atom] [weight] times. It never moves and
+ * counts only in the dependencies between groups: moving [atom] away from [group] makes the group depend on its new
+ * place (a test in one module using a class moved to another).
+ */
+data class ExternalUse(val group: String, val atom: String, val weight: Int = 1)
+
 sealed interface Constraint {
     /** These atoms and groups stay where they are: neither they nor a group holding them moves. */
     data class Pinned(val atoms: Set<String>, val groups: Set<String> = emptySet()) : Constraint
@@ -87,6 +94,7 @@ data class Problem(
     val labels: Labels? = null,
     val libraries: Libraries? = null,
     val applications: Applications? = null,
+    val externalUses: List<ExternalUse> = emptyList(),
 ) {
     val topLevel: Int get() = levels.lastIndex
 

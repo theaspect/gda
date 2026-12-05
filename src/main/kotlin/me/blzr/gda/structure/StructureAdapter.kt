@@ -6,6 +6,7 @@ import me.blzr.gda.model.ProjectInfo
 import me.blzr.gda.optimize.Applications
 import me.blzr.gda.optimize.Constraint
 import me.blzr.gda.optimize.Edge
+import me.blzr.gda.optimize.ExternalUse
 import me.blzr.gda.optimize.ExposureUnit
 import me.blzr.gda.optimize.Group
 import me.blzr.gda.optimize.Labels
@@ -72,6 +73,8 @@ object StructureAdapter {
         applications: Set<String>? = null,
         /** (A, B): application A packages application B. */
         wraps: Set<Pair<String, String>> = emptySet(),
+        /** Per project: the classes its tests use, and how often. */
+        testUses: Map<String, Map<String, Int>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -187,7 +190,12 @@ object StructureAdapter {
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
         val applicationModel = if (applicationModules.isEmpty()) null
         else Applications(moduleLevel, applicationModules, entryAtoms, wraps)
-        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel)
+        // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
+        val externalUses = testUses.flatMap { (project, uses) ->
+            if (groups.none { it.id == project }) return@flatMap emptyList()
+            uses.mapNotNull { (cls, count) -> resolve(cls, project)?.takeIf { it in atoms }?.let { ExternalUse(project, it, count) } }
+        }
+        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
 

@@ -11,12 +11,13 @@ import java.io.File
  * `C path class`, `R path fromClass fromMember toClass toMember kind generated count`, `A path class annotation`,
  * `M path class` (a class with a `main` method), `K path class` (a class holding only constants), `D path project`
  * (a project it depends on through `compileClasspath`, transitively), `Q path processor` (a declared annotation
- * processor), `J path library` (on its compileClasspath), `W path` (the project deploys), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
+ * processor), `J path library` (on its compileClasspath), `W path` (the project deploys), `U path class count`
+ * (its tests use a class), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
  * refer to), `G library dependency`. A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 7
+    const val VERSION = 8
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -44,6 +45,8 @@ object StructureCache {
         val bytecode: Map<String, Bytecode>,
         val dependsOn: Map<String, Set<String>>,
         val libraries: LibraryData = LibraryData(),
+        /** Per project: the classes its tests use, and how often. */
+        val testUses: Map<String, Map<String, Int>> = emptyMap(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {
@@ -55,6 +58,7 @@ object StructureCache {
 
     fun save(file: File, read: Read) {
         val (projects, bytecode, dependsOn) = read
+        val testUses = read.testUses
         file.parentFile.mkdirs()
         file.bufferedWriter().use { out ->
             out.appendLine("V\t$VERSION")
@@ -73,6 +77,7 @@ object StructureCache {
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
                 for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
                 if (project.deployable) out.appendLine("W\t$path")
+                for ((cls, count) in testUses[path].orEmpty()) out.appendLine("U\t$path\t$cls\t$count")
             }
             for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
             for ((cls, library) in read.libraries.classArtifact) out.appendLine("X\t$cls\t$library")
@@ -92,6 +97,7 @@ object StructureCache {
         val processors = mutableMapOf<String, MutableSet<String>>()
         val classpaths = mutableMapOf<String, MutableSet<String>>()
         val deployables = mutableSetOf<String>()
+        val testUses = mutableMapOf<String, MutableMap<String, Int>>()
         val librarySize = mutableMapOf<String, Int>()
         val classArtifact = mutableMapOf<String, String>()
         val libraryDeps = mutableMapOf<String, MutableSet<String>>()
@@ -112,6 +118,7 @@ object StructureCache {
                     "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "W" -> deployables += f[1]
+                    "U" -> testUses.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3].toInt()
                     "L" -> librarySize[f[1]] = f[2].toInt()
                     "X" -> classArtifact[f[1]] = f[2]
                     "G" -> libraryDeps.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -134,6 +141,6 @@ object StructureCache {
                 artifacts = classpaths[project.path].orEmpty().associateWith { File("") },
             )
         }
-        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps))
+        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses)
     }
 }
