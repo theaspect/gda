@@ -117,6 +117,7 @@ data class RunConfig(
         add("cost.applicationArcWeight = ${cost.applicationArcWeight}")
         add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
         add("cost.draggedWeight = ${cost.draggedWeight}")
+        add("cost.newModuleWeight = ${cost.newModuleWeight}")
         add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
         add("cost.consumerOutsideWeight = ${cost.consumerOutsideWeight}")
         add("cost.consumerForbiddenWeight = ${cost.consumerForbiddenWeight}")
@@ -132,7 +133,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -234,6 +235,7 @@ data class RunConfig(
                     applicationArcWeight = number("cost.applicationArcWeight", defaults.applicationArcWeight),
                     foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
                     draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
+                    newModuleWeight = number("cost.newModuleWeight", defaults.newModuleWeight),
                     consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
                     consumerOutsideWeight = number("cost.consumerOutsideWeight", defaults.consumerOutsideWeight),
                     consumerForbiddenWeight = number("cost.consumerForbiddenWeight", defaults.consumerForbiddenWeight),
