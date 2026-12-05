@@ -33,6 +33,12 @@ class GreedyOptimizer(
     /** Receives a line after each move, and every [progressEvery] while a step scans its candidates. */
     private val progress: (String) -> Unit = {},
     private val progressEvery: Duration = 10.seconds,
+    /** Moves made before the search, to resume an interrupted run from its checkpoint. */
+    private val resumeFrom: List<Relocate> = emptyList(),
+    /** Called after each move with every move so far, to save a checkpoint. */
+    private val onMove: (List<Relocate>) -> Unit = {},
+    /** Every this many moves, recompute the cost from scratch and stop if the counters drifted; 0 never. */
+    private val verifyEvery: Int = 0,
 ) : Optimizer {
     override fun optimize(problem: Problem, cost: CostFunction): Result {
         val start = TimeSource.Monotonic.markNow()
@@ -40,10 +46,21 @@ class GreedyOptimizer(
         require(layout.satisfiesConstraints()) { "The starting layout already breaks a constraint" }
         val startCost = layout.total
         val moves = mutableListOf<ScoredMove>()
+        for (move in resumeFrom) moves += layout.apply(move)
+        if (resumeFrom.isNotEmpty()) progress("resumed after ${resumeFrom.size} moves, cost ${"%.1f".format(Locale.ROOT, layout.total)}")
         while (moves.size < maxMoves) {
             val stepStart = TimeSource.Monotonic.markNow()
             val move = bestMove(layout, moves.size + 1) ?: break
             moves += layout.apply(move)
+            check(layout.total.isFinite()) { "The cost became ${layout.total} after move ${moves.size}: $move" }
+            check(moves.last().delta < 0) { "Move ${moves.size} did not lower the cost: ${moves.last().delta}" }
+            if (verifyEvery > 0 && moves.size % verifyEvery == 0) {
+                val fromScratch = layout.costFromScratch()
+                check(abs(fromScratch - layout.total) <= 1e-6 * max(1.0, abs(fromScratch))) {
+                    "The incremental cost ${layout.total} drifted from ${fromScratch} after move ${moves.size}"
+                }
+            }
+            onMove(moves.map { it.move })
             progress(
                 "move ${moves.size}/$maxMoves: delta ${"%.1f".format(Locale.ROOT, moves.last().delta)}, " +
                     "cost ${"%.1f".format(Locale.ROOT, layout.total)}, step ${stepStart.elapsedNow().rounded()}, " +

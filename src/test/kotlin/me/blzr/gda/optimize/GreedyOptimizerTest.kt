@@ -173,6 +173,31 @@ class GreedyOptimizerTest {
         assertEquals(false, result.moves.any { "p2" in it.nodes || "B2" in it.nodes })
     }
 
+    @Test
+    fun `resumes from a checkpoint to the same moves as an uninterrupted run`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 2,
+            crossEdges = 2, siblingEdges = 2)
+        val whole = GreedyOptimizer().optimize(planted.problem, StructureCost())
+        val file = kotlin.io.path.createTempFile("checkpoint", ".tsv").toFile()
+        Checkpoint.save(file, whole.moves.take(2).map { it.move })
+
+        val resumed = GreedyOptimizer(resumeFrom = Checkpoint.load(file)).optimize(planted.problem, StructureCost())
+
+        assertTrue(whole.moves.size > 2) { "the run needs more than two moves to test resuming" }
+        assertEquals(whole.moves.map { it.move }, resumed.moves.map { it.move })
+        assertEquals(whole.endCost, resumed.endCost, 1e-9 * abs(whole.endCost))
+        file.delete()
+    }
+
+    @Test
+    fun `verifies the incremental cost against a recount every few moves`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 3)
+
+        val result = GreedyOptimizer(verifyEvery = 1).optimize(planted.problem, StructureCost())
+
+        assertTrue(result.moves.isNotEmpty())
+    }
+
     /**
      * The planted layout need not be the optimum: the default cost may merge planted packages and modules, since the
      * edges between them cross modules and every group costs a node. What must hold: atoms planted together end

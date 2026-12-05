@@ -73,6 +73,37 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     fun assignment(): Map<String, String> = atomGroup.toMap()
 
+    /** The group at [groupLevel] ≥ 1 holding [atom]. */
+    fun ancestorOf(atom: String, groupLevel: Int): String = chain(atomGroup.getValue(atom))[groupLevel - 1]
+
+    /** The atoms inside [node] at [nodeLevel]: the atom itself at level 0. */
+    fun atomsIn(node: String, nodeLevel: Int): List<String> = atomsUnder(node, nodeLevel)
+
+    /** [total] split by term; the parts sum to it. */
+    data class Terms(val node: Double, val exposure: Double, val modularity: Double, val edge: Double)
+
+    fun terms(): Terms {
+        val atomNodes = atoms.size * cost.node(0)
+        var node = atomNodes
+        var exposure = atomCost - atomNodes
+        var modularity = 0.0
+        var edge = 0.0
+        for ((group, groupLevel) in level) {
+            val groupSize = size.getOrDefault(group, 0)
+            if (groupSize == 0) continue
+            node += cost.node(groupLevel)
+            exposure += cost.exposure(groupLevel, inbound[group]?.size ?: 0)
+            modularity -= modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
+                groupIn.getOrDefault(group, 0L))
+            val sum = weightSum.getOrDefault(group, 0L)
+            if (sum != 0L) edge += contribution(group) - cost.node(groupLevel) -
+                cost.exposure(groupLevel, inbound[group]?.size ?: 0) +
+                modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
+                    groupIn.getOrDefault(group, 0L))
+        }
+        return Terms(node, exposure, modularity, edge)
+    }
+
     fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
 
     /** Makes [move]; groups it empties are removed. */
@@ -82,7 +113,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val (to, created) = resolve(move.target, move.level + 1)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         val removed = removeEmptied(from.values.toSet())
-        return ScoredMove(move.nodes, move.level, from, to, created, removed, delta)
+        return ScoredMove(move, move.nodes, move.level, from, to, created, removed, delta)
     }
 
     /** The change in [total] that [move] would make; the layout is left as it was. */

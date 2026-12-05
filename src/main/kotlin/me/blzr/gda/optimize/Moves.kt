@@ -22,6 +22,8 @@ data class Relocate(val nodes: Set<String>, val level: Int, val target: Target) 
  * groups top down, [removed] the groups the move emptied, [delta] the change in cost (negative: cheaper).
  */
 data class ScoredMove(
+    /** The move as asked, so it can be replayed. */
+    val move: Relocate,
     val nodes: Set<String>,
     val level: Int,
     val from: Map<String, String>,

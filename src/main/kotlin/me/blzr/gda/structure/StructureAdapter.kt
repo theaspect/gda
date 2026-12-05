@@ -49,9 +49,12 @@ object StructureAdapter {
         depth: Depth,
         frozen: Set<String>,
         skipGenerated: Boolean = true,
+        pinned: Set<String> = emptySet(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
+        val known = bytecode.values.flatMap { it.classes }.toSet()
+        require(pinned.all { it in known }) { "Pinned classes not found: ${pinned - known}" }
 
         val atoms = linkedMapOf<String, String>()
         val groups = mutableListOf<Group>()
@@ -89,6 +92,7 @@ object StructureAdapter {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.
             if (frozen.isNotEmpty()) add(Constraint.Frozen(frozen))
+            if (pinned.isNotEmpty()) add(Constraint.Pinned(pinned.filter { it in atoms }.toSet()))
         }
         val problem = Problem(levels, groups, atoms, edges, constraints)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })

@@ -14,10 +14,16 @@ data class RunConfig(
     val project: File? = null,
     val include: String? = null,
     val freeze: List<String> = emptyList(),
+    /** Classes that stay where they are, such as the API another project takes as an artifact. */
+    val pin: List<String> = emptyList(),
     val depth: Depth = Depth.MODULE,
     val maxMoves: Int = 50,
     /** Drop the references of classes generated for others, such as Micronaut's wrappers (not lambdas). */
     val skipGenerated: Boolean = true,
+    /** Save the moves every this many moves, so `--resume` can continue an interrupted run; 0 never. */
+    val checkpointEvery: Int = 1,
+    /** Recompute the cost from scratch every this many moves and stop on drift; 0 never. */
+    val verifyEvery: Int = 10,
     val cost: StructureCost = StructureCost(),
 ) {
     /** Every setting, one `key = value` per line, in the file's own format. */
@@ -25,9 +31,12 @@ data class RunConfig(
         project?.let { add("project = ${it.path.replace(File.separatorChar, '/')}") }
         include?.let { add("include = $it") }
         add("freeze = ${freeze.joinToString(",")}")
+        add("pin = ${pin.joinToString(",")}")
         add("depth = ${depth.name.lowercase()}")
         add("maxMoves = $maxMoves")
         add("skipGenerated = $skipGenerated")
+        add("checkpointEvery = $checkpointEvery")
+        add("verifyEvery = $verifyEvery")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -46,9 +55,13 @@ data class RunConfig(
             "modularityBase", "resolution", "resolutionBase",
         ).map { "cost.$it" }
 
+        private fun list(text: String?) = text?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+
         fun load(file: File): RunConfig {
             val properties = Properties().apply { file.reader().use(::load) }
-            val known = setOf("project", "include", "freeze", "depth", "maxMoves", "skipGenerated") + COST_KEYS
+            val known = setOf(
+                "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
+            ) + COST_KEYS
             val unknown = properties.stringPropertyNames() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
@@ -59,10 +72,13 @@ data class RunConfig(
             return RunConfig(
                 project = text("project")?.let { File(file.absoluteFile.parentFile, it).normalize() },
                 include = text("include"),
-                freeze = text("freeze")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+                freeze = list(text("freeze")),
+                pin = list(text("pin")),
                 depth = text("depth")?.let { Depth.valueOf(it.uppercase()) } ?: Depth.MODULE,
                 maxMoves = text("maxMoves")?.toInt() ?: 50,
                 skipGenerated = text("skipGenerated")?.toBooleanStrict() ?: true,
+                checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
+                verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 cost = StructureCost(
                     levelBase = number("cost.levelBase", defaults.levelBase),
                     sizeBase = number("cost.sizeBase", defaults.sizeBase),

@@ -262,6 +262,22 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   and only a data-flow analysis of where the `invokedynamic` result goes tells it apart. With classes as atoms all of
   them stay in their class; with methods as atoms, an escaping lambda is a movable unit and a chain lambda is not.
 
+## Ideas from the first real runs (2026-12-06, not yet designed)
+
+- **API modules isolate implementations.** A `*-api` module exists so clients don't see the implementation; moving
+  classes out of it (R001: `svc.api` classes from `:svc-api` to `:lib-vendorc`) breaks that intent, which the cost
+  doesn't know. Needs a rule for such modules (Q29).
+- **Rebuild cost.** A class that changes often, inside a module many others depend on, recompiles most of the
+  project on every change (the user on `:lib-rules`: concrete clients next to the shared DSL). A term weighing each
+  class's change frequency (git history) by the modules depending on it, transitively, would reward splitting
+  volatile code out (Q30).
+- **Duplication instead of a dependency.** Sometimes a dependency is incidental and situational, and the right move
+  is to copy a class rather than depend on it, as DTOs are made to keep database infrastructure out of a client. A
+  `Duplicate(atom, into)` move: the copy takes the edges of the users in `into`, the original keeps the rest; it pays
+  a node and a maintenance cost (Q31).
+- **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
+  artifact (R002).
+
 ## Compared with coupling and cohesion metrics
 
 | Metric (where) | What it counts | In this model |

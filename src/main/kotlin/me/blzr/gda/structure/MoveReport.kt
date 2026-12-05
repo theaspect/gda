@@ -1,0 +1,178 @@
+package me.blzr.gda.structure
+
+import me.blzr.gda.optimize.CostFunction
+import me.blzr.gda.optimize.Layout
+import me.blzr.gda.optimize.Problem
+import me.blzr.gda.optimize.Result
+import me.blzr.gda.optimize.ScoredMove
+import java.util.Locale
+
+/**
+ * A Markdown report explaining each recommended move: the classes it moves, the cost terms it changes, how strongly
+ * the moved classes are tied to each module and to which classes, and which module dependencies appear or vanish.
+ * Built by replaying the moves on a fresh layout, so the search itself pays nothing for it.
+ */
+object MoveReport {
+    private const val PARTNERS = 10
+
+    fun build(
+        title: String,
+        configuration: List<String>,
+        problem: Problem,
+        cost: CostFunction,
+        result: Result,
+        moduleLevel: Int,
+    ): String = buildString {
+        appendLine("# $title")
+        appendLine()
+        appendLine("Run configuration:")
+        appendLine()
+        appendLine("```properties")
+        configuration.forEach(::appendLine)
+        appendLine("```")
+        appendLine()
+        appendLine("${problem.atoms.size} classes, ${problem.edges.size} edges. Cost ${number(result.startCost)} → ${number(result.endCost)} in ${result.moves.size} moves.")
+        appendLine("Weights are reference counts from bytecode. A negative delta makes the structure cheaper.")
+        appendLine()
+        appendLine("| # | Moves | From | To | Delta |")
+        appendLine("| --- | --- | --- | --- | --- |")
+
+        val layout = Layout(problem, cost)
+        val sections = mutableListOf<String>()
+        for ((i, move) in result.moves.withIndex()) {
+            val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
+            val before = layout.terms()
+            val arcsBefore = moduleArcs(layout, problem, moduleLevel)
+            val ties = ties(layout, problem, atoms, moduleLevel)
+            val partners = partners(layout, problem, atoms, moduleLevel)
+            layout.apply(move.move)
+            val after = layout.terms()
+            val arcsAfter = moduleArcs(layout, problem, moduleLevel)
+
+            appendLine("| ${i + 1} | ${what(move, atoms)} | ${source(move)} | ${target(move)} | ${number(move.delta)} |")
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter)
+        }
+        appendLine()
+        sections.forEach(::append)
+    }
+
+    private fun section(
+        index: Int,
+        move: ScoredMove,
+        atoms: Set<String>,
+        before: Layout.Terms,
+        after: Layout.Terms,
+        ties: Map<String, Pair<Int, Int>>,
+        partners: List<Partner>,
+        arcsBefore: Map<Pair<String, String>, Int>,
+        arcsAfter: Map<Pair<String, String>, Int>,
+    ) = buildString {
+        appendLine("## ${index}. ${what(move, atoms)}: ${source(move)} → ${target(move)}, delta ${number(move.delta)}")
+        appendLine()
+        appendLine(
+            "Terms: modularity ${signed(after.modularity - before.modularity)}, " +
+                "interface ${signed(after.exposure - before.exposure)}, " +
+                "nodes ${signed(after.node - before.node)}" +
+                (after.edge - before.edge).let { if (it == 0.0) "" else ", edges ${signed(it)}" } + ".",
+        )
+        if (move.removed.isNotEmpty()) appendLine("Emptied and removed: ${move.removed.joinToString()}.")
+        appendLine()
+        appendLine("Ties of the moved classes to each module, before the move (references out of / into them):")
+        appendLine()
+        appendLine("| Module | Out | In |")
+        appendLine("| --- | --- | --- |")
+        for ((module, weights) in ties.entries.sortedByDescending { it.value.first + it.value.second }) {
+            appendLine("| $module | ${weights.first} | ${weights.second} |")
+        }
+        appendLine()
+        appendLine("Strongest partners outside the moved classes:")
+        appendLine()
+        appendLine("| Class | Module | Out | In |")
+        appendLine("| --- | --- | --- | --- |")
+        for (partner in partners.take(PARTNERS)) {
+            appendLine("| ${partner.atom} | ${partner.module} | ${partner.out} | ${partner.`in`} |")
+        }
+        appendLine()
+        val added = arcsAfter.keys - arcsBefore.keys
+        val dropped = arcsBefore.keys - arcsAfter.keys
+        appendLine("Module dependencies: " + listOfNotNull(
+            added.takeIf { it.isNotEmpty() }?.joinToString(prefix = "new ") { "${it.first} → ${it.second} (${arcsAfter[it]})" },
+            dropped.takeIf { it.isNotEmpty() }?.joinToString(prefix = "gone ") { "${it.first} → ${it.second} (${arcsBefore[it]})" },
+        ).ifEmpty { listOf("unchanged") }.joinToString("; ") + ".")
+        appendLine()
+        appendLine("<details><summary>${atoms.size} classes moved</summary>")
+        appendLine()
+        atoms.sorted().forEach { appendLine("- $it") }
+        appendLine()
+        appendLine("</details>")
+        appendLine()
+    }
+
+    private data class Partner(val atom: String, val module: String, val out: Int, val `in`: Int)
+
+    /** Per module: the weight of edges from the moved atoms into it, and from it into them. */
+    private fun ties(layout: Layout, problem: Problem, atoms: Set<String>, moduleLevel: Int): Map<String, Pair<Int, Int>> {
+        val out = mutableMapOf<String, Int>()
+        val `in` = mutableMapOf<String, Int>()
+        for (edge in problem.edges) {
+            val fromInside = edge.from.atom in atoms
+            val toInside = edge.to.atom in atoms
+            if (fromInside == toInside) continue
+            if (fromInside) out.merge(layout.ancestorOf(edge.to.atom, moduleLevel), edge.weight, Int::plus)
+            else `in`.merge(layout.ancestorOf(edge.from.atom, moduleLevel), edge.weight, Int::plus)
+        }
+        return (out.keys + `in`.keys).associateWith { (out[it] ?: 0) to (`in`[it] ?: 0) }
+    }
+
+    private fun partners(layout: Layout, problem: Problem, atoms: Set<String>, moduleLevel: Int): List<Partner> {
+        val out = mutableMapOf<String, Int>()
+        val `in` = mutableMapOf<String, Int>()
+        for (edge in problem.edges) {
+            val fromInside = edge.from.atom in atoms
+            val toInside = edge.to.atom in atoms
+            if (fromInside == toInside) continue
+            if (fromInside) out.merge(edge.to.atom, edge.weight, Int::plus) else `in`.merge(edge.from.atom, edge.weight, Int::plus)
+        }
+        return (out.keys + `in`.keys)
+            .map { Partner(it, layout.ancestorOf(it, moduleLevel), out[it] ?: 0, `in`[it] ?: 0) }
+            .sortedByDescending { it.out + it.`in` }
+    }
+
+    /** Module → module dependencies implied by the class edges, with their weight. */
+    private fun moduleArcs(layout: Layout, problem: Problem, moduleLevel: Int): Map<Pair<String, String>, Int> {
+        val arcs = mutableMapOf<Pair<String, String>, Int>()
+        for (edge in problem.edges) {
+            val from = layout.ancestorOf(edge.from.atom, moduleLevel)
+            val to = layout.ancestorOf(edge.to.atom, moduleLevel)
+            if (from != to) arcs.merge(from to to, edge.weight, Int::plus)
+        }
+        return arcs
+    }
+
+    private fun what(move: ScoredMove, atoms: Set<String>): String {
+        if (move.level > 0) return "package ${move.nodes.single().substringAfter('/')} (${atoms.size} classes)"
+        if (atoms.size == 1) return "`${atoms.single()}`"
+        return "${atoms.size} classes in `${commonPackage(atoms)}`"
+    }
+
+    private fun source(move: ScoredMove) = move.from.values.toSet().joinToString()
+
+    // Not `to`: inside buildString that name resolves to Kotlin's infix `to` on the builder, printing the whole report.
+    private fun target(move: ScoredMove) = if (move.created.isEmpty()) move.to else "new ${move.to}"
+
+    /** The longest package prefix the classes share, with `.*` when they span subpackages. */
+    private fun commonPackage(atoms: Set<String>): String {
+        val packages = atoms.map { it.substringBeforeLast('.', "") }
+        var common = packages.first().split('.')
+        for (pkg in packages) {
+            val parts = pkg.split('.')
+            common = common.zip(parts).takeWhile { (a, b) -> a == b }.map { it.first }
+        }
+        val prefix = common.joinToString(".")
+        return if (packages.all { it == prefix }) prefix else "$prefix.*"
+    }
+
+    private fun number(value: Double) = "%.1f".format(Locale.ROOT, value)
+
+    private fun signed(value: Double) = (if (value >= 0) "+" else "") + number(value)
+}

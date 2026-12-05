@@ -10,10 +10,12 @@ import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.clikt.parameters.types.file
 import com.github.ajalt.clikt.parameters.types.int
 import me.blzr.gda.extractor.DependencyExtractor
+import me.blzr.gda.optimize.Checkpoint
 import me.blzr.gda.optimize.GreedyOptimizer
 import me.blzr.gda.optimize.ScoredMove
 import me.blzr.gda.structure.BytecodeReader
 import me.blzr.gda.structure.Depth
+import me.blzr.gda.structure.MoveReport
 import me.blzr.gda.structure.StructureAdapter
 import me.blzr.gda.structure.StructureCache
 import java.time.LocalTime
@@ -36,6 +38,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         .split(",")
 
     private val maxMoves by option("--max-moves", help = "Stop after this many moves (default 50).").int()
+
+    private val report by option(
+        "--report",
+        help = "Write a Markdown report explaining each move (default: next to --config, as <name>.report.md).",
+    ).file(canBeDir = false)
+
+    private val resume by option("--resume", help = "Continue from the run's checkpoint instead of starting over.").flag()
 
     private val refresh by option("--refresh", help = "Read the project again instead of using the cached read.").flag()
 
@@ -66,16 +75,41 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 progress("cached the read in $cache")
             }
         }
-        val structure = StructureAdapter.problem(projects, bytecode, run.depth, run.freeze.toSet(), run.skipGenerated)
+        val structure = StructureAdapter.problem(
+            projects, bytecode, run.depth, run.freeze.toSet(), run.skipGenerated, run.pin.toSet(),
+        )
         val problem = structure.problem
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +
                 "(${structure.references} references); read in ${clock.elapsedNow()}",
         )
 
-        val result = GreedyOptimizer(maxMoves = run.maxMoves, progress = ::progress).optimize(problem, run.cost)
+        val checkpoint = java.io.File(
+            System.getProperty("user.home"),
+            ".gda/checkpoints/${config?.nameWithoutExtension ?: projectDir.name}.tsv",
+        )
+        val resumed = if (resume && checkpoint.isFile) Checkpoint.load(checkpoint) else emptyList()
+        if (resume && resumed.isEmpty()) progress("no checkpoint at $checkpoint; starting over")
+        val optimizer = GreedyOptimizer(
+            maxMoves = run.maxMoves,
+            progress = ::progress,
+            resumeFrom = resumed,
+            onMove = { moves -> if (run.checkpointEvery > 0 && moves.size % run.checkpointEvery == 0) Checkpoint.save(checkpoint, moves) },
+            verifyEvery = run.verifyEvery,
+        )
+        val result = optimizer.optimize(problem, run.cost)
+        if (run.checkpointEvery > 0) Checkpoint.save(checkpoint, result.moves.map { it.move })
         echo("Cost ${format(result.startCost)} -> ${format(result.endCost)} in ${result.moves.size} moves; total ${clock.elapsedNow()}")
         result.moves.forEachIndexed { i, move -> echo("${i + 1}. ${describe(move, run.depth)}") }
+
+        val reportFile = report ?: config?.let { java.io.File(it.absoluteFile.parentFile, "${it.nameWithoutExtension}.report.md") }
+        if (reportFile != null) {
+            progress("writing the report")
+            val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
+            val title = "Structure report: ${config?.nameWithoutExtension ?: projectDir.name}"
+            reportFile.writeText(MoveReport.build(title, run.describe(), problem, run.cost, result, moduleLevel))
+            echo("Report: $reportFile")
+        }
     }
 
     /** Extracts, compiles and reads [include] and the projects it depends on. Runs the target's build. */
