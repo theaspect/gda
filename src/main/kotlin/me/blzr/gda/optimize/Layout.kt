@@ -183,7 +183,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val coChanges = problem.coChanges?.takeIf { cost.coChange() != 0.0 }
 
     /** Per atom: the atoms it changed with, and how often. */
-    private val coChangedWith: Map<String, List<Pair<String, Int>>> = coChanges?.pairs.orEmpty().entries
+    private val coChangedWith: Map<String, List<Pair<String, Double>>> = coChanges?.pairs.orEmpty().entries
         .flatMap { (pair, commits) -> listOf(pair.first to (pair.second to commits), pair.second to (pair.first to commits)) }
         .groupBy({ it.first }, { it.second })
 
@@ -212,7 +212,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** Commits changing two atoms in different groups at the co-change level. */
-    private var coChangeSplit = 0L
+    private var coChangeSplit = 0.0
 
     /** Adds or removes the split pairs touching [moved], each pair once. */
     private fun countCoChanges(moved: Collection<String>, sign: Int) {
@@ -222,7 +222,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             if (other in inMove && other < atom) continue
             if (other !in atomGroup) continue
             val apart = chain(atomGroup.getValue(atom))[coChanges.level - 1] != chain(atomGroup.getValue(other))[coChanges.level - 1]
-            if (apart) coChangeSplit += sign.toLong() * commits
+            if (apart) coChangeSplit += sign * commits
         }
     }
 
@@ -334,9 +334,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         atomGroup.keys.forEach { countTeams(it, +1) }
         atomGroup.keys.forEach { countFeatures(it, +1) }
         if (coChanges != null) coChangeSplit = coChanges.pairs.entries.sumOf { (pair, commits) ->
-            if (pair.first !in atomGroup || pair.second !in atomGroup) 0L
-            else if (chain(atomGroup.getValue(pair.first))[coChanges.level - 1] != chain(atomGroup.getValue(pair.second))[coChanges.level - 1]) commits.toLong()
-            else 0L
+            if (pair.first !in atomGroup || pair.second !in atomGroup) 0.0
+            else if (chain(atomGroup.getValue(pair.first))[coChanges.level - 1] != chain(atomGroup.getValue(pair.second))[coChanges.level - 1]) commits
+            else 0.0
         }
         atomGroup.keys.forEach { countForbidden(it, +1) }
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
@@ -492,9 +492,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         coChanges?.let { c ->
             result += cost.coChange() * c.pairs.entries.sumOf { (pair, commits) ->
-                if (pair.first !in atomGroup || pair.second !in atomGroup) 0L
-                else if (chain(atomGroup.getValue(pair.first))[c.level - 1] != chain(atomGroup.getValue(pair.second))[c.level - 1]) commits.toLong()
-                else 0L
+                if (pair.first !in atomGroup || pair.second !in atomGroup) 0.0
+                else if (chain(atomGroup.getValue(pair.first))[c.level - 1] != chain(atomGroup.getValue(pair.second))[c.level - 1]) commits
+                else 0.0
             }
         }
         teams?.let { t ->

@@ -111,8 +111,8 @@ object Metrics {
             if (counts.isNotEmpty()) result["taskModules"] = counts.average()
         }
         problem.coChanges?.let { c ->
-            val total = c.pairs.values.sumOf { it.toLong() }
-            val split = c.pairs.entries.filter { (pair, _) -> moduleOf[pair.first] != moduleOf[pair.second] }.sumOf { it.value.toLong() }
+            val total = c.pairs.values.sum()
+            val split = c.pairs.entries.filter { (pair, _) -> moduleOf[pair.first] != moduleOf[pair.second] }.sumOf { it.value }
             if (total > 0) result["coChangeSplitShare"] = 100.0 * split / total
         }
         return result

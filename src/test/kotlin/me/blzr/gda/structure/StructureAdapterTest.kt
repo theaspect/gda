@@ -132,6 +132,16 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `turns files changed together into class pairs, a file pair weighing its commits once`() {
+        val projects = StructureAdapter.selectProjects(build, ":app")
+        val problem = StructureAdapter.problem(
+            projects, bytecode, Depth.MODULE, emptySet(), coChange = mapOf(("app/Service.java" to "core/Repo.java") to 4),
+        ).problem
+
+        assertEquals(mapOf(("app.Service" to "core.Repo") to 4.0), problem.coChanges!!.pairs)
+    }
+
+    @Test
     fun `matches a consumer's classes by name, nested classes, or package`() {
         assertTrue(StructureAdapter.matches("a.b.C", "a.b.*"))
         assertTrue(StructureAdapter.matches("a.b.c.D", "a.b.*"))

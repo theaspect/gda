@@ -414,7 +414,7 @@ class LayoutTest {
         val problem = problem {
             group("m1") { group("p1") { atoms("A") } }
             group("m2") { group("p2") { atoms("B", "C") } }
-        }.copy(coChanges = CoChanges(2, mapOf(("A" to "B") to 3, ("B" to "C") to 5)))
+        }.copy(coChanges = CoChanges(2, mapOf(("A" to "B") to 3.0, ("B" to "C") to 5.0)))
         val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
             coChangeWeight = 10.0))
 
