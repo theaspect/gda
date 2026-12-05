@@ -66,12 +66,32 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         cost.consumerOutside() != 0.0 || cost.consumerForbidden() != 0.0 || cost.draggedBean() != 0.0
 
     /** Per group at the applications' level: its beans (D085). */
-    private val beanCount = HashMap<String, Int>()
+    private val beanCount = HashMap<String, HashMap<String, Int>>()
+
+    /**
+     * Per application: the atoms its own code reaches through class references, from its entry points (or, for a
+     * planned consumer, the classes it takes). References don't change with moves and entry points don't move, so this
+     * is computed once. A bean in it is one the application uses; only the others cost (D085, Q9).
+     */
+    private val usedBy: Map<String, Set<String>> by lazy {
+        val apps = applications ?: return@lazy emptyMap()
+        val next = edges.groupBy({ it.from.atom }, { it.to.atom })
+        apps.groups.associateWith { app ->
+            val own = apps.own(app)
+            val roots = if (app in apps.consumers) problem.externalUses.filter { it.group == app }.map { it.atom }
+            else apps.entryPoints.filter { it in atomGroup && chain(atomGroup.getValue(it))[apps.level - 1] in own }
+            val seen = roots.toHashSet()
+            val queue = ArrayDeque(roots)
+            while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
+            seen
+        }
+    }
 
     private fun countBeans(atom: String, sign: Int) {
         val apps = applications ?: return
         if (atom !in apps.beans) return
-        beanCount.merge(chain(atomGroup.getValue(atom))[apps.level - 1], sign, Int::plus)
+        val group = chain(atomGroup.getValue(atom))[apps.level - 1]
+        for (app in apps.groups) if (atom !in usedBy[app].orEmpty()) beanCount.getOrPut(app) { HashMap() }.merge(group, sign, Int::plus)
     }
 
     private val applications = problem.applications?.takeIf { cost.applicationArc() != 0.0 || closureWeighed() }
@@ -131,7 +151,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 queue += to
                 foreign += counts[to] ?: 0
                 dragged += size.getOrDefault(to, 0)
-                beans += beanCount[to] ?: 0
+                beans += beanCount[app]?.get(to) ?: 0
                 if (app !in apps.consumers) continue
                 if (to in apps.groups) reached++
                 val allowed = apps.consumerModules[app]
@@ -554,7 +574,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     queue += to
                     foreign += counts[to] ?: 0
                     dragged += inside.getValue(to).size
-                    beans += inside.getValue(to).count { it in apps.beans }
+                    beans += inside.getValue(to).count { it in apps.beans && it !in usedBy[app].orEmpty() }
                     if (app !in apps.consumers) continue
                     if (to in apps.groups) reached++
                     val allowed = apps.consumerModules[app]

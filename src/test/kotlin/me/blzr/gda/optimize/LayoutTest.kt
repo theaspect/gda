@@ -390,20 +390,23 @@ class LayoutTest {
     }
 
     @Test
-    fun `charges an application each bean it drags in, on top of each class`() {
-        // app → lib (beans R1, R2 and a plain class P). Moving R1 into app: one bean fewer dragged.
+    fun `charges an application each bean it drags in but never calls`() {
+        // app (entry point A) → lib (beans R1, R2 and a plain class P). A reaches P and R1: R1 is app's own business,
+        // R2 is a foreign bean. Moving R2 into app: no foreign bean dragged; moving R1 changes nothing.
         val problem = problem {
             group("app") { group("pa") { atoms("A") } }
             group("lib") { group("pl") { atoms("R1", "R2", "P") } }
             edge("A", "P")
-        }.copy(applications = Applications(2, setOf("app"), beans = setOf("R1", "R2")))
+            edge("P", "R1")
+        }.copy(applications = Applications(2, setOf("app"), entryPoints = setOf("A"), beans = setOf("R1", "R2")))
         val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
             draggedBeanWeight = 10.0))
 
-        assertEquals(20.0, layout.total)
+        assertEquals(10.0, layout.total)
         assertEquals(layout.costFromScratch(), layout.total)
-        assertEquals(-10.0, layout.delta(Relocate.atom("R1", "pa")))
-        layout.apply(Relocate.atom("R1", "pa"))
+        assertEquals(0.0, layout.delta(Relocate.atom("R1", "pa")))
+        assertEquals(-10.0, layout.delta(Relocate.atom("R2", "pa")))
+        layout.apply(Relocate.atom("R2", "pa"))
         assertEquals(layout.costFromScratch(), layout.total)
     }
 
