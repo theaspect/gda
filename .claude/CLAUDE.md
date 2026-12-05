@@ -66,6 +66,10 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
    - Use `--max-moves 0 --report <other file>` for a quick look at the start alone.
 3. **Assess with an agent.** Spawn a subagent with the target's context: read-only on the target, git-ignored files
    only.
+   - The report's *Triage* line lists the moves still to assess; moves judged before on the same sources carry
+     their verdict (`cached from R0NN → F001`). The agent assesses only the listed ones. Afterwards,
+     `gda analyze assessments <report>` records its verdicts in `runs/assessments.tsv`, so the next run skips them
+     (D072).
    - It judges every move Agree/Partly/Disagree with reasons, writes its verdict under each move in the report, and
      adds findings.
    - Verify its tallies yourself (grep the verdict lines' first word); don't relay them unchecked.
@@ -81,7 +85,9 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
    - Measure before deciding: count what an option would carry (Q48) rather than argue it.
    - When greedy single moves miss a gain that only a joint move reaches, add a move generator (`ConsumerMoves`).
    - New signals and queued work live in the [plan](specs/10-product/20-PLAN.md), ordered by simplicity × value;
-     an idea from a conversation goes there, and a done item moves to its *Done* table.
+     an idea from a conversation goes there with an **expected** effort (S/M/L) and value (high/medium/low) and why.
+     When done, the item gets its **actual** effort and value (measured on a run) and an **S** journal entry
+     comparing the two, then moves to *Done*.
 
 **Facts about a target come from its sources, read-only**: `git grep`, `git log`, `git shortlog`, reading files.
 Never run another project's build (Safety). A sibling project is compared from its sources (`Copies`), not built. A

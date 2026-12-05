@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | A file of judged recommendations, indexed with the findings, so agents skip moves already triaged | yes | D072 |
+| — | Each plan idea gets an estimate (simplicity, value) and, when done, the actual; both in the journal | yes | the plan; S entries |
 | Q52 | Which new signals, in what order? | by simplicity × value; the git ideas and CI history (GitHub access exists) into a plan file | [20-PLAN](../10-product/20-PLAN.md); D071 first |
 | Q51 | What to do next (assessments, quality fixes, capabilities, practice)? | by simplicity × value; measure a finding in a detached worktree of the target (allowed: no branch); defer the framework-migration study | the plan |
 | — | Capture the work patterns (run, agent assessment, registration, conclusions) in CLAUDE.md | yes | CLAUDE.md |

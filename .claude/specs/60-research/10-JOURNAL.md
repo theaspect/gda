@@ -47,6 +47,40 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S001: change coupling, expected and actual (2026-12-06)
+
+**S entries** compare a plan item's estimate with what it turned out to be ([plan](../10-product/20-PLAN.md)).
+
+**Expected** (written before the work): effort **S** (it reuses the git log already read; one term like team
+ownership); value **high** (it finds coupling the references don't show, so it should change recommendations).
+
+**Setup.** D071: commits touching each pair of main source files, commits over 20 files skipped, pairs under 2
+dropped; `coChangeWeight` 10 per commit of a pair split between modules (guessed: a pair changed together 20 times in
+180 days costs 200 split). R021: R020 (the private build, rc as it is today) plus the weight.
+
+**Facts.**
+
+- Effort: about 200 lines with tests (history parser, model, incremental term, adapter, config, metric); every test
+  passed on the first run.
+- 2771 pairs of source files changed together at least twice in 180 days.
+- **47.5 % of the joint commits of class pairs span two modules** (metric `coChangeSplitShare`).
+- R021 against R020: 8 of 20 moves differ. The term holds back six package moves from an application into a vendor
+  module that R016's assessment agreed with (those classes change together with the application's), and proposes
+  instead a whole shared module folded into another (39 classes), two classes into an application, and five
+  smaller moves.
+- After R021's moves: `coChangeSplitShare` 47.5 → 46.8 %, `moduleArcs` 137 → 142, `vendorMisplaced` 690 → 650,
+  `teamForeignShare` 36.1 → 35.0 %.
+
+**Conclusions.**
+
+- Effort: as expected (S).
+- Value: **not yet known**. The term changes the recommendations a lot, but partly against moves an assessment
+  agreed with. Either the coupling is real (the vendor classes shouldn't move away from the application until their
+  joint changes stop), or weight 10 is too strong next to the structure terms. An agent assessment of R021 decides
+  (plan Q1).
+- Half of all joint changes crossing a module bound is itself a finding about the build: a metric worth tracking per
+  pull request.
+
 ## R018–R020: a consumer kept to its published, loadable modules; its copies merged (2026-12-06)
 
 **Setup.** The private build. A sibling service as a consumer (D065) limited to its five published modules
