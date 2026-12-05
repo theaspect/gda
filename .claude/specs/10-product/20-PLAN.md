@@ -61,7 +61,7 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| C1 | **Real test time per module**: job and step durations, test-report artifacts | A rerun suite costs its seconds, not 1: an 11-minute suite and a 5-second one differ | The rebuild cost and `suitesPerChange` in CI minutes | M / high: a new reader and a mapping from jobs to modules; makes the rebuild cost honest |
+| C1 | **Real test time per module**: job and step durations, test-report artifacts | A rerun suite costs its seconds, not 1: an 11-minute suite and a 5-second one differ | The rebuild cost and `suitesPerChange` in CI minutes | M / high. **Waiting on data:** the real CI logs show each module's test outcome (from cache, run, no source) but not its time; the job summary lists only the 20 slowest specs; full reports are uploaded only on failure. A one-step CI change would publish seconds per module (a private finding) |
 | C3 | **Flaky and failing tests** over the run history | Unreliable suites | Ranks findings; a risk next to moves touching them | M / medium: needs test reports per run |
 
 (Local `build/test-results` of a developer's checkout hold partial runs only: not a source for C1.)
@@ -104,7 +104,7 @@ target (CLAUDE.md, Safety).
 | Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual S / high (S005) |
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
 | Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium → done (D085); actual: next run |
-| Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting |
+| Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 
 ## Next: capabilities
 
