@@ -8,6 +8,12 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q32 | Run R002 (R001 with the sibling project's classes in the shared library pinned) next? | open | |
+| Q31 | A `Duplicate` move (copy a class where the dependency is incidental, as DTOs)? | open | 20-STRUCTURE-COST "Ideas" |
+| Q30 | A rebuild-cost term (git change frequency × dependent modules)? | open | 20-STRUCTURE-COST "Ideas" |
+| Q29 | How to treat `*-api` modules: freeze, or only forbid moving classes out? | open | 20-STRUCTURE-COST "Ideas" |
+| Q28 | Next: package depth, declared dependencies, or tune the cost after Q27? | wait for Q27 | |
+| Q27 | Do R001's moves make sense? | needs more detail: a report file | `runs/R001-…report.md` |
 | Q26 | Which trusted multi-module project to test on? | the target project, only `:svc` and its dependencies | `runs/R001` in the journal; the target project trusted (CLAUDE.md) |
 | Q25 | CLI `gda analyze optimize --depth module\|package`? | yes | `OptimizeCommand` |
 | Q24 | First adapter version: the project's own classes only, external edges dropped? | yes | `StructureAdapter` |
