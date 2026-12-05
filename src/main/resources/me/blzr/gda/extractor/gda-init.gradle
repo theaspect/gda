@@ -1,0 +1,85 @@
+// Init script injected by gda through the Tooling API. It registers a model builder in every project; gda's
+// BuildAction requests it as java.util.Map and gets the project's resolved dependency graphs back.
+//
+// The result per project, built from serializable JDK types only:
+//   configurations: { name: { direct: [id], edges: { id: [id] } } }
+//   failures:       { name: message }
+// An id is "module:<group>:<name>:<version>" or "project:<path>".
+// The project property gda.configurations (comma-separated) limits which configurations are resolved.
+
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.tooling.provider.model.ToolingModelBuilder
+import org.gradle.tooling.provider.model.ToolingModelBuilderRegistry
+
+import javax.inject.Inject
+
+gradle.allprojects { project ->
+    project.plugins.apply(GdaModelPlugin)
+}
+
+class GdaModelPlugin implements Plugin<Project> {
+    private final ToolingModelBuilderRegistry registry
+
+    @Inject
+    GdaModelPlugin(ToolingModelBuilderRegistry registry) {
+        this.registry = registry
+    }
+
+    void apply(Project project) {
+        registry.register(new GdaModelBuilder())
+    }
+}
+
+class GdaModelBuilder implements ToolingModelBuilder {
+    boolean canBuild(String modelName) {
+        modelName == 'java.util.Map'
+    }
+
+    Object buildAll(String modelName, Project project) {
+        def wanted = (project.findProperty('gda.configurations') ?: '').toString().split(',').findAll { it } as Set
+        def selected = project.configurations.findAll { it.canBeResolved && (wanted.isEmpty() || it.name in wanted) }
+
+        def configurations = [:]
+        def failures = [:]
+        selected.each { config ->
+            try {
+                configurations[config.name] = graphOf(config.incoming.resolutionResult.root)
+            } catch (Exception e) {
+                failures[config.name] = e.message ?: e.class.name
+            }
+        }
+        [configurations: configurations, failures: failures]
+    }
+
+    // Breadth-first walk with a visited set: full transitive depth, each component once, cycles terminate.
+    private static Map graphOf(ResolvedComponentResult root) {
+        def direct = selectedOf(root)
+        def edges = [:]
+        def queue = new ArrayDeque<ResolvedComponentResult>(direct)
+        while (!queue.isEmpty()) {
+            def component = queue.poll()
+            def id = idOf(component)
+            if (id == null || edges.containsKey(id)) continue
+
+            def children = selectedOf(component)
+            edges[id] = children.collect { idOf(it) }.findAll { it != null }.unique()
+            queue.addAll(children)
+        }
+        [direct: direct.collect { idOf(it) }.findAll { it != null }.unique(), edges: edges]
+    }
+
+    private static List<ResolvedComponentResult> selectedOf(ResolvedComponentResult component) {
+        component.dependencies.findAll { it instanceof ResolvedDependencyResult }.collect { it.selected }
+    }
+
+    private static String idOf(ResolvedComponentResult component) {
+        def id = component.id
+        // toString(): a GString hashes differently from a String, which would break the map lookups above.
+        if (id instanceof ModuleComponentIdentifier) return "module:${id.group}:${id.module}:${id.version}".toString()
+        if (id instanceof ProjectComponentIdentifier) return "project:${id.projectPath}".toString()
+        null
+    }
+}

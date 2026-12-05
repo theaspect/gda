@@ -1,0 +1,44 @@
+package me.blzr.gda.model
+
+/** The resolved dependency graphs of every project in a Gradle build. */
+data class BuildModel(
+    val rootName: String,
+    val projects: List<ProjectInfo>,
+)
+
+/**
+ * One Gradle project (`:`, `:app`, ...) and its resolvable configurations.
+ *
+ * [failures] maps each configuration that failed to resolve to the error message.
+ */
+data class ProjectInfo(
+    val path: String,
+    val configurations: List<ConfigurationGraph>,
+    val failures: Map<String, String>,
+)
+
+/**
+ * The resolution result of one configuration, such as `compileClasspath`.
+ *
+ * [direct] holds the declared dependencies. [edges] maps every resolved component to the components it depends on,
+ * so the graph keeps its full transitive depth and any cycles.
+ */
+data class ConfigurationGraph(
+    val name: String,
+    val direct: List<Component>,
+    val edges: Map<Component, List<Component>>,
+) {
+    /** Every component reachable from [direct], each once. */
+    val all: Set<Component> get() = edges.keys + direct
+}
+
+/** A node in a resolution graph: an external module or another project of the same build. */
+sealed interface Component {
+    data class External(val group: String, val name: String, val version: String) : Component {
+        override fun toString() = "$group:$name:$version"
+    }
+
+    data class Project(val path: String) : Component {
+        override fun toString() = "project $path"
+    }
+}

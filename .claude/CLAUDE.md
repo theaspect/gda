@@ -1,0 +1,53 @@
+# gda - Development Guide
+
+## What This Is
+
+gda (Gradle dependency analyzer) is a Kotlin CLI that points at a Gradle multi-module project and extracts its
+resolved dependency graph (declared and transitive, per configuration) through the Gradle Tooling API, without
+changing any file of that project. It renders the graph as a tree, exports it as JSON and Graphviz DOT, and
+recommends dependency changes from bytecode analysis.
+
+**Stack**: Kotlin 2.5, Gradle 9.9 (Kotlin DSL), Clikt (`clikt-core`), Gradle Tooling API, JUnit 6. Single module,
+package `me.blzr.gda`.
+
+**Platform**: Windows. Use the syntax of the shell you're in: in Git Bash `./gradlew`, in PowerShell `.\gradlew`.
+
+```bash
+./gradlew test                                   # all tests (the extractor tests run Gradle on a fixture)
+./gradlew run --args="analyze -p <dir> tree"     # the CLI against a project
+./gradlew installDist                            # build/install/gda/bin/gda
+```
+
+## Specs Are the Source of Truth
+
+`.claude/specs/` holds the requirements, the architecture and the decisions ([CONTENTS](specs/CONTENTS.md)). Never
+guess on an unclear or incomplete spec: stop, ask with a concrete example, update the spec, then implement. Keep specs
+accurate as you go.
+
+When documenting a decision, lead with the rationale and name the rejected alternative, in one terse *Why* line. The
+code shows what; only the spec keeps why.
+
+## Safety
+
+**Analyzing a project runs its build scripts** in a Gradle daemon. Run gda only against projects you trust: this
+repository and its fixtures.
+
+## Dependencies
+
+Every dependency, plugin, tool or download needs the user's yes first, with a trust analysis (global CLAUDE.md §New
+dependencies). Approved ranges: [ALLOWLIST.md](ALLOWLIST.md); a new yes is recorded there and in
+`~/.claude/ALLOWLIST.md`. The Gradle wrapper pins `distributionSha256Sum`: a Gradle upgrade changes it too.
+
+## Version Control
+
+- **Never run git commands that change state**: no `commit`, `branch`, `rebase`, `push`, `merge`. Read-only
+  inspection (`git status`, `git diff`, `git log`) is fine; staging is allowed when the staging area is empty.
+- When a logical unit of work is done, say it's a good checkpoint and give a recommended commit message in a fenced
+  block: imperative subject under ~72 chars, optionally a blank line and a short body saying *why*.
+
+## Code
+
+- Keep the daemon side and the client side in step: `src/main/resources/.../gda-init.gradle` documents the raw map
+  shapes that `DependencyExtractor.kt` parses. Change both together.
+- Test against fixtures in `src/test/resources/fixtures/`, never against a mock of Gradle: a fixture is a small real
+  build whose expected graph is known ([30-testing](specs/30-testing/10-FIXTURES.md)).

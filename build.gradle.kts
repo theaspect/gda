@@ -1,0 +1,43 @@
+// Versions and their trust analyses: .claude/ALLOWLIST.md
+plugins {
+    kotlin("jvm") version "2.5.0"
+    application
+}
+
+group = "me.blzr.gda"
+version = "0.1.0"
+
+kotlin {
+    jvmToolchain(21)
+}
+
+repositories {
+    mavenCentral()
+    // The Tooling API is not on Maven Central; take only it from Gradle's repository.
+    exclusiveContent {
+        forRepository {
+            maven("https://repo.gradle.org/gradle/libs-releases")
+        }
+        filter {
+            includeModule("org.gradle", "gradle-tooling-api")
+        }
+    }
+}
+
+dependencies {
+    implementation("com.github.ajalt.clikt:clikt-core:5.2.1")
+    implementation("org.gradle:gradle-tooling-api:9.9.2")
+
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+application {
+    applicationName = "gda"
+    mainClass = "me.blzr.gda.cli.MainKt"
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

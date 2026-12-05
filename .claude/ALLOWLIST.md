@@ -1,0 +1,70 @@
+# Allowlist: third-party tools, plugins and packages
+
+Approved items for this project, each with a version range and a dated trust analysis. A version inside the range is
+pre-approved; anything else goes through the global CLAUDE.md §New dependencies first. Inside a range, the version
+actually picked still gets the age check (at least two weeks old) and an [OSV](https://osv.dev) query, for it and for
+everything it resolves to.
+
+| Item | Versions | Scope | Status |
+| --- | --- | --- | --- |
+| [Gradle](#gradle) (the wrapper's distribution) | `[9.9.2, 9.10)` | build | approved 2026-12-05 |
+| [Kotlin JVM plugin](#kotlin-jvm-plugin) | `[2.5.0, 2.6)` | build | approved 2026-12-05, before the two-week rule allowed |
+| [clikt-core](#clikt-core) | `[5.2.1, 5.3)` | build | approved 2026-12-05 |
+| [Gradle Tooling API](#gradle-tooling-api) | `[9.9.2, 9.10)` | build | approved 2026-12-05 |
+| [JUnit Jupiter](#junit-jupiter) (tests only) | `[6.1.3, 6.2)` | build | approved 2026-12-05 |
+
+## Gradle
+
+The distribution the wrapper downloads (`gradle/wrapper/gradle-wrapper.properties`), which runs every build.
+
+**Why 9.9.2:** the newest release at least two weeks old (9.9.3 was 8 days old). It fixes every gradle/gradle advisory
+published up to 2026-11-19, among them GHSA-gqrr-4j89-5267 (the client trusts a project-supplied daemon registry),
+which matters to a tool that opens arbitrary target projects.
+
+**Trust analysis (2026-12-05):** Gradle Inc., https://github.com/gradle/gradle, https://gradle.org/releases. Since
+2009, 19k stars, Apache-2.0. 9.9.2 was built 2026-11-19. OSV: none. GitHub advisories: all fixed in 9.9.2.
+- Distribution SHA-256 (`gradle-9.9.2-bin.zip.sha256` from services.gradle.org):
+  `971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b`, pinned as `distributionSha256Sum`.
+- Wrapper JAR SHA-256 (`gradle-9.9.2-wrapper.jar.sha256`):
+  `621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8`.
+
+## Kotlin JVM plugin
+
+`org.jetbrains.kotlin:kotlin-gradle-plugin`, plugin id `org.jetbrains.kotlin.jvm`.
+
+**Why 2.5.0, the newest release:** an exception to "never the newest", approved by the user. It was 3 days old
+(published 2026-12-02). The newest release past two weeks was 2.4.21 (2026-10-08).
+
+**Trust analysis (2026-12-05):** JetBrains, https://github.com/JetBrains/kotlin,
+https://central.sonatype.com/artifact/org.jetbrains.kotlin/kotlin-gradle-plugin/2.5.0. Since 2012, 54k stars,
+Apache-2.0. Brings `kotlin-stdlib` 2.5.0. OSV: none for the plugin or the stdlib.
+
+## clikt-core
+
+`com.github.ajalt.clikt:clikt-core`: command-line parsing (commands, subcommands, options).
+
+**Why `clikt-core`, not `clikt`:** the full `clikt` artifact adds Mordant 3.1.1 (terminal styling), which brings JNA
+native code. `clikt-core` has the same command and option API with plain-text help.
+
+**Trust analysis (2026-12-05):** AJ Alt, https://github.com/ajalt/clikt,
+https://central.sonatype.com/artifact/com.github.ajalt.clikt/clikt-core. Since 2018, 3k stars, Apache-2.0. 5.2.1
+published 2026-11-18. Pulls in only `kotlin-stdlib` 2.4.21. OSV: none.
+
+## Gradle Tooling API
+
+`org.gradle:gradle-tooling-api`, from `https://repo.gradle.org/gradle/libs-releases` (not on Maven Central). Connects
+to a target Gradle project and runs build actions in its daemon.
+
+**Risk:** analysing a project runs that project's build scripts. Only analyse projects you trust.
+
+**Trust analysis (2026-12-05):** Gradle Inc., as [Gradle](#gradle). 9.9.2 published 2026-11-19, matching the wrapper.
+Pulls in only `slf4j-api` 2.0.17. OSV: none for either.
+
+## JUnit Jupiter
+
+`org.junit.jupiter:junit-jupiter` and `org.junit.platform:junit-platform-launcher`, test scope only.
+
+**Trust analysis (2026-12-05):** JUnit team, https://github.com/junit-team/junit-framework,
+https://central.sonatype.com/artifact/org.junit.jupiter/junit-jupiter/6.1.3. Since 2015, 7k stars, EPL-2.0. 6.1.3
+published 2026-08-07. Pulls in `junit-jupiter-api`, `-params`, `-engine`, `junit-platform-commons` 6.1.3,
+`opentest4j` 1.3.0, `apiguardian-api` 1.1.2, `jspecify` 1.0.0. OSV: none for any of them.
