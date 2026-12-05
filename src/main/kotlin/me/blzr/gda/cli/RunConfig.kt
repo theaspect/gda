@@ -77,6 +77,7 @@ data class RunConfig(
         add("cost.crossingArcWeight = ${cost.crossingArcWeight}")
         add("cost.applicationArcWeight = ${cost.applicationArcWeight}")
         add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
+        add("cost.draggedWeight = ${cost.draggedWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -84,7 +85,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -156,6 +157,7 @@ data class RunConfig(
                     crossingArcWeight = number("cost.crossingArcWeight", defaults.crossingArcWeight),
                     applicationArcWeight = number("cost.applicationArcWeight", defaults.applicationArcWeight),
                     foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
+                    draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

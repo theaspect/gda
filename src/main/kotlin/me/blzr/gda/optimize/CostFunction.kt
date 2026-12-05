@@ -55,6 +55,9 @@ interface CostFunction {
     /** Per entry point an application gets from another group it depends on, transitively ([Applications]). */
     fun foreignEntry(): Double = 0.0
 
+    /** Per atom in the groups an application depends on, transitively, other than its own ([Applications]). */
+    fun dragged(): Double = 0.0
+
     /** Per class in the closure of the external libraries a group needs ([Libraries]). */
     fun library(): Double = 0.0
 
@@ -99,6 +102,8 @@ data class StructureCost(
     val applicationArcWeight: Double = 0.0,
     /** Per foreign entry point (a controller, a scheduler) an application drags into its context. */
     val foreignEntryWeight: Double = 0.0,
+    /** Per class an application drags onto its classpath from the modules it depends on, transitively. */
+    val draggedWeight: Double = 0.0,
     /** Per class of the external libraries a module needs, transitively (D046). */
     val libraryWeight: Double = 0.0,
     /** Per annotation processor a module needs but doesn't declare (D046). */
@@ -125,6 +130,8 @@ data class StructureCost(
     override fun applicationArc() = applicationArcWeight
 
     override fun foreignEntry() = foreignEntryWeight
+
+    override fun dragged() = draggedWeight
 
     override fun library() = libraryWeight
 

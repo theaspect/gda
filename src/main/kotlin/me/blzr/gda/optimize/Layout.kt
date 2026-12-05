@@ -34,7 +34,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** Levels whose dependencies cost something, and per level and arc (from group, to group) its weight. */
     private val arcLevels = (1 until problem.topLevel).filter {
-        cost.dependency(it) != 0.0 || (cost.foreignEntry() != 0.0 && problem.applications?.level == it)
+        cost.dependency(it) != 0.0 ||
+            ((cost.foreignEntry() != 0.0 || cost.dragged() != 0.0) && problem.applications?.level == it)
     }.toSet()
     private val arcWeight = HashMap<Triple<Int, String, String>, Long>()
     private val arcCount = IntArray(problem.topLevel + 1)
@@ -52,25 +53,34 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Bad dependencies between labeled groups: (from, to) → weight, and how many there are. */
     private val badArcWeight = HashMap<Pair<String, String>, Long>()
 
-    private val applications = problem.applications?.takeIf { cost.applicationArc() != 0.0 || cost.foreignEntry() != 0.0 }
+    private val applications = problem.applications?.takeIf {
+        cost.applicationArc() != 0.0 || cost.foreignEntry() != 0.0 || cost.dragged() != 0.0
+    }
 
     /** Dependencies on application groups: (from, to) → weight. */
     private val applicationArcWeight = HashMap<Pair<String, String>, Long>()
 
-    private fun applicationCost() = cost.applicationArc() * applicationArcWeight.size + cost.foreignEntry() * foreignEntries()
+    private fun applicationCost(): Double {
+        val (foreign, dragged) = closures()
+        return cost.applicationArc() * applicationArcWeight.size + cost.foreignEntry() * foreign + cost.dragged() * dragged
+    }
 
     /** Entry points per group at the applications' level; they rarely move (pinned), so recounted only when they do. */
     private var entryCounts: Map<String, Int>? = null
 
-    /** The entry points every application gets from the groups it depends on, transitively, other than its own. */
-    private fun foreignEntries(): Int {
-        val apps = applications ?: return 0
-        if (cost.foreignEntry() == 0.0 || apps.entryPoints.isEmpty()) return 0
+    /**
+     * Over every application's transitive dependencies other than its own groups: the entry points it gets, and the
+     * atoms it drags onto its classpath.
+     */
+    private fun closures(): Pair<Int, Long> {
+        val apps = applications ?: return 0 to 0L
+        if (cost.foreignEntry() == 0.0 && cost.dragged() == 0.0) return 0 to 0L
         val counts = entryCounts ?: apps.entryPoints.filter { it in atomGroup }
             .groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount().also { entryCounts = it }
         val next = HashMap<String, MutableList<String>>()
         for ((key, _) in arcWeight) if (key.first == apps.level) next.getOrPut(key.second) { mutableListOf() } += key.third
-        var total = 0
+        var foreign = 0
+        var dragged = 0L
         for (app in apps.groups) {
             if (app !in level) continue
             val own = apps.own(app)
@@ -78,10 +88,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val queue = ArrayDeque(listOf(app))
             while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                 queue += to
-                if (to !in own) total += counts[to] ?: 0
+                if (to in own) continue
+                foreign += counts[to] ?: 0
+                dragged += size.getOrDefault(to, 0)
             }
         }
-        return total
+        return foreign to dragged
     }
 
     private fun groupLabels(group: String) = labels?.groupLabels?.get(group) ?: createdLabels[group].orEmpty()
@@ -320,16 +332,19 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val counts = apps.entryPoints.filter { it in atomGroup }.groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount()
             val next = moduleArcs.groupBy({ it.first }, { it.second })
             var foreign = 0
+            var dragged = 0L
             for (app in apps.groups.filter { it in level }) {
                 val own = apps.own(app)
                 val seen = mutableSetOf(app)
                 val queue = ArrayDeque(listOf(app))
                 while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                     queue += to
-                    if (to !in own) foreign += counts[to] ?: 0
+                    if (to in own) continue
+                    foreign += counts[to] ?: 0
+                    dragged += inside.getValue(to).size
                 }
             }
-            result += cost.foreignEntry() * foreign
+            result += cost.foreignEntry() * foreign + cost.dragged() * dragged
         }
         if (labels != null) {
             result += cost.misplaced() * atomGroup.keys.count(::isMisplaced)

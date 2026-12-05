@@ -197,6 +197,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges an application for the classes it drags in through its dependencies`() {
+        // app → small (1 class) → big (3 classes): app drags 4 classes. Folding small into big drags the same 4;
+        // folding small into app drags only big's 3.
+        val problem = problem {
+            group("app") { group("pa") { atoms("A") } }
+            group("small") { group("ps") { atoms("S") } }
+            group("big") { group("pb") { atoms("B1", "B2", "B3") } }
+            edge("A", "S")
+            edge("S", "B1")
+        }.copy(applications = Applications(2, setOf("app")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            draggedWeight = 10.0))
+
+        assertEquals(40.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(0.0, layout.delta(Relocate.atom("S", "pb")))
+        assertEquals(-10.0, layout.delta(Relocate.atom("S", "pa")))
+    }
+
+    @Test
     fun `charges nothing for an application packaging another`() {
         // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
         val problem = problem {
