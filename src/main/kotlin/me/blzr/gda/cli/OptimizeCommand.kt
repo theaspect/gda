@@ -217,6 +217,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 MoveReport.build(
                     title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + withinSection + injectionSection + knowledge + deadSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
+                    me.blzr.gda.structure.RuntimeLookups.find(bytecode),
                 ),
             )
             echo("Report: $reportFile")

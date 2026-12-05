@@ -39,6 +39,7 @@ target (CLAUDE.md, Safety).
 | G3 Knowledge per module (git) | Authors per module; bus factor | S / medium: a risk report, not a move | see S004 | D076, S004 |
 | K2 Constructor dependencies (bytecode) | Classes injecting the most collaborators | S / medium | see S004 | D077, S004 |
 | K6 Copies inside the build | Same source path in several modules | S / medium | see S004 | D077, S004 |
+| K5 Runtime lookups (bytecode) | Classes finding classes or beans at runtime | S / medium | S / low on the real target: 5 bean lookups, no `Class.forName` | D079 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -73,7 +74,6 @@ target (CLAUDE.md, Safety).
 | K1 | **Cohesion inside a class**: which methods share fields and injected beans | God classes whose method groups don't touch each other | Split candidates; the input to M1 | M / high: the reader keeps member references already; unblocks extractions (R018) |
 | K3 | **Public but module-local** | Members and classes only their module uses | Findings: make them `internal`/private | S / medium: many small findings, no move |
 | K4 | **Package cycles inside a module** | Packages that can't move one at a time | A warning on a move; a joint-move generator | S / medium |
-| K5 | **String and reflective lookups** (bean by name, `Class.forName`) | Links the static graph can't see | A risk flag on a move | S / medium: prevents wrong "ready" findings |
 
 ### Schema and configuration
 
