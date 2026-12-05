@@ -178,6 +178,25 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each foreign entry point an application drags in, transitively`() {
+        // app1 → lib → lib2; lib2 holds a controller C. app1 gets C through lib, transitively.
+        val problem = problem {
+            group("app1") { group("p1") { atoms("A") } }
+            group("lib") { group("pl") { atoms("L") } }
+            group("lib2") { group("p2") { atoms("C", "D") } }
+            edge("A", "L")
+            edge("L", "D")
+        }.copy(applications = Applications(2, setOf("app1"), entryPoints = setOf("C")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            foreignEntryWeight = 50.0))
+
+        assertEquals(50.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // D joins L: lib no longer depends on lib2, and app1 no longer drags C in.
+        assertEquals(-50.0, layout.delta(Relocate.atom("D", "pl")))
+    }
+
+    @Test
     fun `charges every atom and non-empty group`() {
         // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
         assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)

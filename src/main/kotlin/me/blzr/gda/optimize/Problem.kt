@@ -35,8 +35,12 @@ sealed interface Constraint {
  * The groups at [level] that are applications (deployables: a service, a CLI, a Lambda): leaves of the dependency
  * graph, which nothing else should depend on. The cost prices every dependency on one, so a library shared by two
  * applications doesn't fold into one of them (R006: `:lib-dump` into the `:admin-svc` app, though `:svc` uses it).
+ *
+ * [entryPoints] are the atoms called from outside (controllers, schedulers, listeners). Wherever they sit, every
+ * application depending on their group, transitively, gets them scanned into its context: the cost prices each such
+ * foreign entry point (the user: a backup endpoint would land in `:svc` with `:lib-dump` folded into `:admin-svc`).
  */
-data class Applications(val level: Int, val groups: Set<String>)
+data class Applications(val level: Int, val groups: Set<String>, val entryPoints: Set<String> = emptySet())
 
 /**
  * Labeled parts, such as vendors, at the groups of [level]; the cost prices crossing them (no ban, Q36). An atom with

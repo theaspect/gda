@@ -23,6 +23,8 @@ data class ProjectInfo(
     val artifacts: Map<String, File> = emptyMap(),
     /** Declared annotation processors (`kapt`, `annotationProcessor`) as `group:name`, when asked for. */
     val processors: Set<String> = emptySet(),
+    /** Whether the project applies the application or war plugin, or Grails: an application that ships. */
+    val deployable: Boolean = false,
 )
 
 /**

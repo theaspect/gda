@@ -32,7 +32,7 @@ data class RunConfig(
     val entry: EntryPoints = EntryPoints(),
     /** Keep entry points (controllers, `main`, Lambda handlers) in their modules. */
     val pinEntryPoints: Boolean = true,
-    /** Modules that are applications (nothing should depend on them); empty: those holding an entry point. */
+    /** Modules that are applications (nothing should depend on them); empty: the deployable projects. */
     val applications: List<String> = emptyList(),
     val cost: StructureCost = StructureCost(),
 ) {
@@ -70,6 +70,7 @@ data class RunConfig(
         add("cost.crossingWeight = ${cost.crossingWeight}")
         add("cost.crossingArcWeight = ${cost.crossingArcWeight}")
         add("cost.applicationArcWeight = ${cost.applicationArcWeight}")
+        add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -77,7 +78,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -146,6 +147,7 @@ data class RunConfig(
                     crossingWeight = number("cost.crossingWeight", defaults.crossingWeight),
                     crossingArcWeight = number("cost.crossingArcWeight", defaults.crossingArcWeight),
                     applicationArcWeight = number("cost.applicationArcWeight", defaults.applicationArcWeight),
+                    foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

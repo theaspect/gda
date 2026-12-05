@@ -68,7 +68,7 @@ object StructureAdapter {
         libraries: StructureCache.LibraryData = StructureCache.LibraryData(),
         /** When given, classes called from outside (controllers, `main`, Lambda handlers) stay in their modules. */
         entryPoints: EntryPoints? = null,
-        /** Modules that are applications; null: those holding an entry point. */
+        /** Modules that are applications; null: the deployable projects (application or war plugin, Grails). */
         applications: Set<String>? = null,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
@@ -179,14 +179,12 @@ object StructureAdapter {
             groupProcessors = projects.associate { it.path to it.processors },
             groupProvides = projects.associate { it.path to it.artifacts.keys },
         )
-        // An application is a module holding an entry point, unless the run lists them.
-        val applicationModules = applications ?: entryPoints?.let { entry ->
-            DeadCode.roots(atoms.keys, bytecode, entry, emptySet()).keys.map { atom ->
-                generateSequence(atoms.getValue(atom)) { id -> groups.first { it.id == id }.parent }
-                    .first { id -> groups.first { it.id == id }.level == moduleLevel }
-            }.toSet()
-        }.orEmpty()
-        val applicationModel = if (applicationModules.isEmpty()) null else Applications(moduleLevel, applicationModules)
+        // An application is what ships (Gradle's application or war plugin, Grails), unless the run lists them; a
+        // library holding a controller is not one, but its entry points count as foreign wherever they're dragged in.
+        val applicationModules = applications ?: projects.filter { it.deployable }.map { it.path }.toSet()
+        val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
+        val applicationModel = if (applicationModules.isEmpty()) null
+        else Applications(moduleLevel, applicationModules, entryAtoms)
         val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
