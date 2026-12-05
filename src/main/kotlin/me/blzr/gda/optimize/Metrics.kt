@@ -21,6 +21,7 @@ object Metrics {
         "contractsMisplaced" to "non-contracts in api modules, contracts outside them",
         "teamForeignShare" to "% of commits to a module by a team other than its main one",
         "coChangeSplitShare" to "% of class pairs' joint commits that span two modules (hidden coupling)",
+        "taskModules" to "modules an average task's commits touch (features cut by module bounds)",
     )
 
     fun compute(layout: Layout, moduleLevel: Int): Map<String, Double> {
@@ -104,6 +105,10 @@ object Metrics {
             val total = sums.values.sumOf { it.values.sum() }
             val foreign = sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0L) }
             if (total > 0) result["teamForeignShare"] = 100.0 * foreign / total
+        }
+        problem.features?.let { f ->
+            val counts = f.tasks.values.map { atoms -> atoms.mapNotNull { moduleOf[it] }.toSet().size }.filter { it > 0 }
+            if (counts.isNotEmpty()) result["taskModules"] = counts.average()
         }
         problem.coChanges?.let { c ->
             val total = c.pairs.values.sumOf { it.toLong() }

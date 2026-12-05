@@ -79,6 +79,9 @@ interface CostFunction {
     /** Per commit changing two atoms in different groups ([CoChanges]). */
     fun coChange(): Double = 0.0
 
+    /** Per group a task touches beyond its first ([Features]). */
+    fun featureScatter(): Double = 0.0
+
     /** Per class in the closure of the external libraries a group needs ([Libraries]). */
     fun library(): Double = 0.0
 
@@ -139,6 +142,8 @@ data class StructureCost(
     val teamWeight: Double = 0.0,
     /** Per commit that changed two classes now in different modules: hidden coupling (D071). */
     val coChangeWeight: Double = 0.0,
+    /** Per module a task's commits touch beyond the first: features cut by module bounds (D073). */
+    val featureScatterWeight: Double = 0.0,
     /** Per class of the external libraries a module needs, transitively (D046). */
     val libraryWeight: Double = 0.0,
     /** Per annotation processor a module needs but doesn't declare (D046). */
@@ -181,6 +186,8 @@ data class StructureCost(
     override fun team() = teamWeight
 
     override fun coChange() = coChangeWeight
+
+    override fun featureScatter() = featureScatterWeight
 
     override fun library() = libraryWeight
 

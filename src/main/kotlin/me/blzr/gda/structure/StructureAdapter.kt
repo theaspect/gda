@@ -17,6 +17,7 @@ import me.blzr.gda.optimize.Level
 import me.blzr.gda.optimize.Member
 import me.blzr.gda.optimize.Problem
 import me.blzr.gda.optimize.CoChanges
+import me.blzr.gda.optimize.Features
 import me.blzr.gda.optimize.Teams
 
 /** How deep the optimizer looks (D037): modules only, or packages inside modules too. Atoms are classes either way. */
@@ -94,6 +95,8 @@ object StructureAdapter {
         ownership: Map<String, Map<String, Int>> = emptyMap(),
         /** Per pair of source files, the commits changing both (D071); empty: no co-change term. */
         coChange: Map<Pair<String, String>, Int> = emptyMap(),
+        /** Per task id, the source files its commits changed (D073); empty: no feature-scatter term. */
+        tasks: Map<String, Set<String>> = emptyMap(),
         /** Planned consumers (D065): another service's name → the classes it will take as a library (`a.B`, `a.b.*`). */
         consumers: Map<String, List<String>> = emptyMap(),
         /** Per consumer: the modules it takes (published); absent: any (D068). */
@@ -299,9 +302,16 @@ object StructureAdapter {
             for (a in left) for (b in right) if (a != b) atomPairs.merge(if (a < b) a to b else b to a, commits, ::maxOf)
         }
         val coChangeModel = if (atomPairs.isEmpty()) null else CoChanges(moduleLevel, atomPairs)
+        val atomsOfFile = if (tasks.isEmpty()) emptyMap() else atomsOfSource.ifEmpty {
+            bytecode.flatMap { (project, read) ->
+                read.sources.mapNotNull { (cls, source) -> resolve(cls, project)?.takeIf { it in atoms }?.let { source to it } }
+            }.groupBy({ it.first }, { it.second })
+        }
+        val taskAtoms = tasks.mapValues { (_, files) -> files.flatMap { atomsOfFile[it].orEmpty() }.toSet() }.filterValues { it.isNotEmpty() }
+        val featureModel = if (taskAtoms.isEmpty()) null else Features(moduleLevel, taskAtoms)
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
-            changeModel, teamModel, coChangeModel,
+            changeModel, teamModel, coChangeModel, featureModel,
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }

@@ -119,6 +119,38 @@ object CoChange {
     }
 }
 
+/**
+ * Commit subjects with the main source files each commit touched, for signals read from the messages: tasks (D073)
+ * and fixes (D074).
+ */
+object CommitMessages {
+    data class Commit(val subject: String, val files: Set<String>)
+
+    /** Marks each commit's header: `%x01`, as a subject may hold anything printable. */
+    const val COMMIT = '\u0001'
+
+    fun read(projectDir: File, days: Int): List<Commit> = parse(Git.log(projectDir, days, "--name-only", "--format=tformat:%x01%s"))
+
+    fun parse(log: String): List<Commit> = log.split(COMMIT).drop(1).map { chunk ->
+        val lines = chunk.lines()
+        Commit(lines.first().trim(), lines.drop(1).map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull(Git::sourceKey).toSet())
+    }
+
+    /** Per task id found in a subject (by [pattern]), every main source file its commits touched. */
+    fun tasks(commits: List<Commit>, pattern: Regex): Map<String, Set<String>> {
+        val files = HashMap<String, MutableSet<String>>()
+        for (commit in commits) for (id in pattern.findAll(commit.subject).map { it.value }.toSet()) files.getOrPut(id) { HashSet() } += commit.files
+        return files.filterValues { it.isNotEmpty() }
+    }
+
+    /** Per main source file, the commits whose subject matches [pattern] (fixes, reverts). */
+    fun fixes(commits: List<Commit>, pattern: Regex): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        for (commit in commits) if (pattern.containsMatchIn(commit.subject)) for (file in commit.files) counts.merge(file, 1, Int::plus)
+        return counts
+    }
+}
+
 private object Git {
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 

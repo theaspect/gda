@@ -86,6 +86,8 @@ Read from the target's git history, read-only, each run.
 | `team.<name> = author,…` | none | A team and its people, by name or email, **every identity of each person**. Commits by anyone in no team (a manager, a bot) don't count (D064, D066). |
 | `coChangeMaxFiles` | 20 | Commits touching more files say nothing about coupling (renames, reformats, upgrades) and are skipped (D071). |
 | `coChangeMin` | 2 | Pairs changed together fewer times are noise (D071). |
+| `taskPattern` | `[A-Z][A-Z0-9]+-\d+` | A task id in a commit subject (`ABC-123`). Commits with the same id are one feature (D073). |
+| `fixPattern` | `(?i)(fix(es\|ed)?\|bug\|hotfix\|revert)` | A commit subject that marks a fix. The report shows each move's fix commits as a risk (D074). |
 
 ## 7. Planned consumers
 
@@ -131,7 +133,8 @@ A8 in the journal).
 | `libraryWeight`, `processorWeight` | the size of libraries a module would have to add; a missing annotation processor (D046, D052) | 0.05: a 5000-class library costs 250; 500 |
 | `rebuildWeight` | each change of a class × the test suites it reruns (D062) | depends on the history window: compare the term with the others in one report |
 | `teamWeight` | each commit to a module by a team other than its main one (D064) | 20: a class another team changed 10 times earns 200 by moving to its team's module |
-| `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 10: a pair changed together 20 times costs 200 split |
+| `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 2: at 10 it held back moves judged right (journal R021, R022) |
+| `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `consumerApplicationWeight` | each application on a consumer's classpath (D067) | 1 000 000: prohibitive, short of a ban |
 | `consumerOutsideWeight` | each class a consumer reaches outside its published modules | 20 |
 | `consumerForbiddenWeight` | each class a consumer reaches that it can't load | 50 |
