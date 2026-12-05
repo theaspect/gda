@@ -37,7 +37,7 @@ object NoHistory : ChangeMetric {
 object CommitCount : ChangeMetric {
     override val name = "commits"
 
-    override fun read(projectDir: File, days: Int) = count(Git.log(projectDir, days, "--name-only", "--format=@"))
+    override fun read(projectDir: File, days: Int) = count(Git.log(projectDir, days, "--name-only", "--format=tformat:@"))
 
     /** Counts the commits touching each main source file in `git log --name-only --format=@` output. */
     fun count(log: String): Map<String, Int> {

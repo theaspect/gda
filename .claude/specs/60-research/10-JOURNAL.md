@@ -22,6 +22,31 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## H001: does the history window matter? (2026-12-06)
+
+**Question** (the user). Does 30, 90, 180 or 365 days of git history change which modules count as often changed?
+And do commits and churn agree?
+
+**Setup.** The private build's git history (about 2 000 commits in 90 days, anonymized): per module, the commits
+touching its main sources and the lines added and removed, for each window; Spearman rank correlation of the
+modules between windows and between metrics. A scratch script; the same numbers the `commits` and `churn` metrics
+give.
+
+**Facts.**
+
+- Commits: module rankings correlate 0.96–1.00 between any two windows; the top four modules are the same in all.
+- Churn against commits, same window: 0.94 at 30 days, 0.86–0.88 at 90 to 365. From 90 days on, churn ranks
+  regenerated client modules first (a regeneration rewrites tens of thousands of lines no one edits by hand).
+- The first run of this script found that `git log --format=@` is invalid (git takes a lone word for a named
+  format); gda's commit metric had the same bug, unseen by its parser tests. Fixed (`tformat:@`) and covered by a test
+  reading gda's own history through git.
+
+**Conclusions.**
+
+1. **The window hardly matters for commits**; 90 days is a safe default, 30 already tells the same story.
+2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
+3. **Parsers need one test against the real tool**, not only prepared text.
+
 ## R015, R016: unplaceable classes pinned, tests read, api modules kept to contracts (2026-12-06)
 
 **Setup.** The private build (anonymized). R015: R014 plus unplaceable classes pinned (D060), one vendor arc per

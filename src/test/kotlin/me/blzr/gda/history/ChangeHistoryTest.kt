@@ -29,6 +29,18 @@ class ChangeHistoryTest {
         assertEquals(mapOf("com/x/Foo.kt" to 15, "com/y/Bar.java" to 10), LineChurn.count(log))
     }
 
+    /** The parsers above get prepared text; this runs real git, which caught an invalid `--format` once. */
+    @Test
+    fun `reads gda's own history through git`() {
+        val repository = java.io.File(".").absoluteFile
+
+        val commits = CommitCount.read(repository, 3650)
+        val churn = LineChurn.read(repository, 3650)
+
+        assertEquals(true, (commits["me/blzr/gda/optimize/Layout.kt"] ?: 0) > 0)
+        assertEquals(true, (churn["me/blzr/gda/optimize/Layout.kt"] ?: 0) > 0)
+    }
+
     @Test
     fun `finds a metric by name, and none is off`() {
         assertEquals(LineChurn, ChangeMetrics.named("churn"))
