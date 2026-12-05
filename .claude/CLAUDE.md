@@ -35,6 +35,10 @@ newest on top, so its head is enough to read.
 model gets an entry with its setup, the facts it printed and the conclusions drawn, kept apart. Record a guessed
 parameter as an unchecked assumption, not as a fact.
 
+**Keep the logs current as you go**, in the same commit as the work: a decision → `10-DECISIONS.md`; a question and
+its answer → `20-QUESTIONS.md`; an experiment or run → the journal (anonymized for real projects). Never let them
+lag behind the code.
+
 When documenting a decision, lead with the rationale and name the rejected alternative, in one terse *Why* line. The
 code shows what; only the spec keeps why.
 

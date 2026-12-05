@@ -312,6 +312,19 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
 - **A parallel search** (the user, Q40, for later). Each step's candidates are evaluated independently, so they
   split across cores: one `Layout` copy per thread (a delta mutates and restores its layout), the best move applied
   to every copy afterwards. Close to linear in cores; R006–R007 take 6–10 s a move on one.
+- **Terms for real builds** (D047–D058), all off by default (0) and set per run:
+
+  | Parameter | Prices |
+  | --- | --- |
+  | `misplacedWeight`, `crossingWeight`, `crossingArcWeight` | vendor bounds (D048) |
+  | `dependencyWeight` | each distinct module dependency (D049) |
+  | `libraryWeight`, `processorWeight` | libraries a module would have to add, by size; missing processors (D046, D052) |
+  | `applicationArcWeight` | each dependency on an application (D053) |
+  | `foreignEntryWeight` | each entry point an application drags in from another module (D054) |
+  | `draggedWeight` | each class an application drags onto its classpath (D055) |
+
+  Run settings beside them: `pinEntryPoints`, `applications`, `wraps` (D056), `threads` (D057); tests are read as
+  external uses (D058).
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
   artifact (R002).
 

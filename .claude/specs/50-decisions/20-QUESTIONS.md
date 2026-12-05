@@ -8,10 +8,15 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Back to the project after the history rewrite: what first? | wraps, parallel search, tests, then a run assessed by an agent | D056, D057, D058; R012–R014 |
+| — | Keep private research in the repo folder? | yes, ignored by git, not moved out | `.gitignore`: `60-research/runs/` |
+| — | A dependency on a module with a controller drags it into the application's context: price it? | yes: "a good idea, the idea above entry points" | D054 |
+| — | Applications as leaves nothing depends on; do they cover the api modules? | yes for applications; api modules merging with other libraries is open (Q42) | D053 |
+| — | Weigh libraries by how many a module would have to add? | yes, by size; "half of Spring is not a small dependency" | D046, D052 |
 | — | The repository will be published: keep the target project out of it | rewrite the history, anonymize the journal | CLAUDE.md "Public Repository" |
 | Q42 | Should api modules hold only contracts (interfaces, DTOs), priced when anything else enters or a contract leaves? | only if API modules are detected reliably (name, share of interfaces and DTOs, consumers being other applications) | open |
-| Q41 | Is `:svc-lambda` the Lambda packaging of `:svc`, so its depending on all of `:svc` is intended? | yes: the same service in another runtime | a "wraps" relation between applications, to do |
-| Q40 | Can the search run in parallel, to be faster? | the user: write it down for later | 20-STRUCTURE-COST "Ideas" |
+| Q41 | Is `:svc-lambda` the Lambda packaging of `:svc`, so its depending on all of `:svc` is intended? | yes: the same service in another runtime (an agent confirmed from the target's history: one runtime per Gradle project) | D056 |
+| Q40 | Can the search run in parallel, to be faster? | yes, later; done when the search reached 10–15 s a step | D057 |
 | Q39 | Model build capabilities: a class needing a kapt processor only where the module has it? | yes, priced by how many libraries the module would need, weighted by their size | D046 |
 | — | Vendor bounds: a ban or a weight? (asked again by my mistake: I had built a ban) | a large weight, no bans | `misplacedWeight`, `crossingWeight` |
 | — | Renames (nearly a whole module to a new one)? | most should stay; once most moved, swap if dependencies allow | the swap in `ClusterMoves` |

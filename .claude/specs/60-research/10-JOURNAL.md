@@ -22,6 +22,36 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R012–R014: wrapping, parallel search, dragged classes (2026-12-06)
+
+**Setup.** The same private build as R001–R011 (anonymized). R012 added that the Lambda module wraps the service it
+packages (D056) and ran on 16 threads (D057); R013 added a price per class an application drags in (D055); R014
+fixed the wrapper so it always depends on what it wraps.
+
+**Facts.**
+
+- Speed: a step took 5–7 s on 16 threads, against 10–15 s on one; 20 moves in about 2 minutes. Not 16 times faster:
+  candidate generation and the closure term run on one thread.
+- R012: the move that cut the Lambda module's only code reference to its service (R011's largest) was gone. A move
+  of one auth utility class from a shared library to the domain library removed about 30 module dependencies
+  (−3 037): many modules seemed to depend on the shared library for that one class. The shared dump library now
+  folded into another library instead of an application, for −700 in dependencies.
+- R013: the Lambda move came back (−7 386): the wrapper's dependency on its service exists in the code through one
+  class only, so moving that class looked like it freed the wrapper from dragging the service in. Fixed in R014: a
+  wrapper's closure starts from what it wraps.
+- R014: the largest moves were a service class from a shared library into the one application using it (−10 830),
+  the auth utility (−5 168), and vendor packages moving to their vendor modules; the shared dump library still
+  folded into another library, now at move 19 (−456).
+
+**Conclusions.**
+
+1. **A dependency that exists at runtime, not in the bytecode, needs declaring** (wraps): the optimizer only sees
+   code references, so it will happily cut the one reference that stands for a whole packaging.
+2. **The dragged-classes term and the wrapper fix changed what comes first**: moves that shrink what applications
+   drag in (a service class out of a shared library) now lead.
+3. **Next**: the agent's assessment of R014, against R001 (1/6/13) and R006 (5/8/7); tests read as external uses
+   (D058) in the next run.
+
 ## R001–R011: eleven runs on a private multi-module build, anonymized (2026-12-06)
 
 **Question.** Does the cost recommend moves that someone who knows the code would make?
