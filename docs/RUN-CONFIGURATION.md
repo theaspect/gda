@@ -86,8 +86,8 @@ Read from the target's git history, read-only, each run.
 | `team.<name> = author,…` | none | A team and its people, by name or email, **every identity of each person**. Commits by anyone in no team (a manager, a bot) don't count (D064, D066). |
 | `coChangeMaxFiles` | 20 | Commits touching more files say nothing about coupling (renames, reformats, upgrades) and are skipped (D071). |
 | `coChangeMin` | 2 | Pairs changed together fewer times are noise (D071). |
-| `taskPattern` | `[A-Z][A-Z0-9]+-\d+` | A task id in a commit subject (`ABC-123`). Commits with the same id are one feature (D073). |
-| `fixPattern` | `(?i)(fix(es\|ed)?\|bug\|hotfix\|revert)` | A commit subject that marks a fix. The report shows each move's fix commits as a risk (D074). |
+| `taskPattern` | `\b[A-Z][A-Z0-9]+-\d+\b` | A task id in a commit subject (`ABC-123`). Commits with the same id are one feature (D073). |
+| `fixPattern` | `(?i)\b(fix(es\|ed)?\|bug\|hotfix\|revert)\b` | A commit subject that marks a fix. The report shows each move's fix commits as a risk (D074). |
 
 ## 7. Planned consumers
 
