@@ -7,8 +7,11 @@ import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
+import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.file
 import me.blzr.gda.extractor.DependencyExtractor
+import me.blzr.gda.render.Style
+import me.blzr.gda.render.TreeRenderer
 import java.io.File
 
 /** Options shared by every `analyze` subcommand. */
@@ -41,23 +44,27 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
 class TreeCommand : CoreCliktCommand(name = "tree") {
     private val options by requireObject<AnalyzeOptions>()
 
-    override fun help(context: Context) = "Print the dependency tree of each module."
+    private val color by option("--color", help = "Color the output: auto (an interactive terminal without NO_COLOR), always, never.")
+        .choice("auto", "always", "never")
+        .default("auto")
+
+    override fun help(context: Context) =
+        "Print each project's dependencies as one tree, tagged with the configurations that hold each edge."
 
     override fun run() {
         val build = DependencyExtractor().extract(options.projectDir, options.configurations)
-        echo("Build: ${build.rootName}")
         for (project in build.projects) {
-            echo(project.path)
             for ((name, message) in project.failures) {
-                echo("  ! $name failed to resolve: $message", err = true)
-            }
-            for (graph in project.configurations) {
-                echo("  ${graph.name}: ${graph.direct.size} direct, ${graph.all.size} total")
-                for (component in graph.direct) {
-                    echo("    + $component")
-                }
+                echo("warning: ${project.path} $name failed to resolve: $message", err = true)
             }
         }
+        echo(TreeRenderer(Style(useColor())).render(build), trailingNewline = false)
+    }
+
+    private fun useColor() = when (color) {
+        "always" -> true
+        "never" -> false
+        else -> System.console() != null && System.getenv("NO_COLOR").isNullOrEmpty()
     }
 }
 

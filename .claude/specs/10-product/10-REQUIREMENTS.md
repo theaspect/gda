@@ -11,8 +11,8 @@ The capability contract. Status: **done** (implemented and covered by tests), **
 | R002 | **Tooling API connection.** Connects to the target with `GradleConnector`, using the target's own Gradle wrapper, and changes no file of the target. Per-configuration resolution comes from an injected init script ([D010](../50-decisions/10-DECISIONS.md)). | S02 | done |
 | R003 | **Multi-module model.** Discovers every project of the build (`:`, `:app`, ...) and the dependencies of each, Groovy and Kotlin DSL builds alike. | S02 | done |
 | R004 | **Configuration scope.** All resolvable configurations by default; `--configurations a,b` limits extraction to the named ones, filtered inside the daemon so the others are never resolved. | S02 | done |
-| R005 | **Dependency tree per module.** For each project, its external dependencies as a tree: declared at the top, transitive below, the chain that brings each one in (A → B → C). | S03 | active |
-| R006 | **Terminal output.** The tree in ASCII box-drawing characters, colored where the terminal supports it; a component reached by several paths is marked, cycles are flagged. | S03 | active |
+| R005 | **Dependency tree per project.** One tree per project, merged across its configurations ([D020](../50-decisions/10-DECISIONS.md)): declared dependencies at the top, transitive below, so the chain that brings each one in (A → B → C) reads top-down. Each node is tagged with the configurations holding that edge. | S03 | done |
+| R006 | **Terminal output.** The tree drawn in ASCII (`+---`, `\---`, `\|`), colored when the terminal is interactive (`--color auto\|always\|never`). A subtree already printed is marked `(*)`, a cycle `(cycle)`. | S03 | done |
 | R007 | **JSON export.** The full graph as JSON: projects, configurations, direct dependencies, edges, coordinates. | S04 | active |
 | R008 | **Graphviz DOT export.** The inter-project graph (project → project edges) as DOT. | S04 | active |
 | R009 | **Unused declared dependencies.** A dependency a project declares but its compiled bytecode never references. Bytecode analysis with ASM; reflection-only use can't be seen. | S05 | active |
@@ -27,8 +27,8 @@ The capability contract. Status: **done** (implemented and covered by tests), **
 | --- | --- | --- | --- | --- |
 | S01 | Project scaffold, CLI, test infrastructure | low | — | done |
 | S02 | Tooling API integration, dependency extraction | high | S01 | done |
-| S03 | Dependency tree renderer | medium | S02 | next |
-| S04 | JSON and DOT export | low | S02 | — |
+| S03 | Dependency tree renderer | medium | S02 | done |
+| S04 | JSON and DOT export | low | S02 | next |
 | S05 | Bytecode analysis, recommendation engine | high | S02, S04 | — |
 
 **M001 is complete when:** the CLI runs against a real (non-fixture) multi-module project and prints a valid tree and

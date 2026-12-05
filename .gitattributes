@@ -1,0 +1,5 @@
+# Line endings for the Gradle wrapper scripts: the shell script needs LF everywhere, the batch file CRLF.
+/gradlew        text eol=lf
+*.bat           text eol=crlf
+
+*.jar           binary

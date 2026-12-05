@@ -7,6 +7,7 @@
 | `me.blzr.gda.cli` | Clikt commands: `GdaCommand` (root, `--version`), `AnalyzeCommand` (`--project`, `--configurations`) and its subcommands `tree`, `recommend`, `export` |
 | `me.blzr.gda.model` | The data model, plain data classes with no Gradle types |
 | `me.blzr.gda.extractor` | `DependencyExtractor` and its init script `gda-init.gradle` (a resource) |
+| `me.blzr.gda.render` | `TreeRenderer`: `BuildModel` → text, a pure function tested without Gradle; `Style` for ANSI colors |
 
 ## Data model
 

@@ -11,7 +11,7 @@ changes no file of the analyzed project.
 
 | Command | Status |
 | --- | --- |
-| `gda analyze tree` | Lists each project's configurations and declared dependencies. The full tree view is next. |
+| `gda analyze tree` | Each project's dependencies as one tree, every edge tagged with the configurations that hold it. |
 | `gda analyze export` | Planned: JSON and Graphviz DOT. |
 | `gda analyze recommend` | Planned: unused and undeclared dependencies, from bytecode analysis. |
 
@@ -38,6 +38,18 @@ gda analyze [--project <dir>] [--configurations <a,b,...>] <tree|export|recommen
 - `--project`, `-p`: the root directory of the Gradle build to analyze (default: the current directory).
 - `--configurations`: only these configurations, e.g. `compileClasspath,runtimeClasspath` (default: every resolvable
   one).
+- `tree --color auto|always|never`: color the tree (default `auto`: an interactive terminal without `NO_COLOR`).
+
+```
+:app
++--- com.example:alpha:1.0  [compile, runtime, testCompile, testRuntime]
+|    \--- com.example:beta:1.0  [compile, runtime, testCompile, testRuntime]
+|         \--- com.example:gamma:1.0  [compile, runtime, testCompile, testRuntime]
+\--- project :lib  [compile, runtime, testCompile, testRuntime]
+     \--- com.example:gamma:1.0  [runtime, testRuntime]
+```
+
+`(*)` marks a subtree already printed above, `(cycle)` a dependency that leads back up the path.
 
 ## Documentation
 

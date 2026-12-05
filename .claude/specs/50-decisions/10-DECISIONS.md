@@ -21,5 +21,9 @@ Append-only. To reverse a decision, add a new one that supersedes it and mark th
 | D018 | Fixture metadata | Gradle Module Metadata (`.module`) files only, no jars | The user's choice: Gradle's own format. Resolution needs metadata only, so the fixtures hold no binaries. |
 | D019 | Tool versions | Gradle 9.9.2, Kotlin 2.5.0, Tooling API 9.9.2, `clikt-core` 5.2.1, JUnit 6.1.3 | Greenfield: the newest at least two weeks old; Kotlin 2.5.0 as an approved exception. Analyses in [ALLOWLIST.md](../../ALLOWLIST.md). |
 
+| D020 | Tree layout | One tree per project, merged across configurations; each node tagged with the configurations holding that parent → child edge (`compileClasspath` shown as `compile`) | The user's choice: one compact tree instead of one per configuration. Tags are per edge, not per component, so they stay exact where configurations differ (`:lib` → gamma only at runtime). *Rejected:* one tree per configuration, as `gradle dependencies` prints, which repeats most of the tree for each. |
+| D021 | Repeats and cycles in the tree | `(*)` on a component whose subtree this project's tree already printed (leaves repeat unmarked); `(cycle)` on one already on the current path, including the project itself | Gradle's own convention, so the output reads familiarly, and the tree stays finite. |
+| D022 | Colors | Plain ANSI codes; `--color auto` colors when `System.console()` exists and `NO_COLOR` is unset | No styling library (D013). On a JDK newer than 21, `System.console()` exists even when output is redirected: use `--color never` there. |
+
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
