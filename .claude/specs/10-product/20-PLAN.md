@@ -46,6 +46,7 @@ target (CLAUDE.md, Safety).
 | K1 Cohesion inside a class (bytecode) | Classes whose method groups share nothing (LCOM4) | M / high | S (the reader keeps member references) / see the next run | D082 |
 | C2 What triggers CI | Workflow path filters | S / medium | S, no code / medium: no path filters; CI seeds Gradle's build cache, so unchanged modules' tests come from cache and the rebuild cost holds for CI too | — |
 | B1 Declared vs used project dependencies | From the build files and the main bytecode | M / high | S (build files read directly) / see the next run | D083 |
+| S1 Table ownership (sources) | Each table's entity module and the modules reaching it | M / high | S (sources, no migrations needed) / see the next run | D084 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -81,7 +82,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| S1 | **Table ownership**: migrations ↔ mapped entities ↔ repositories | Which module owns which table; tables several modules write | A weight (a shared table is hidden coupling); compares two services' schemas | M / high: a new reader (migration files, annotations); needed for extractions with data |
 | S2 | **Configuration keys** (`@Value`, `@ConfigurationProperties` ↔ YAML) | Whose setting it is; settings nobody reads | A report section | S / low |
 | S3 | **HTTP contracts** (declarative clients ↔ controllers by path) | Which application calls which over the network | The service graph; DTO compatibility when a contract moves | M / medium |
 
