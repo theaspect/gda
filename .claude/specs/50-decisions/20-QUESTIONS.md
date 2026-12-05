@@ -8,6 +8,11 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q38 | Dead code: list unreachable classes in the report for review first, then a rewarded `Delete` move? | open | 20-STRUCTURE-COST "Ideas" |
+| Q37 | Entry points: by annotations (`@Controller`, `@Scheduled`, `@EventListener`, Lambda handlers, `main`) plus an explicit list? | open (the user: "top-level classes that are entry points are needed") | 20-STRUCTURE-COST "Ideas" |
+| Q36 | Vendor ↔ vendor: a ban or a large penalty? | a penalty | 20-STRUCTURE-COST "Ideas" |
+| Q35 | VendorD, VendorE, VendorF, VendorC, CompanyB: vendors or core? | vendors (stubs or future extensions); VendorC is CompanyA, VendorA → VendorC allowed; CompanyB develops VendorB and VendorE | `runs/R003` |
+| Q34 | Mark vendors by keywords in the run configuration? | yes, with explicit per-class overrides | `Vendors`, `vendor.*` keys |
 | Q33 | How to mark vendor (VendorA, VendorB) modules and classes, and penalize vendor code in core and core depending on vendors? | to design | 20-STRUCTURE-COST "Ideas" |
 | Q32 | Run R002 (R001 with the sibling project's classes in the shared library pinned) next? | open | |
 | Q31 | A `Duplicate` move (copy a class where the dependency is incidental, as DTOs)? | yes | D045 |

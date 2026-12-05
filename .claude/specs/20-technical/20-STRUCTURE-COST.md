@@ -280,6 +280,16 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   shows why: 36 `endpointcheck` classes went to `:lib-vendora-vendoramaps`, their heaviest user, so `:lib-services` and
   `:lib-dump` would depend on a vendor module. Needs a way to mark modules and classes as core or vendor-specific
   (by name, package or configuration) and a term for the wrong direction.
+- **Dead code** (the user, Q37, Q38). Code nothing uses should be found, and deleting it rewarded. Static analysis
+  can't see every use, so: roots (entry points) are classes called from outside our code (Micronaut `@Controller`,
+  `@Scheduled`, `@EventListener`, function beans; AWS Lambda `RequestHandler` implementations; `main` methods;
+  classes other projects take, as the sibling project's; an explicit list in the run configuration for what only runtime shows); a
+  class is reachable through edges from a root, and an implementation is reachable when its interface or superclass
+  is (dynamic dispatch, conservatively); the unreachable are candidates, listed in the report and reviewed before any
+  `Delete` move earns a reward. Reflection, class names in configuration files, Jackson DTOs and Micronaut
+  introspection can hide uses. Needs the bytecode reader to keep annotations.
+- **Vendor boundaries** are reported (R003): vendors by keyword per run, overridable per class, with allowed pairs
+  (`vendora>vendorc`); a penalty, not a ban, for crossing them (Q36), not yet in the cost.
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
   artifact (R002).
 
