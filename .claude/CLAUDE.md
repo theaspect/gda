@@ -67,7 +67,8 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
 3. **Assess with an agent.** Spawn a subagent with the target's context: read-only on the target, git-ignored files
    only.
    - The report's *Triage* line lists the moves still to assess; moves judged before on the same sources carry
-     their verdict (`cached from R0NN → F001`). The agent assesses only the listed ones. Afterwards,
+     their verdict (`cached from R0NN → F001`). The agent assesses only the listed ones, and ends each verdict that
+     became a finding with `Finding: F004.` Afterwards,
      `gda analyze assessments <report>` records its verdicts in `runs/assessments.tsv`, so the next run skips them
      (D072).
    - It judges every move Agree/Partly/Disagree with reasons, writes its verdict under each move in the report, and
