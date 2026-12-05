@@ -16,7 +16,7 @@ class LayoutTest {
     }
 
     private fun cost(sizeBase: Double = 1.0, lambda: Double = 0.0, nodeWeight: Double = 0.0) =
-        ExponentialCost(sizeBase = sizeBase, lambda = lambda, nodeWeight = nodeWeight)
+        ExponentialCost(levelBase = 10.0, sizeBase = sizeBase, lambda = lambda, nodeWeight = nodeWeight)
 
     @Test
     fun `charges each edge by the level of its LCA`() {
@@ -28,6 +28,24 @@ class LayoutTest {
     fun `multiplies by the size factor of the LCA`() {
         // p1 holds 2 atoms: 10 × 2² × 1; the root holds 3: 1000 × 2³ × 3.
         assertEquals(24040.0, Layout(twoModules, cost(sizeBase = 2.0)).total)
+    }
+
+    @Test
+    fun `takes the size of the two groups joined below the LCA, if asked`() {
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") } }
+            group("m2") { group("p2") { atoms("C") } }
+            group("m3") { group("p3") { atoms("D") } }
+            edge("A", "B")
+            edge("A", "C", weight = 3)
+        }
+
+        // By LCA: A → B 10 × 2² = 40; A → C in the root of 4 atoms: 1000 × 2⁴ × 3 = 48 000.
+        assertEquals(48040.0, Layout(problem, cost(sizeBase = 2.0)).total)
+        // Joined: A → B joins two atoms: 40; A → C joins m1 (2) and m2 (1): 1000 × 2³ × 3 = 24 000.
+        val joined = ExponentialCost(levelBase = 10.0, sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0,
+            sizeMeasure = SizeMeasure.JOINED)
+        assertEquals(24040.0, Layout(problem, joined).total)
     }
 
     @Test
@@ -96,6 +114,19 @@ class LayoutTest {
             .problem
         val layout = Layout(problem, ExponentialCost())
         val random = Random(2)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * layout.total)
+        }
+    }
+
+    @Test
+    fun `keeps the incremental joined cost equal to the cost from scratch`() {
+        val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 3)
+            .problem
+        val layout = Layout(problem, ExponentialCost(sizeMeasure = SizeMeasure.JOINED))
+        val random = Random(4)
 
         repeat(300) {
             layout.apply(randomMove(layout, random) ?: return@repeat)

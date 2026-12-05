@@ -1,7 +1,7 @@
 # Research journal
 
 The structure optimizer's cost model is a hypothesis, not a known truth. This journal keeps what was checked, how,
-and what it led to. Append-only: a later entry may correct an earlier one, never rewrite it.
+and what it led to. Newest entry first. Entries are never rewritten: a later entry corrects an earlier one.
 
 Each entry: the question, the setup (reproducible: code and command), the facts observed, the conclusions drawn
 from them, and what stays open. **Facts** are what the run printed; **conclusions** are our reading of them and may
@@ -11,10 +11,80 @@ be wrong.
 
 | # | Assumption | Where it came from | Status |
 | --- | --- | --- | --- |
-| A1 | Level costs 1 / 10 / 100 (`levelBase = 10`) | the user's first guess, "from the top of my head" | contradicted by E002 on synthetic data |
-| A2 | `sizeBase = 1.02` | proposed in conversation as "a small base"; never measured | contradicted by E001, E002 on synthetic data |
+| A1 | Level costs 1 / 10 / 100 (`levelBase = 10`) | the user's first guess, "from the top of my head" | contradicted by E002 on synthetic data; replaced by 2 (D042) |
+| A2 | `sizeBase = 1.02` | proposed in conversation as "a small base"; never measured | contradicted by E001, E002 on synthetic data; replaced by 1.05 (D042) |
 | A3 | `λ = 1`, `nodeWeight = 1` | proposed defaults | little effect in E001; not tuned |
-| A4 | The planted layout (dense packages, one edge between neighbors) is the "right" structure | a human judgment, the premise of the planted-partition test | open: a cost model may legitimately disagree |
+| A4 | The planted layout (dense packages, sparse edges between) is the "right" structure | a human judgment, the premise of the planted-partition test | open; E003 shows the cost disagrees as soon as packages vary in size or talk more |
+| A5 | `levelBase = 2`, `sizeBase = 1.05` | best in E002, on one synthetic generator | holds only for that generator: fails every other shape in E003 |
+| A6 | The LCA's size is the right size for an edge | D023 | the joined size (E004) is worse; the LCA's size makes the root dominate (E005) |
+
+## E003, E004, E005: other shapes, joined size, why 1.2 degrades (2026-12-06)
+
+**Question** (Q17). (a) Does E002's best setting survive other densities and package sizes? (b) Is the size of the
+two groups joined below the LCA (`SizeMeasure.JOINED`) better than the LCA's own size? (c) Why does recovery degrade
+at `sizeBase = 1.2`?
+
+**Setup.** `MergingExperiment`, tests `E003`–`E005`, `./gradlew experiment`. The generator gained two knobs:
+`crossEdges` (edges from each package to others: the first to the next package, the rest to random ones) and
+`sizeSpread` (package sizes 5 ± spread, at least 2). Same base problem, 5 seeds, `λ = 1`, `nodeWeight = 1`.
+
+**Facts.**
+
+E003, LCA size; cells: exact recoveries, end / planted:
+
+| cross edges, spread → levelBase, sizeBase | 2, 1.05 | 2, 1.1 | 3, 1.05 | 10, 1.05 |
+| --- | --- | --- | --- | --- |
+| 1, 0 (E002's shape) | **5/5**, 1.00 | **5/5**, 1.00 | 4/5, 1.00 | 0/5, 0.78 |
+| 1, 3 | 0/5, 0.98 | 0/5, 0.96 | 0/5, 0.92 | 0/5, 0.72 |
+| 3, 0 | 0/5, 0.76 | 0/5, 0.58 | 0/5, 0.51 | 0/5, 0.11 |
+| 3, 3 | 0/5, 0.71 | 0/5, 0.55 | 0/5, 0.48 | 0/5, 0.10 |
+| 5, 0 | 0/5, 0.65 | 0/5, 0.50 | 0/5, 0.40 | 0/5, 0.07 |
+| 5, 3 | 0/5, 0.63 | 0/5, 0.52 | 0/5, 0.42 | 0/5, 0.07 |
+
+With 3 or 5 cross edges the 9 planted packages end as 1.0–6.6 packages in 1–2 modules. A planted package was split
+in 3 of the 120 runs (cross 3 or 5 with spread 3), never with spread 0.
+
+E004, E002's shape; cells: final packages / modules, exact, end / planted:
+
+| levelBase, sizeBase | LCA | JOINED |
+| --- | --- | --- |
+| 2, 1.02 | 8.8 / 3.0, 4/5, 1.00 | 1.0 / 1.0, 0/5, 0.84 |
+| 2, 1.05 | 9.0 / 3.0, 5/5, 1.00 | 3.0 / 3.0, 0/5, 0.94 |
+| 2, 1.1 | 9.0 / 3.0, 5/5, 1.00 | 6.0 / 6.0, 0/5, 0.77 |
+| 2, 1.2 | 8.8 / 3.0, 4/5, 1.00 | 8.0 / 8.0, 2/5, 0.21 |
+| 10, 1.05 | 5.2 / 2.2, 0/5, 0.78 | 4.0 / 4.0, 0/5, 0.90 |
+| 10, 1.2 | 5.2 / 2.6, 0/5, 0.87 | 8.0 / 8.0, 2/5, 0.11 |
+
+(levelBase 3 and 5 follow the same pattern.) With JOINED, the number of modules equals the number of packages
+whenever `sizeBase ≥ 1.05`: every package ends in a module of its own.
+
+E005, `sizeBase = 1.2`, `levelBase` 3 and 5, LCA: of the 10 runs, 6 recovered the planted layout. In every missed
+run the first moves are package moves across modules with deltas of −0.9 M to −8.7 M, against −0.1 k to −10 k for
+the later moves; two runs end at 1.00 of the planted cost with a different layout, two at 0.67–0.68 with 2 modules.
+
+**Conclusions.**
+
+1. **E002's success does not generalize.** As soon as packages vary in size or exchange 3 edges each (against 20
+   inside), no setting recovers the planted layout, and the cost prefers merged layouts by a wide margin (end /
+   planted down to 0.07). The cost, not the search, disagrees with the planted structure: the merged layouts are
+   cheaper. D042's defaults rest on one shape only.
+2. **The joined size trades one degenerate optimum for another.** By LCA size the cost merges; by joined size an
+   edge between two tiny modules is cheap, so it splits every package into its own module. Neither is a fix by
+   itself.
+3. **The root dominates under the LCA size.** Every edge across modules pays `levelBase³ × sizeBase^45`; at 1.2 that
+   is about 10⁵ per unit of weight, so the greedy search first moves whole packages to cut such edges, and can end
+   in another local optimum, or in a merged layout that is genuinely cheaper. This supports the open question
+   "top-level edges dominate" in 20-STRUCTURE-COST; it is a reading of the move logs, not an isolated test.
+4. **The model has no notion of "more edges than expected".** A package with 20 inside edges and 3 outside ones is
+   clearly a module to a human; this cost charges the outside edges by their level and has nothing that rewards the
+   inside density relative to chance.
+
+**Open.**
+
+- A cost relative to a null model, as in Newman's modularity (inside edges against those expected by chance), has
+  no trivial optimum in either direction. Untested.
+- Whether A4 holds for small packages: merging a package of 2 into its neighbor may be what a person would do too.
+- Real projects: everything above is synthetic.
 
 ## E001, E002: does the cost merge planted packages? (2026-12-06)
 
@@ -66,7 +136,8 @@ E002, `nodeWeight = 1`, `λ = 1`:
    `levelBase² × s¹⁵` for the edge between them, merging costs `40 × levelBase × (s¹⁰ − s⁵)` more on the inside
    edges, and at `levelBase = 10` the first wins for every `s` tried. (A derivation consistent with the data, not
    separately tested.)
-4. **The optimizer only merges, never splits**, across all configurations: errors go one way.
+4. **The optimizer only merges, never splits**, across all configurations: errors go one way. (E003 found 3
+   splits in 120 runs on other shapes.)
 5. **`λ` and `nodeWeight` barely matter** on this problem.
 
 **Open.**
@@ -76,5 +147,4 @@ E002, `nodeWeight = 1`, `λ = 1`:
 - Why recovery degrades again at `sizeBase = 1.2` for `levelBase` 3 and 5: unexplored; the root's size factor
   (`s^45` on every edge across modules) is a candidate.
 - The joined-size variant (size of the two groups below the LCA instead of the LCA) is untested.
-- Defaults stay `levelBase = 10`, `sizeBase = 1.02` until the user decides; see Q16 in the conversation of
-  2026-12-06.
+- Led to D042 (Q16): the defaults became `levelBase = 2`, `sizeBase = 1.05`.

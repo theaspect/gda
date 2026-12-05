@@ -3,10 +3,12 @@ package me.blzr.gda.optimize
 import kotlin.random.Random
 
 /**
- * A seeded problem with a known ideal layout: every atom references every other atom of its package, and each package
- * references one atom of the next package. Then [scrambled] atoms are moved to a random other package.
+ * A seeded problem with a known planted layout: every atom references every other atom of its package, and each
+ * package references [crossEdges] atoms of other packages: the first in the next package, the rest in random ones.
+ * Then [scrambled] atoms are moved to a random other package.
  *
- * Levels are class / package / module / project; atoms are named `a<n>`, packages `m<i>p<j>`.
+ * Packages hold [atomsPerPackage] atoms, give or take up to [sizeSpread] (at least 2). Levels are class / package /
+ * module / project; atoms are named `a<n>`, packages `m<i>p<j>`.
  */
 class PlantedPartition(
     modules: Int,
@@ -14,6 +16,8 @@ class PlantedPartition(
     atomsPerPackage: Int,
     scrambled: Int,
     seed: Long,
+    crossEdges: Int = 1,
+    sizeSpread: Int = 0,
 ) {
     val ideal: Map<String, String>
     val problem: Problem
@@ -29,8 +33,11 @@ class PlantedPartition(
                 groups += Group("m${m}p$p", 1, "m$m")
             }
         }
-        val atomsOf = packages.associateWith { pkg ->
-            List(atomsPerPackage) { "a${packages.indexOf(pkg) * atomsPerPackage + it}" }
+        var next = 0
+        val atomsOf = packages.associateWith {
+            val size = if (sizeSpread == 0) atomsPerPackage
+            else maxOf(2, atomsPerPackage + random.nextInt(-sizeSpread, sizeSpread + 1))
+            List(size) { "a${next++}" }
         }
         ideal = atomsOf.flatMap { (pkg, atoms) -> atoms.map { it to pkg } }.toMap()
 
@@ -41,8 +48,12 @@ class PlantedPartition(
             }
         }
         for ((i, pkg) in packages.withIndex()) {
-            val next = packages[(i + 1) % packages.size]
-            if (next != pkg) edges += Edge(Member(atomsOf.getValue(pkg).random(random)), Member(atomsOf.getValue(next).random(random)))
+            val nextPackage = packages[(i + 1) % packages.size]
+            if (nextPackage != pkg) edges += Edge(Member(atomsOf.getValue(pkg).random(random)), Member(atomsOf.getValue(nextPackage).random(random)))
+        }
+        for (pkg in packages) repeat(crossEdges - 1) {
+            val other = (packages - pkg).random(random)
+            edges += Edge(Member(atomsOf.getValue(pkg).random(random)), Member(atomsOf.getValue(other).random(random)))
         }
 
         val start = ideal.toMutableMap()

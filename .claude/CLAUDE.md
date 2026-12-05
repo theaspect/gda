@@ -27,7 +27,9 @@ accurate as you go.
 
 **Number every question uniquely across the whole conversation** (Q1, Q2, ... and keep counting; never restart at 1
 in a new message). The user reads top to bottom and answers by number, so a reused number gets an answer meant for a
-different question.
+different question. Log each question, its answer and the decision it led to in
+[50-decisions/20-QUESTIONS](specs/50-decisions/20-QUESTIONS.md),
+newest on top, so its head is enough to read.
 
 **Research journal** ([60-research/10-JOURNAL](specs/60-research/10-JOURNAL.md)): every experiment on the cost
 model gets an entry with its setup, the facts it printed and the conclusions drawn, kept apart. Record a guessed

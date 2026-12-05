@@ -51,7 +51,8 @@ f(level, size) = levelBase^level × sizeBase^size      otherwise
 
 Exponential in both level and size (D023). By level: an edge across modules costs more than one across packages. By
 size: an oversized group costs more than a small one, which removes the trivial optimum of one giant group.
-`sizeBase = 1` gives the level-only model.
+`sizeBase = 1` gives the level-only model. `sizeMeasure = JOINED` passes the atoms of the two groups just below the LCA that hold
+the two ends instead of the LCA's size (E004 in the journal: it splits every package into its own module).
 
 ### Interface term
 
@@ -78,8 +79,8 @@ modifiers: it measures the visibility that is actually needed.
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `levelBase` | how much dearer each level is than the one below | 10 (an unchecked guess, see the journal) |
-| `sizeBase` | how much each extra atom in a group costs | 1.02 (an unchecked guess, see the journal) |
+| `levelBase` | how much dearer each level is than the one below | 2 (E001, E002 in the journal; D042) |
+| `sizeBase` | how much each extra atom in a group costs | 1.05 (E001, E002 in the journal; D042) |
 | `λ` | weight of the interface term against the edge term | 1 (proposed; tune on a real project) |
 
 | Group size | 1.01^size | 1.02^size | 1.05^size |
@@ -88,7 +89,7 @@ modifiers: it measures the visibility that is actually needed.
 | 300 | 20 | 380 | 2.3 × 10⁶ |
 | 5 000 | 4 × 10²¹ | 10⁴³ | overflow |
 
-**Overflow**: a `Double` holds `sizeBase^size` while `size < 709 / ln(sizeBase)`, about 35 800 atoms at 1.02. Compute
+**Overflow**: a `Double` holds `sizeBase^size` while `size < 709 / ln(sizeBase)`, about 14 500 atoms at the default 1.05 (35 800 at 1.02). Compute
 in log space if larger problems come up.
 
 ### Incremental delta
@@ -251,7 +252,7 @@ a module shows up as a net cost.
 
 ## Open questions
 
-- **The cost favors merging.** On the planted-partition test the default cost (sizeBase 1.02) ends at 9 163, below
+- **The cost favors merging.** On the planted-partition test the cost then default (levelBase 10, sizeBase 1.02) ended at 9 163, below
   the planted layout's 12 049: it merges planted packages and even modules. Every group costs a node, an edge between
   groups costs more than one inside, and the size factor only bites on edges whose LCA is that group, so a group with
   little own `W` (a module whose packages don't talk to each other) has nothing arguing for it. Options: a larger
@@ -259,6 +260,9 @@ a module shows up as a net cost.
   other reasons (deployment). First experiments: E001, E002 in the
   [research journal](../60-research/10-JOURNAL.md): `levelBase = 10` never keeps the planted packages, `levelBase = 2`
   with `sizeBase` 1.05–1.1 always does, on synthetic data.
+  E003 then showed that this holds for one generator shape only: with packages of varied size or three edges
+  between packages, no setting keeps the planted layout. The joined size (`SizeMeasure.JOINED`, E004) splits every
+  package into its own module instead. A cost relative to a null model (modularity) is the next candidate.
 
 - **Top-level edges dominate.** The root always holds every atom, so its size factor is the same for every solution
   and huge: with 5 000 atoms at 1.02, one edge across modules outweighs any number of edges inside packages. One

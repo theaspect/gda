@@ -22,7 +22,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         .groupBy({ it.first }, { it.second })
 
     private val size = mutableMapOf<String, Int>()
-    private val weight = mutableMapOf<String, Long>()
+
+    /**
+     * Per group: the weight of the edges whose LCA it is, by the pair of its children holding the two ends (atoms for
+     * a level-1 group). The sum is `W`; the pairs give the joined size (SizeMeasure.JOINED).
+     */
+    private val weight = mutableMapOf<String, MutableMap<Pair<String, String>, Long>>()
 
     /** Per group: each element inside it → the number of edges reaching it from outside the group. */
     private val inbound = mutableMapOf<String, MutableMap<Any, Int>>()
@@ -84,20 +89,29 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val inside = level.keys.associateWith { mutableSetOf<String>() }
         for ((atom, group) in atomGroup) chain(group).forEach { inside.getValue(it) += atom }
 
-        fun weightInside(group: String) = edges
-            .filter { it.from.atom in inside.getValue(group) && it.to.atom in inside.getValue(group) }
-            .sumOf { it.weight.toLong() }
+        /** The atoms of the group at [groupLevel] holding [atom], or 1 for the atom itself. */
+        fun sizeAround(atom: String, groupLevel: Int): Int {
+            if (groupLevel == 0) return 1
+            return inside.entries.single { (group, atoms) -> level[group] == groupLevel && atom in atoms }.value.size
+        }
 
         var result = atomCost
+        for (edge in edges) {
+            val (a, b) = edge.from.atom to edge.to.atom
+            val (lca, atoms) = inside.entries.filter { a in it.value && b in it.value }.minBy { level.getValue(it.key) }
+            val lcaLevel = level.getValue(lca)
+            val edgeSize = when (cost.sizeMeasure) {
+                SizeMeasure.LCA -> atoms.size
+                SizeMeasure.JOINED -> sizeAround(a, lcaLevel - 1) + sizeAround(b, lcaLevel - 1)
+            }
+            result += edge.weight * cost.edge(lcaLevel, edgeSize)
+        }
         for ((group, groupLevel) in level) {
             val atoms = inside.getValue(group)
             if (atoms.isEmpty()) continue
-            val children = parent.filterValues { it == group }.keys
-            val ownWeight = weightInside(group) - children.sumOf(::weightInside)
             val exposed = edges
                 .filter { it.to.atom in atoms && it.from.atom !in atoms }
                 .map { key(groupLevel, it.to) }.toSet().size
-            if (ownWeight > 0) result += ownWeight * cost.edge(groupLevel, atoms.size)
             result += cost.exposure(groupLevel, exposed) + cost.node(groupLevel)
         }
         return result
@@ -196,10 +210,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (groupSize == 0) return 0.0
         val groupLevel = level.getValue(group)
         val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0)
-        val groupWeight = weight.getOrDefault(group, 0L)
-        // Skipped when zero: an overflowed size factor times zero would be NaN.
-        if (groupWeight == 0L) return own
-        return own + groupWeight * cost.edge(groupLevel, groupSize)
+        // Pairs with no weight are dropped, so an overflowed size factor never meets a zero weight (NaN).
+        val pairs = weight[group] ?: return own
+        return own + when (cost.sizeMeasure) {
+            SizeMeasure.LCA -> pairs.values.sum() * cost.edge(groupLevel, groupSize)
+            SizeMeasure.JOINED -> pairs.entries.sumOf { (children, pairWeight) ->
+                val joined = if (groupLevel == 1) 2 else size.getValue(children.first) + size.getValue(children.second)
+                pairWeight * cost.edge(groupLevel, joined)
+            }
+        }
     }
 
     /** Adds ([sign] = +1) or removes (-1) edge [index]'s share of `W` and of the inbound counters. */
@@ -208,7 +227,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val source = chain(atomGroup.getValue(edge.from.atom))
         val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
-        weight.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
+        val children = if (lca == 0) edge.from.atom to edge.to.atom else source[lca - 1] to target[lca - 1]
+        val pairs = weight.getOrPut(target[lca]) { mutableMapOf() }
+        val key = if (children.first <= children.second) children else children.second to children.first
+        val pairWeight = pairs.getOrDefault(key, 0L) + sign.toLong() * edge.weight
+        if (pairWeight == 0L) pairs.remove(key) else pairs[key] = pairWeight
         // The groups below the LCA on the target's side hold the target but not the source.
         for (i in 0 until lca) {
             val counters = inbound.getOrPut(target[i]) { mutableMapOf() }

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.assertThrows
  * above.
  */
 class GreedyOptimizerTest {
-    private val levelsOnly = ExponentialCost(sizeBase = 1.0, lambda = 0.0, nodeWeight = 0.0)
+    private val levelsOnly = ExponentialCost(levelBase = 10.0, sizeBase = 1.0, lambda = 0.0, nodeWeight = 0.0)
 
     private fun Result.summary() = moves.map { it.nodes to it.to }
 
@@ -136,7 +136,7 @@ class GreedyOptimizerTest {
         edge("C1", "C2", weight = 100)
     }
 
-    private val sizeTwo = ExponentialCost(sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0)
+    private val sizeTwo = ExponentialCost(levelBase = 10.0, sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0)
 
     @Test
     fun `moves a package to the module that uses it`() {
@@ -185,6 +185,7 @@ class GreedyOptimizerTest {
             .filterValues { atoms -> atoms.map { result.atoms.getValue(it) }.toSet().size > 1 }
         assertEquals(emptyMap<String, List<String>>(), split)
         val plantedCost = Layout(planted.problem.copy(atoms = planted.ideal), ExponentialCost()).total
-        assertTrue(result.endCost <= plantedCost) { "${result.endCost} > planted $plantedCost" }
+        // The incremental total drifts by float noise, so equal costs may differ in the last digits.
+        assertTrue(result.endCost <= plantedCost * (1 + 1e-9)) { "${result.endCost} > planted $plantedCost" }
     }
 }

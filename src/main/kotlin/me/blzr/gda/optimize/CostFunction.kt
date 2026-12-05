@@ -2,6 +2,15 @@ package me.blzr.gda.optimize
 
 import kotlin.math.pow
 
+/** Which size `edge(level, size)` gets for an edge. */
+enum class SizeMeasure {
+    /** The atoms in the edge's LCA. */
+    LCA,
+
+    /** The atoms in the two groups just below the LCA that hold the two ends (two atoms for an LCA at level 1). */
+    JOINED,
+}
+
 /**
  * The cost of a non-empty group: `W × edge(level, size) + exposure(level, exposed) + node(level)`, summed over every
  * group and atom.
@@ -15,17 +24,20 @@ interface CostFunction {
 
     /** The price of one non-empty group, or of one atom at level 0 (D031, D036). */
     fun node(level: Int): Double
+
+    val sizeMeasure: SizeMeasure get() = SizeMeasure.LCA
 }
 
 /**
- * Exponential in both level and size (D023); the interface term is linear in `exposed` (D027); a node costs
+ * Defaults from experiments E001, E002 (D042). Exponential in both level and size (D023); the interface term is linear in `exposed` (D027); a node costs
  * `nodeWeight × levelBase^level` (D031).
  */
 data class ExponentialCost(
-    val levelBase: Double = 10.0,
-    val sizeBase: Double = 1.02,
+    val levelBase: Double = 2.0,
+    val sizeBase: Double = 1.05,
     val lambda: Double = 1.0,
     val nodeWeight: Double = 1.0,
+    override val sizeMeasure: SizeMeasure = SizeMeasure.LCA,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0) return 0.0

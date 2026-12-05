@@ -1,0 +1,40 @@
+# Questions
+
+Every question asked of the user, with the answer and where it went. Numbers are unique across conversations
+(CLAUDE.md); newest first, so the latest questions are at the top. Questions asked before numbering started (2026-12-06)
+come last, unnumbered.
+
+## Numbered
+
+| # | Question | Answer | Led to |
+| --- | --- | --- | --- |
+| Q17 | Next experiments: (a) other densities, (b) joined size, (c) why 1.2 degrades? | all three | E003, E004, E005 in the journal |
+| Q16 | New defaults `levelBase = 2`, `sizeBase = 1.05`? | yes | D042 |
+| Q15 | A `SplitInterface` move? | yes | D041 |
+| Q14 | A cost term for dragged dependencies (ISP)? | yes | D040 |
+| Q13 | External modules as pinned groups; does a declaration cost something? | yes | D039 |
+| Q12 | Rules for transitive dependencies, with `api` / `implementation`? | yes | D038 |
+| Q11 | What does limiting the depth mean? | a run setting: modules first, deeper costs more | D037 |
+| Q10 | Order: node cost, `Relocate`, atom and edge kinds, interface moves? | yes | steps 1–2 done (`e69492d`); 3–4 pending |
+| Q9 | The group cost at level 0 too, an atom costs 1? | yes | D036 |
+| Q8 | Both `ExtractInterface` and `InlineInterface`? | yes | D035 |
+| Q7 | A bonus `α < 1` for edges to abstract atoms? | none; check by experiment | D034 |
+| Q6 | Edge kinds `CALL`, `INHERIT`, `INSTANTIATE`, `DYNAMIC`, `DYNAMIC = 0`? | yes | D033 |
+
+## Before numbering (2026-12-05 – 2026-12-06)
+
+| Question | Answer | Led to |
+| --- | --- | --- |
+| Size of the top-level LCA, or of the two groups joined below it? | unknown, "needs looking at" | open; experiment E004 |
+| Generated ids `new-N`, `Pinned` on groups, emptied groups removed? | yes | D030 |
+| Cluster candidates? | connected components; Leiden later | D032 |
+| Does a group cost something? | yes, `levelBase^level` | D031 |
+| Publicity from the graph or from modifiers? | from the graph | D027 |
+| Shape of the interface term `h`? | linear in `exposed` | D027 |
+| How are scenarios written? | a Kotlin DSL in tests | D029 |
+| What moves: atoms only, or groups too? | atoms first | D028, superseded by D030 |
+| How many levels? | any number | D026 |
+| A free-form cost formula or a parametric family? | parameters; free formulas not needed now | D024 |
+| Exponential by level, by size, or both? | both; "take a smaller base" | D023; the base was a guess, see D042 |
+| What keeps the cost from the trivial optimum of one giant group? | a size factor (the hybrid of levels and Dasgupta) | D023 |
+| What is an atom: a class or a class member? | a class for now; methods later | D023; "Methods as atoms" in 20-STRUCTURE-COST |
