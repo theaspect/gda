@@ -327,7 +327,8 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `teamWeight` | each commit to a module by a team other than its main one; teams as `team.<name>` (D064) |
 
   Run settings beside them: `pinEntryPoints`, `applications`, `wraps` (D056), `threads` (D057); tests are read as
-  external uses (D058).
+  external uses (D058). `consumer.<name> = classes` models a planned extraction for another service (D065): a frozen,
+  empty application module using those classes, priced by `draggedWeight` and `foreignEntryWeight`.
 - **Classes another project uses** stay where they are: `pin` in a run. `the sibling project` takes 14 classes of the shared library as an
   artifact (R002).
 

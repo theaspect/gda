@@ -46,6 +46,8 @@ data class RunConfig(
     val historyMetric: String = "commits",
     /** Teams by name, each a list of authors (names or emails), for Conway's law (D064); kept in private runs. */
     val teams: Map<String, List<String>> = emptyMap(),
+    /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
+    val consumers: Map<String, List<String>> = emptyMap(),
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -76,6 +78,7 @@ data class RunConfig(
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
+        consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -130,7 +133,7 @@ data class RunConfig(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") }.toSet() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
@@ -155,6 +158,8 @@ data class RunConfig(
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
+                consumers = properties.stringPropertyNames().filter { it.startsWith("consumer.") }.sorted()
+                    .associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),

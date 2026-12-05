@@ -291,6 +291,27 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a consumer every class its library drags in, and pays for extracting it`() {
+        // other, a planned consumer with no classes of its own, uses S in m1; m1 also holds B, which needs C in m2: it
+        // drags m1 and m2, 3 classes. S extracted into the empty lib drags only itself.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("S", "B") } }
+            group("m2") { group("p2") { atoms("C") } }
+            group("other") { }
+            group("lib") { group("plib") { } }
+            edge("B", "C")
+        }.copy(applications = Applications(2, setOf("other")), externalUses = listOf(ExternalUse("other", "S")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            draggedWeight = 10.0))
+
+        assertEquals(30.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(-20.0, layout.delta(Relocate.atom("S", "plib")))
+        layout.apply(Relocate.atom("S", "plib"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges a module the changes made by teams other than its main one`() {
         // m1 holds A (alpha 5 commits) and B (beta 2); m2 holds C (beta 4). m1's main team is alpha: beta's 2 cost.
         val problem = problem {

@@ -8,6 +8,11 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q47 | The authors' mapping to teams, and the authors not named | the mapping holds; one person may use several emails; one more developer joins the core team; the director: any team or none; a non-programmer: ignore | D066 (outside the teams: not counted); mapping in private runs |
+| Q46 | The sibling service's stack, to price the libraries it would take | the same framework, a newer version; the domain descriptions may be compatible | not priced yet (D065) |
+| Q45 | The sibling service's database: the same tables, or its own? | its own database, part of the schema shared; it already holds copies of the job repositories, and the tables will be copied | an agent compares the two; then decide whether repositories follow or stay behind interfaces |
+| Q44 | The classes the sibling service will take: the job framework and the chat-tool core | as proposed | the run's `consumer.<name>` (private) |
+| — | Model extracting modules for a sibling service: libraries it will use, not entry points; the database code may follow; the tool core splits from each product's tools | yes | D065 |
 | — | Reward module boundaries along team boundaries (Conway's law), from the commit history: a third weighter? | yes, three teams named by the user (kept in private runs) | D064 |
 | — | Make the history window and every weight configurable, and tested; the history analysis pluggable | yes | D063; `RunConfigTest` |
 | — | Weigh classes and modules by how often they change, so moving a package cuts the average build? | yes (D044 was approved earlier); the history window configurable, and check whether 30, 90, 180 or 365 days matter | D062; experiment |

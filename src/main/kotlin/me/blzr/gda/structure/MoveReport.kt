@@ -43,6 +43,7 @@ object MoveReport {
         val layout = Layout(problem, cost)
         val vendorSection = if (vendors.isEmpty) "" else VendorReport.build(problem, vendors) { layout.ancestorOf(it, moduleLevel) }
         val sections = mutableListOf<String>()
+        val reachedBefore = consumerReach(layout, problem, moduleLevel)
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -57,6 +58,7 @@ object MoveReport {
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter)
         }
         appendLine()
+        append(consumerSection(reachedBefore, consumerReach(layout, problem, moduleLevel)))
         append(vendorSection)
         extra.forEach(::append)
         sections.forEach(::append)
@@ -147,6 +149,51 @@ object MoveReport {
             .sortedByDescending { it.out + it.`in` }
     }
 
+    /** What one planned consumer reaches: per module, its classes and entry points. */
+    private data class Reach(val seeds: Int, val modules: Map<String, Pair<Int, Int>>)
+
+    /** Per planned consumer (D065): the modules its classes reach, transitively, as the library it would take. */
+    private fun consumerReach(layout: Layout, problem: Problem, moduleLevel: Int): Map<String, Reach> {
+        val uses = problem.externalUses.filter { it.group.startsWith(StructureAdapter.CONSUMER) }.groupBy { it.group }
+        if (uses.isEmpty()) return emptyMap()
+        val next = moduleArcs(layout, problem, moduleLevel).keys.groupBy({ it.first }, { it.second })
+        val entryPoints = problem.applications?.entryPoints.orEmpty()
+        return uses.mapValues { (_, seeds) ->
+            val start = seeds.map { layout.ancestorOf(it.atom, moduleLevel) }.toSet()
+            val seen = start.toMutableSet()
+            val queue = ArrayDeque(start)
+            while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
+            Reach(seeds.size, seen.associateWith { module ->
+                val atoms = layout.atomsIn(module, moduleLevel)
+                atoms.size to atoms.count { it in entryPoints }
+            })
+        }
+    }
+
+    private fun consumerSection(before: Map<String, Reach>, after: Map<String, Reach>): String = buildString {
+        if (before.isEmpty()) return ""
+        appendLine("## Planned consumers")
+        appendLine()
+        appendLine("Classes another service will take as a library, and everything they reach: what the library would carry.")
+        appendLine()
+        for ((consumer, start) in before) {
+            val end = after.getValue(consumer)
+            fun total(reach: Reach) = "${reach.modules.values.sumOf { it.first }} classes, ${reach.modules.values.sumOf { it.second }} entry points"
+            appendLine("### ${consumer.removePrefix(StructureAdapter.CONSUMER)}: ${start.seeds} classes taken")
+            appendLine()
+            appendLine("Before: ${total(start)}; after: ${total(end)}.")
+            appendLine()
+            appendLine("| Module | Classes before | after | Entry points before | after |")
+            appendLine("| --- | --- | --- | --- | --- |")
+            for (module in (start.modules.keys + end.modules.keys).sortedByDescending { start.modules[it]?.first ?: 0 }) {
+                val (b, be) = start.modules[module] ?: (0 to 0)
+                val (a, ae) = end.modules[module] ?: (0 to 0)
+                appendLine("| $module | $b | $a | $be | $ae |")
+            }
+            appendLine()
+        }
+    }
+
     /** Module → module dependencies implied by the class edges, with their weight. */
     private fun moduleArcs(layout: Layout, problem: Problem, moduleLevel: Int): Map<Pair<String, String>, Int> {
         val arcs = mutableMapOf<Pair<String, String>, Int>()
@@ -154,6 +201,10 @@ object MoveReport {
             val from = layout.ancestorOf(edge.from.atom, moduleLevel)
             val to = layout.ancestorOf(edge.to.atom, moduleLevel)
             if (from != to) arcs.merge(from to to, edge.weight, Int::plus)
+        }
+        // A consumer's uses (D065) are its module's dependencies too.
+        for (use in problem.externalUses) if (use.group.startsWith(StructureAdapter.CONSUMER)) {
+            arcs.merge(use.group to layout.ancestorOf(use.atom, moduleLevel), use.weight, Int::plus)
         }
         return arcs
     }

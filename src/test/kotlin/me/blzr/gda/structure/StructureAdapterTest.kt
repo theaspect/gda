@@ -4,10 +4,13 @@ import me.blzr.gda.extractor.DependencyExtractor
 import me.blzr.gda.model.BuildModel
 import me.blzr.gda.optimize.Constraint
 import me.blzr.gda.optimize.Edge
+import me.blzr.gda.optimize.ExternalUse
 import me.blzr.gda.optimize.Member
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Timeout
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -111,6 +114,30 @@ class StructureAdapterTest {
 
         assertTrue(Constraint.AcyclicAt(1) in constraints)
         assertTrue(Constraint.Frozen(setOf(":core")) in constraints)
+    }
+
+    @Test
+    fun `models a planned consumer as a frozen application module using the classes it takes`() {
+        val projects = StructureAdapter.selectProjects(build, ":app")
+        val problem = StructureAdapter.problem(projects, bytecode, Depth.MODULE, emptySet(), consumers = mapOf("other" to listOf("core.*"))).problem
+
+        val consumer = "${StructureAdapter.CONSUMER}other"
+        assertEquals(1, problem.groups.single { it.id == consumer }.level)
+        assertTrue(problem.atoms.keys.filter { it.startsWith("core.") }.all { ExternalUse(consumer, it) in problem.externalUses })
+        assertTrue(consumer in problem.applications!!.groups)
+        assertTrue(problem.constraints.filterIsInstance<Constraint.Frozen>().single().groups.contains(consumer))
+        assertThrows<IllegalArgumentException> {
+            StructureAdapter.problem(projects, bytecode, Depth.MODULE, emptySet(), consumers = mapOf("other" to listOf("nowhere.*")))
+        }
+    }
+
+    @Test
+    fun `matches a consumer's classes by name, nested classes, or package`() {
+        assertTrue(StructureAdapter.matches("a.b.C", "a.b.*"))
+        assertTrue(StructureAdapter.matches("a.b.c.D", "a.b.*"))
+        assertTrue(StructureAdapter.matches("a.B\$Inner", "a.B"))
+        assertFalse(StructureAdapter.matches("a.BC", "a.B"))
+        assertFalse(StructureAdapter.matches("a.bc.D", "a.b.*"))
     }
 
     @Test

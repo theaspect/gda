@@ -91,6 +91,8 @@ object StructureAdapter {
         testProjects: Set<String> = emptySet(),
         /** Per source file, the commits each team made to it; empty: no team term. */
         ownership: Map<String, Map<String, Int>> = emptyMap(),
+        /** Planned consumers (D065): another service's name → the classes it will take as a library (`a.B`, `a.b.*`). */
+        consumers: Map<String, List<String>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -144,6 +146,10 @@ object StructureAdapter {
             }
         }
 
+        // A planned consumer is a frozen module with no classes of its own that uses the classes it will take.
+        val consumerGroups = consumers.keys.associateWith { "$CONSUMER$it" }
+        for (id in consumerGroups.values) groups += Group(id, moduleLevel, ROOT)
+
         val weights = mutableMapOf<Pair<Member, Member>, Int>()
         for ((project, read) in bytecode) for (reference in read.references) {
             if (skipGenerated && reference.generated) continue
@@ -175,7 +181,7 @@ object StructureAdapter {
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.
-            if (frozen.isNotEmpty()) add(Constraint.Frozen(frozen))
+            if (frozen.isNotEmpty() || consumerGroups.isNotEmpty()) add(Constraint.Frozen(frozen + consumerGroups.values))
             if (allPinned.isNotEmpty()) add(Constraint.Pinned(allPinned))
         }
         val labels = if (vendors.isEmpty) null else Labels(
@@ -210,7 +216,8 @@ object StructureAdapter {
         )
         // An application is what ships (Gradle's application or war plugin, Grails), unless the run lists them; a
         // library holding a controller is not one, but its entry points count as foreign wherever they're dragged in.
-        val applicationModules = applications ?: projects.filter { it.deployable }.map { it.path }.toSet()
+        // A consumer is an application too: what it reaches is what the library would carry onto its classpath.
+        val applicationModules = (applications ?: projects.filter { it.deployable }.map { it.path }.toSet()) + consumerGroups.values
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
         val applicationModel = if (applicationModules.isEmpty()) null
         else Applications(moduleLevel, applicationModules, entryAtoms, wraps)
@@ -218,6 +225,10 @@ object StructureAdapter {
         val externalUses = testUses.flatMap { (project, uses) ->
             if (groups.none { it.id == project }) return@flatMap emptyList()
             uses.mapNotNull { (cls, count) -> resolve(cls, project)?.takeIf { it in atoms }?.let { ExternalUse(project, it, count) } }
+        } + consumers.flatMap { (name, patterns) ->
+            val seeds = atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
+            require(seeds.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" }
+            seeds.map { ExternalUse(consumerGroups.getValue(name), it) }
         }
         // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
         // it must stay in its API module if it started there, and nothing else belongs in one.
@@ -261,6 +272,13 @@ object StructureAdapter {
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")
+
+    /** The prefix of a planned consumer's module id (D065). */
+    const val CONSUMER = "consumer:"
+
+    /** `a.b.*`: every class under package `a.b`; `a.B`: that class and its nested classes. */
+    fun matches(cls: String, pattern: String): Boolean =
+        if (pattern.endsWith(".*")) cls.startsWith(pattern.removeSuffix("*")) else cls == pattern || cls.startsWith("$pattern$")
 
     /** Annotations of declarative clients and DTOs. */
     private val CONTRACT_ANNOTATIONS = setOf(
