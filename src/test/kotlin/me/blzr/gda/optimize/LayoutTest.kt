@@ -234,6 +234,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges one vendor dependency per module and vendor, however many vendor modules it reaches`() {
+        // Core c depends on two modules of the same vendor: one bad dependency, not two.
+        val problem = problem {
+            group("core") { group("pc") { atoms("C") } }
+            group("v1") { group("p1") { atoms("V1") } }
+            group("v2") { group("p2") { atoms("V2") } }
+            edge("C", "V1")
+            edge("C", "V2")
+        }.copy(labels = Labels(2, mapOf("V1" to setOf("vendora"), "V2" to setOf("vendora")),
+            mapOf("core" to emptySet(), "v1" to setOf("vendora"), "v2" to setOf("vendora"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            crossingArcWeight = 1000.0))
+
+        assertEquals(1000.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // Dropping one of the two: core still depends on the vendor.
+        assertEquals(0.0, layout.delta(Relocate.atom("V2", "p1")))
+    }
+
+    @Test
     fun `charges nothing for an application packaging another`() {
         // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
         val problem = problem {

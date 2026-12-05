@@ -53,7 +53,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private var misplacedAtoms = 0
     private var badWeight = 0L
 
-    /** Bad dependencies between labeled groups: (from, to) → weight, and how many there are. */
+    /**
+     * Bad dependencies between labeled groups, by (from group, a vendor label of the target): a group depending on a
+     * vendor counts once however many of the vendor's groups it reaches (R014: dropping one of three arcs to the same
+     * vendor earned a full arc price while nothing was decoupled).
+     */
     private val badArcWeight = HashMap<Pair<String, String>, Long>()
 
     private val applications = problem.applications?.takeIf {
@@ -114,6 +118,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val from = source[labels.level - 1]
         val to = target[labels.level - 1]
         return from != to && !labels.mayDepend(groupLabels(from), groupLabels(to))
+    }
+
+    /** The target's labels the source may not depend on; "core" stands for an unlabeled target. */
+    private fun badVendors(from: String, to: String): List<String> {
+        val labels = labels ?: return emptyList()
+        val source = groupLabels(from)
+        val target = groupLabels(to)
+        return target.filter { !labels.mayDepend(source, setOf(it)) }.ifEmpty { listOf("core") }
     }
 
     private fun labelCost() =
@@ -365,8 +377,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             result += cost.misplaced() * atomGroup.keys.count(::isMisplaced)
             val bad = edges.filter { isBad(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
             result += cost.crossing() * bad.sumOf { it.weight.toLong() }
-            result += cost.crossingArc() * bad.map {
-                chain(atomGroup.getValue(it.from.atom))[labels.level - 1] to chain(atomGroup.getValue(it.to.atom))[labels.level - 1]
+            result += cost.crossingArc() * bad.flatMap {
+                val from = chain(atomGroup.getValue(it.from.atom))[labels.level - 1]
+                badVendors(from, chain(atomGroup.getValue(it.to.atom))[labels.level - 1]).map { vendor -> from to vendor }
             }.toSet().size
         }
         for (edge in edges) {
@@ -589,9 +602,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (isBad(source, target)) {
             badWeight += sign.toLong() * edge.weight
             val level = labels!!.level - 1
-            val key = source[level] to target[level]
-            val weight = badArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
-            if (weight == 0L) badArcWeight.remove(key) else badArcWeight[key] = weight
+            for (vendor in badVendors(source[level], target[level])) {
+                val key = source[level] to vendor
+                val weight = badArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
+                if (weight == 0L) badArcWeight.remove(key) else badArcWeight[key] = weight
+            }
         }
         for (i in 0 until lca) {
             val arcLevel = i + 1

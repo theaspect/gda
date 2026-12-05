@@ -22,6 +22,32 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R014 assessed: Agree 9, Partly 5, Disagree 6 (R006: 5, 8, 7; R001: 1, 6, 13) (2026-12-06)
+
+**Setup.** R014 (the private build, anonymized; see the R012–R014 entry) assessed by a subagent with the target's
+sources, by the same standard as R001 and R006.
+
+**Facts.**
+
+- Agree 9, Partly 5, Disagree 6 of 20.
+- Whole packages now move with the constants objects R006 left behind, so vendor packages moving to their vendor
+  modules compile; a library one of them needs is charged once, the first time the vendor module needs it. Two moves
+  took application-only code out of a heavily shared library; one of them also stopped two gateways from carrying a
+  vendor's generated clients at runtime. No application or shared library was folded into another application.
+- Wrong: two moves created modules nothing depends on, holding constants-only classes (inlined everywhere) and beans
+  injected only by interface. Unfrozen api modules were hollowed again (contracts into the domain library, a
+  generated client into an api module). The per-module vendor-arc price rewarded dropping one of several arcs to the
+  same vendor. The dragged-classes term follows code references, while Gradle's `implementation` dependencies carry
+  more at runtime. A vendor-neutral helper used by 15 callers was dragged into a vendor module with its package.
+
+**Conclusions.**
+
+1. **Agreement keeps rising with each piece of knowledge about the build**: 1 → 5 → 9 of 20.
+2. **Fixed after this**: constants-only classes and directly unreferenced beans pinned (D060); one vendor arc per
+   module and vendor (D059); api modules frozen again (Q29), generated clients frozen.
+3. **Still missing**: declared Gradle dependencies (runtime transitivity, D038–D040), a module's purpose beyond
+   vendor and application, and a split for a package holding both vendor-specific and neutral classes.
+
 ## R012–R014: wrapping, parallel search, dragged classes (2026-12-06)
 
 **Setup.** The same private build as R001–R011 (anonymized). R012 added that the Lambda module wraps the service it

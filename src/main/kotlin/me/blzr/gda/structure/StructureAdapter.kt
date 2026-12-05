@@ -75,6 +75,11 @@ object StructureAdapter {
         wraps: Set<Pair<String, String>> = emptySet(),
         /** Per project: the classes its tests use, and how often. */
         testUses: Map<String, Map<String, Int>> = emptyMap(),
+        /**
+         * Pin classes bytecode can't place: those holding only constants (their uses are inlined) and beans nothing
+         * refers to directly (injected by interface): R014 moved both where no user would find them.
+         */
+        pinUnplaceable: Boolean = false,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -147,7 +152,15 @@ object StructureAdapter {
         val neededByFrozen = edges.filter { it.from.atom in frozenAtoms && it.to.atom !in frozenAtoms }.map { it.to.atom }
         // An entry point belongs to its deployable: moving a controller or a main class changes what ships where.
         val entryPinned = entryPoints?.let { DeadCode.roots(atoms.keys, bytecode, it, emptySet()).keys }.orEmpty()
-        val allPinned = pinned.filter { it in atoms }.toSet() + neededByFrozen + entryPinned
+        val unplaceable = if (!pinUnplaceable) emptySet() else {
+            val constants = bytecode.flatMap { (project, read) -> read.constantHolders.mapNotNull { resolve(it, project) } }
+            val referenced = edges.map { it.to.atom }.toSet()
+            val beans = bytecode.flatMap { (project, read) ->
+                read.annotations.filterValues { names -> names.any { it in BEAN_ANNOTATIONS } }.keys.mapNotNull { resolve(it, project) }
+            }.filter { it !in referenced }
+            (constants + beans).filter { it in atoms }.toSet()
+        }
+        val allPinned = pinned.filter { it in atoms }.toSet() + neededByFrozen + entryPinned + unplaceable
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.
@@ -198,6 +211,12 @@ object StructureAdapter {
         val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses)
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
+
+    /** Annotations that make a class a bean the container wires in, often through an interface only. */
+    private val BEAN_ANNOTATIONS = setOf(
+        "jakarta.inject.Singleton", "javax.inject.Singleton", "io.micronaut.context.annotation.Prototype",
+        "io.micronaut.context.annotation.Bean", "io.micronaut.context.annotation.Context", "jakarta.inject.Named",
+    )
 
     /** The package group of [cls] in [project]: the same package name in two projects is two groups. */
     fun packageGroup(project: String, cls: String) = "$project/${cls.substringBeforeLast('.', "<default>")}"

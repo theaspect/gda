@@ -36,6 +36,8 @@ data class RunConfig(
     val applications: List<String> = emptyList(),
     /** `A>B`: application A packages application B (the same service in another runtime). */
     val wraps: Set<Pair<String, String>> = emptySet(),
+    /** Pin constants-only classes and beans nothing refers to directly: bytecode can't place them. */
+    val pinUnplaceable: Boolean = true,
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -61,6 +63,7 @@ data class RunConfig(
         add("applications = ${applications.joinToString(",")}")
         add("wraps = ${wraps.joinToString(",") { "${it.first}>${it.second}" }}")
         add("threads = $threads")
+        add("pinUnplaceable = $pinUnplaceable")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -110,7 +113,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -131,6 +134,7 @@ data class RunConfig(
                 applications = list(text("applications")),
                 wraps = list(text("wraps")).map { it.substringBefore('>').trim() to it.substringAfter('>').trim() }.toSet(),
                 threads = text("threads")?.toInt() ?: 0,
+                pinUnplaceable = text("pinUnplaceable")?.toBooleanStrict() ?: true,
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
