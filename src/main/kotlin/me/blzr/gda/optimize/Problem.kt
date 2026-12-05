@@ -18,8 +18,8 @@ data class Member(val atom: String, val name: String = "") {
 data class Edge(val from: Member, val to: Member, val weight: Int = 1)
 
 sealed interface Constraint {
-    /** These atoms never move. */
-    data class Pinned(val atoms: Set<String>) : Constraint
+    /** These atoms and groups stay where they are: neither they nor a group holding them moves. */
+    data class Pinned(val atoms: Set<String>, val groups: Set<String> = emptySet()) : Constraint
 
     /** The graph between the groups of [level] stays acyclic. */
     data class AcyclicAt(val level: Int) : Constraint
@@ -60,7 +60,10 @@ data class Problem(
         }
         for (constraint in constraints) {
             when (constraint) {
-                is Constraint.Pinned -> require(atoms.keys.containsAll(constraint.atoms)) { "Unknown pinned atom" }
+                is Constraint.Pinned -> {
+                    require(atoms.keys.containsAll(constraint.atoms)) { "Unknown pinned atom" }
+                    require(byId.keys.containsAll(constraint.groups)) { "Unknown pinned group" }
+                }
                 is Constraint.AcyclicAt -> require(constraint.level in 1..topLevel) { "No level ${constraint.level}" }
             }
         }

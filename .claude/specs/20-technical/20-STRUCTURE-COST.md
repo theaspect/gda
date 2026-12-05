@@ -25,11 +25,11 @@ Move(atom, to)   move one atom into another group at level 1
 Optimizer        optimize(problem, cost) → Result(startCost, endCost, moves: [Move with its delta], atoms)
 ```
 
-Code: `Problem.kt`, `CostFunction.kt`, `Layout.kt` (the assignment and the incremental counters), `Optimizer.kt`
-(`GreedyOptimizer`). Tests build problems with `ProblemDsl.kt` and `PlantedPartition.kt`.
+Code: `Problem.kt`, `CostFunction.kt`, `Layout.kt` (the hierarchy, the assignment and the incremental counters),
+`Moves.kt` (`Relocate` and the candidate generators), `Optimizer.kt` (`GreedyOptimizer`). Tests build problems with `ProblemDsl.kt` and `PlantedPartition.kt`.
 
 - **Any number of levels.** Module / package / class is one case; a model can try 2 or 5.
-- **Moves**: implemented so far, one atom at a time into an existing level-1 group. Planned: `Relocate`, below (D030).
+- **Moves**: `Relocate`, below (D030).
 - **Size of a group** is the number of atoms in it.
 
 ## Cost
@@ -97,13 +97,14 @@ Both terms are sums over groups. Moving an atom changes `size`, `W` and `exposed
 from its old and new group up to their LCA, so a move's delta is computed from those groups alone, not from the whole
 problem.
 
-### Group cost (planned, D031)
+### Node cost (D031, D036)
 
-Every non-empty group pays `groupCost(level)`, by default `levelBase^level`: the price of one edge at that level.
+Every non-empty group pays `node(level)`, by default `nodeWeight × levelBase^level`: the price of one edge at that
+level; an atom pays `node(0)` = 1.
 A new group costs it; a group that a move empties disappears and saves it. Without it nothing stops the optimizer
 from creating ever more small groups.
 
-## Moves (planned, D030)
+## Moves (D030)
 
 Moving one atom at a time gets stuck: moving one method of a tightly knit cluster turns its edges inside the cluster
 into outside edges, so every single move costs more, even when moving the whole cluster would save. Hence one
@@ -121,7 +122,7 @@ Moving one atom is `Relocate({A}, p2)`; moving a package to another module is `R
 
 - **New groups** get generated ids (`new-1`, ...); the report names them by place: "a new class in package X".
 - **Emptied groups** are removed and listed in the result.
-- **`Pinned`** applies to groups too.
+- **`Pinned`** holds atoms and groups in place: no move takes a pinned node, or a group holding one.
 - **The delta stays incremental**: take the nodes' edges out of the counters, rehang the nodes, put the edges back;
   only the groups on the affected paths are recomputed.
 
@@ -228,6 +229,13 @@ with one number and says which move fixes it, and by how much; across levels, a 
 a module shows up as a net cost.
 
 ## Open questions
+
+- **The cost favors merging.** On the planted-partition test the default cost (sizeBase 1.02) ends at 9 163, below
+  the planted layout's 12 049: it merges planted packages and even modules. Every group costs a node, an edge between
+  groups costs more than one inside, and the size factor only bites on edges whose LCA is that group, so a group with
+  little own `W` (a module whose packages don't talk to each other) has nothing arguing for it. Options: a larger
+  `sizeBase`, the size factor on every edge inside a group rather than only its own, or pinning groups that exist for
+  other reasons (deployment). Decide on a real project.
 
 - **Top-level edges dominate.** The root always holds every atom, so its size factor is the same for every solution
   and huge: with 5 000 atoms at 1.02, one edge across modules outweighs any number of edges inside packages. One

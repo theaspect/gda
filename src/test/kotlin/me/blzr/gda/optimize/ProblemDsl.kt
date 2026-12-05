@@ -42,6 +42,10 @@ class ProblemBuilder(private val levelNames: List<String>) {
         constraints += Constraint.Pinned(ids.toSet())
     }
 
+    fun pinGroup(vararg ids: String) {
+        constraints += Constraint.Pinned(emptySet(), ids.toSet())
+    }
+
     fun acyclicAt(levelName: String) {
         constraints += Constraint.AcyclicAt(levelNames.indexOf(levelName))
     }

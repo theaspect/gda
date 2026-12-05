@@ -15,22 +15,25 @@ class LayoutTest {
         edge("A.foo", "C.bar", weight = 3)
     }
 
+    private fun cost(sizeBase: Double = 1.0, lambda: Double = 0.0, nodeWeight: Double = 0.0) =
+        ExponentialCost(sizeBase = sizeBase, lambda = lambda, nodeWeight = nodeWeight)
+
     @Test
     fun `charges each edge by the level of its LCA`() {
         // A → B inside p1: 10 × 1; A → C across modules: 1000 × 3.
-        assertEquals(3010.0, Layout(twoModules, ExponentialCost(sizeBase = 1.0, lambda = 0.0)).total)
+        assertEquals(3010.0, Layout(twoModules, cost()).total)
     }
 
     @Test
     fun `multiplies by the size factor of the LCA`() {
         // p1 holds 2 atoms: 10 × 2² × 1; the root holds 3: 1000 × 2³ × 3.
-        assertEquals(24040.0, Layout(twoModules, ExponentialCost(sizeBase = 2.0, lambda = 0.0)).total)
+        assertEquals(24040.0, Layout(twoModules, cost(sizeBase = 2.0)).total)
     }
 
     @Test
     fun `charges every element seen from outside its group`() {
         // Edges 3010; atoms B and C expose one member each: 1 + 1; C is exposed by p2: 10 and by m2: 100.
-        assertEquals(3122.0, Layout(twoModules, ExponentialCost(sizeBase = 1.0, lambda = 1.0)).total)
+        assertEquals(3122.0, Layout(twoModules, cost(lambda = 1.0)).total)
     }
 
     @Test
@@ -43,7 +46,13 @@ class LayoutTest {
         }
 
         // Edges 2 × 1000; C exposes 2 members: 2; p2 and m2 expose the one atom C: 10 + 100.
-        assertEquals(2112.0, Layout(problem, ExponentialCost(sizeBase = 1.0, lambda = 1.0)).total)
+        assertEquals(2112.0, Layout(problem, cost(lambda = 1.0)).total)
+    }
+
+    @Test
+    fun `charges every atom and non-empty group`() {
+        // Edges 3010; atoms 3 × 1; p1, p2: 10 each; m1, m2: 100 each; the root 1000.
+        assertEquals(4233.0, Layout(twoModules, cost(nodeWeight = 1.0)).total)
     }
 
     @Test
@@ -53,7 +62,32 @@ class LayoutTest {
             edge("A.foo", "A.bar", weight = 5)
         }
 
-        assertEquals(0.0, Layout(problem, ExponentialCost()).total)
+        assertEquals(0.0, Layout(problem, cost(lambda = 1.0)).total)
+    }
+
+    @Test
+    fun `creates a new group as a target and removes a group the move empties`() {
+        val layout = Layout(twoModules, cost(nodeWeight = 1.0))
+
+        val move = layout.apply(Relocate(setOf("C"), 0, Target.New(Target.Existing("m1"))))
+
+        assertEquals(listOf("new-1"), move.created)
+        assertEquals(listOf("m2", "p2"), move.removed)
+        assertEquals(Group("new-1", 1, "m1"), layout.groups().last())
+        // Edges: A → B 10, A → C inside m1: 100 × 3; atoms 3; p1, new-1: 20; m1: 100; the root: 1000.
+        assertEquals(1433.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
+    fun `moves a whole group with its atoms`() {
+        val layout = Layout(twoModules, cost())
+
+        layout.apply(Relocate(setOf("p2"), 1, Target.Existing("m1")))
+
+        assertEquals("m1", layout.parentOfGroup("p2"))
+        // A → C now meets in m1: 100 × 3.
+        assertEquals(310.0, layout.total)
     }
 
     @Test
@@ -61,11 +95,10 @@ class LayoutTest {
         val problem = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 1)
             .problem
         val layout = Layout(problem, ExponentialCost())
-        val targets = problem.groups.filter { it.level == 1 }.map { it.id }
         val random = Random(2)
 
-        repeat(200) {
-            layout.apply(Move(problem.atoms.keys.random(random), targets.random(random)))
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
             assertEquals(layout.costFromScratch(), layout.total, 1e-9 * layout.total)
         }
     }
@@ -74,11 +107,13 @@ class LayoutTest {
     fun `leaves the layout unchanged when computing a delta`() {
         val layout = Layout(twoModules, ExponentialCost())
         val total = layout.total
+        val groups = layout.groups()
 
-        layout.delta(Move("C", "p1"))
+        layout.delta(Relocate(setOf("A", "B"), 0, Target.New(Target.New(Target.Existing(ROOT)))))
 
         assertEquals(total, layout.total)
         assertEquals(twoModules.atoms, layout.assignment())
+        assertEquals(groups, layout.groups())
     }
 
     @Test
@@ -91,6 +126,18 @@ class LayoutTest {
                 atoms = mapOf("A" to ROOT),
                 edges = emptyList(),
             )
+        }
+    }
+
+    /** One of: an atom or two into a package, existing or new; a package into a module, existing or new. */
+    private fun randomMove(layout: Layout, random: Random): Relocate? {
+        val packages = layout.groupsAt(1)
+        val modules = layout.groupsAt(2)
+        return when (random.nextInt(4)) {
+            0 -> Relocate(setOf(layout.atoms.random(random)), 0, Target.Existing(packages.random(random)))
+            1 -> Relocate(layout.atoms.shuffled(random).take(2).toSet(), 0, Target.New(Target.Existing(modules.random(random))))
+            2 -> Relocate(setOf(packages.random(random)), 1, Target.Existing(modules.random(random)))
+            else -> Relocate(setOf(packages.random(random)), 1, Target.New(Target.Existing(ROOT)))
         }
     }
 }

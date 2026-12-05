@@ -1,0 +1,117 @@
+package me.blzr.gda.optimize
+
+/** Where a [Relocate] puts its nodes. */
+sealed interface Target {
+    data class Existing(val id: String) : Target
+
+    /** A new group created under [under], one level below it; a chain of `New` creates several. */
+    data class New(val under: Target) : Target
+}
+
+/**
+ * Put [nodes], all of [level] (atoms at 0, groups above), under [target], which sits at `level + 1` (D030).
+ */
+data class Relocate(val nodes: Set<String>, val level: Int, val target: Target) {
+    companion object {
+        fun atom(atom: String, to: String) = Relocate(setOf(atom), 0, Target.Existing(to))
+    }
+}
+
+/**
+ * A move that was made. [from] maps each node to its old parent, [to] is the resolved target, [created] lists the new
+ * groups top down, [removed] the groups the move emptied, [delta] the change in cost (negative: cheaper).
+ */
+data class ScoredMove(
+    val nodes: Set<String>,
+    val level: Int,
+    val from: Map<String, String>,
+    val to: String,
+    val created: List<String>,
+    val removed: List<String>,
+    val delta: Double,
+)
+
+/** Proposes candidate moves; every subset can't be tried. */
+fun interface MoveGenerator {
+    fun candidates(layout: Layout): List<Relocate>
+}
+
+/** Each atom into each other level-1 group. */
+object AtomMoves : MoveGenerator {
+    override fun candidates(layout: Layout) = layout.atoms.flatMap { atom ->
+        layout.groupsAt(1)
+            .filter { it != layout.parentOf(atom, 0) }
+            .map { Relocate.atom(atom, it) }
+    }
+}
+
+/** Each group under each other existing group one level up, and under a new one where a level above that exists. */
+object GroupMoves : MoveGenerator {
+    override fun candidates(layout: Layout) = (1 until layout.topLevel).flatMap { level ->
+        layout.groupsAt(level).flatMap { group ->
+            val existing = layout.groupsAt(level + 1)
+                .filter { it != layout.parentOf(group, level) }
+                .map { Target.Existing(it) }
+            val new = if (level + 2 > layout.topLevel) emptyList()
+            else layout.groupsAt(level + 2).map { Target.New(Target.Existing(it)) }
+            (existing + new).map { Relocate(setOf(group), level, it) }
+        }
+    }
+}
+
+/**
+ * The connected components of each level-1 group's inside edges, of two atoms or more (D032). Each goes into the
+ * groups of its outside users, or a new group next to them; one that isn't the whole group may also split off into a
+ * new sibling group.
+ */
+object ClusterMoves : MoveGenerator {
+    override fun candidates(layout: Layout) = layout.groupsAt(1).flatMap { group ->
+        val inside = layout.atoms.filter { layout.parentOf(it, 0) == group }.toSet()
+        components(layout, inside).filter { it.size >= 2 }.flatMap { cluster ->
+            targets(layout, group, cluster, wholeGroup = cluster.size == inside.size)
+                .map { Relocate(cluster, 0, it) }
+        }
+    }
+
+    private fun targets(layout: Layout, group: String, cluster: Set<String>, wholeGroup: Boolean): List<Target> {
+        val users = layout.edges
+            .flatMap { listOf(it.from.atom to it.to.atom, it.to.atom to it.from.atom) }
+            .filter { (inCluster, other) -> inCluster in cluster && layout.parentOf(other, 0) != group }
+            .map { (_, other) -> layout.parentOf(other, 0) }
+            .distinct()
+        val nextToUsers = users.flatMap { user ->
+            val parent = layout.parentOfGroup(user) ?: return@flatMap listOf(Target.Existing(user))
+            listOf(Target.Existing(user), Target.New(Target.Existing(parent)))
+        }
+        val parent = layout.parentOfGroup(group)
+        val split = if (wholeGroup || parent == null) emptyList() else listOf(Target.New(Target.Existing(parent)))
+        return (nextToUsers + split).distinct()
+    }
+
+    private fun components(layout: Layout, atoms: Set<String>): List<Set<String>> {
+        val neighbors = mutableMapOf<String, MutableSet<String>>()
+        for (edge in layout.edges) {
+            val (a, b) = edge.from.atom to edge.to.atom
+            if (a !in atoms || b !in atoms) continue
+            neighbors.getOrPut(a) { mutableSetOf() } += b
+            neighbors.getOrPut(b) { mutableSetOf() } += a
+        }
+        val seen = mutableSetOf<String>()
+        val components = mutableListOf<Set<String>>()
+        for (start in atoms) {
+            if (!seen.add(start)) continue
+            val component = mutableSetOf(start)
+            val queue = ArrayDeque(listOf(start))
+            while (queue.isNotEmpty()) {
+                for (next in neighbors[queue.removeFirst()].orEmpty()) {
+                    if (seen.add(next)) {
+                        component += next
+                        queue += next
+                    }
+                }
+            }
+            components += component
+        }
+        return components
+    }
+}

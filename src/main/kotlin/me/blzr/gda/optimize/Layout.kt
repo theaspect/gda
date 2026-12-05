@@ -1,178 +1,241 @@
 package me.blzr.gda.optimize
 
 /**
- * Where every atom sits now, with per-group counters that keep [total] up to date as atoms move.
+ * The current hierarchy and where every atom sits, with per-group counters that keep [total] up to date as nodes
+ * move. Groups can be created and are removed once a move empties them.
  *
- * A move changes `size`, `W` and `exposed` only for the groups on the paths from the old and the new group up to
- * their LCA, so [apply] recomputes just those groups' contributions.
+ * A move changes `size`, `W` and `exposed` only for the groups on the paths from the nodes' old parents and from the
+ * target up to the root, so [apply] recomputes just those groups' contributions.
  */
 class Layout(val problem: Problem, private val cost: CostFunction) {
-    private val levelOf = problem.groups.associate { it.id to it.level }
-
-    /** Each group, then its parent, and so on up to the root: index i holds the ancestor at level `level + i`. */
-    private val chains: Map<String, List<String>> = run {
-        val parentOf = problem.groups.associate { it.id to it.parent }
-        problem.groups.associate { group ->
-            group.id to generateSequence(group.id) { parentOf.getValue(it) }.toList()
-        }
-    }
-
-    private val levelOneGroups = problem.groups.filter { it.level == 1 }.map { it.id }.toSet()
+    private val parent: MutableMap<String, String?> = problem.groups.associate { it.id to it.parent }.toMutableMap()
+    private val level: MutableMap<String, Int> = problem.groups.associate { it.id to it.level }.toMutableMap()
     private val atomGroup = problem.atoms.toMutableMap()
 
+    val topLevel: Int get() = problem.topLevel
+    val atoms: List<String> = problem.atoms.keys.toList()
+
     /** Edges between two different atoms; an edge inside one atom costs nothing and never changes. */
-    private val crossEdges = problem.edges.filter { it.from.atom != it.to.atom }
-    private val incident: Map<String, List<Edge>> = crossEdges
-        .flatMap { listOf(it.from.atom to it, it.to.atom to it) }
+    val edges: List<Edge> = problem.edges.filter { it.from.atom != it.to.atom }
+    private val incident: Map<String, List<Int>> = edges.indices
+        .flatMap { listOf(edges[it].from.atom to it, edges[it].to.atom to it) }
         .groupBy({ it.first }, { it.second })
 
-    private val size = problem.groups.associate { it.id to 0 }.toMutableMap()
-    private val weight = problem.groups.associate { it.id to 0L }.toMutableMap()
+    private val size = mutableMapOf<String, Int>()
+    private val weight = mutableMapOf<String, Long>()
 
     /** Per group: each element inside it → the number of edges reaching it from outside the group. */
-    private val inbound = problem.groups.associate { it.id to mutableMapOf<Any, Int>() }
+    private val inbound = mutableMapOf<String, MutableMap<Any, Int>>()
 
-    /** The atoms' own interface term: it depends on no group, so no move changes it. */
-    private val atomExposureCost = crossEdges
+    /** The atoms' own terms (node cost and interface): they depend on no group, so no move changes them. */
+    private val atomCost = atoms.size * cost.node(0) + edges
         .groupBy { it.to.atom }
-        .values.sumOf { edges -> cost.exposure(0, edges.map { key(0, it.to) }.toSet().size) }
+        .values.sumOf { atomEdges -> cost.exposure(0, atomEdges.map { key(0, it.to) }.toSet().size) }
 
     var total: Double
         private set
 
     init {
-        for (group in atomGroup.values) chains.getValue(group).forEach { size.merge(it, 1, Int::plus) }
-        crossEdges.forEach { count(it, +1) }
-        total = atomExposureCost + problem.groups.sumOf { contribution(it.id) }
+        for (group in atomGroup.values) chain(group).forEach { size.merge(it, 1, Int::plus) }
+        edges.indices.forEach { count(it, +1) }
+        total = atomCost + level.keys.sumOf(::contribution)
     }
 
-    fun groupOf(atom: String): String = atomGroup.getValue(atom)
+    fun parentOf(node: String, nodeLevel: Int): String =
+        if (nodeLevel == 0) atomGroup.getValue(node) else checkNotNull(parent.getValue(node)) { "$node is the root" }
+
+    fun parentOfGroup(group: String): String? = parent.getValue(group)
+
+    fun groupsAt(groupLevel: Int): List<String> = level.filterValues { it == groupLevel }.keys.toList()
 
     fun assignment(): Map<String, String> = atomGroup.toMap()
 
-    /** Moves [move]'s atom and returns the change in [total]. */
-    fun apply(move: Move): Double {
-        require(move.to in levelOneGroups) { "Atoms move only into level-1 groups, not ${move.to}" }
-        val from = groupOf(move.atom)
-        if (from == move.to) return 0.0
+    fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
 
-        val affected = affected(from, move.to)
+    /** Makes [move]; groups it empties are removed. */
+    fun apply(move: Relocate): ScoredMove {
+        validate(move)
+        val from = move.nodes.associateWith { parentOf(it, move.level) }
+        val (to, created) = resolve(move.target, move.level + 1)
+        val delta = rehang(move.nodes.associateWith { to }, move.level)
+        val removed = removeEmptied(from.values.toSet())
+        return ScoredMove(move.nodes, move.level, from, to, created, removed, delta)
+    }
+
+    /** The change in [total] that [move] would make; the layout is left as it was. */
+    fun delta(move: Relocate): Double = trial(move) { it }
+
+    /** Whether [move] keeps every constraint of the problem. */
+    fun allows(move: Relocate): Boolean = problem.constraints.all { constraint ->
+        when (constraint) {
+            is Constraint.Pinned -> move.nodes.none { movesPinned(it, move.level, constraint) }
+            // The graph between groups of a level changes only when nodes below that level change parents.
+            is Constraint.AcyclicAt -> move.level >= constraint.level || trial(move) { isAcyclicAt(constraint.level) }
+        }
+    }
+
+    /** Whether the current layout keeps every constraint; pinned nodes trivially do. */
+    fun satisfiesConstraints(): Boolean = problem.constraints
+        .filterIsInstance<Constraint.AcyclicAt>()
+        .all { isAcyclicAt(it.level) }
+
+    /** [total] computed from nothing but the problem and the current hierarchy; for checking the counters. */
+    fun costFromScratch(): Double {
+        val inside = level.keys.associateWith { mutableSetOf<String>() }
+        for ((atom, group) in atomGroup) chain(group).forEach { inside.getValue(it) += atom }
+
+        fun weightInside(group: String) = edges
+            .filter { it.from.atom in inside.getValue(group) && it.to.atom in inside.getValue(group) }
+            .sumOf { it.weight.toLong() }
+
+        var result = atomCost
+        for ((group, groupLevel) in level) {
+            val atoms = inside.getValue(group)
+            if (atoms.isEmpty()) continue
+            val children = parent.filterValues { it == group }.keys
+            val ownWeight = weightInside(group) - children.sumOf(::weightInside)
+            val exposed = edges
+                .filter { it.to.atom in atoms && it.from.atom !in atoms }
+                .map { key(groupLevel, it.to) }.toSet().size
+            if (ownWeight > 0) result += ownWeight * cost.edge(groupLevel, atoms.size)
+            result += cost.exposure(groupLevel, exposed) + cost.node(groupLevel)
+        }
+        return result
+    }
+
+    private fun validate(move: Relocate) {
+        require(move.nodes.isNotEmpty()) { "A move needs at least one node" }
+        for (node in move.nodes) {
+            if (move.level == 0) {
+                require(node in atomGroup) { "Unknown atom $node" }
+                continue
+            }
+            require(level[node] == move.level) { "$node is not a group at level ${move.level}" }
+            require(parent.getValue(node) != null) { "The root can't move" }
+        }
+    }
+
+    /** Applies [move], hands its delta to [inspect], then puts everything back. */
+    private fun <T> trial(move: Relocate, inspect: (Double) -> T): T {
+        validate(move)
+        val from = move.nodes.associateWith { parentOf(it, move.level) }
+        val totalBefore = total
+        val (to, created) = resolve(move.target, move.level + 1)
+        val delta = rehang(move.nodes.associateWith { to }, move.level)
+        try {
+            return inspect(delta)
+        } finally {
+            rehang(from, move.level)
+            created.asReversed().forEach(::deleteGroup)
+            total = totalBefore
+        }
+    }
+
+    /** The id of [target] at [targetLevel], creating its new groups; returns them top down. */
+    private fun resolve(target: Target, targetLevel: Int): Pair<String, List<String>> = when (target) {
+        is Target.Existing -> {
+            require(level[target.id] == targetLevel) { "${target.id} is not a group at level $targetLevel" }
+            target.id to emptyList()
+        }
+        is Target.New -> {
+            require(targetLevel >= 1) { "A new group can't sit at the atom level" }
+            val (under, created) = resolve(target.under, targetLevel + 1)
+            val id = generateSequence(1) { it + 1 }.map { "new-$it" }.first { it !in level }
+            level[id] = targetLevel
+            parent[id] = under
+            id to created + id
+        }
+    }
+
+    /** Moves each node to its new parent in [placement]; returns the change in [total]. */
+    private fun rehang(placement: Map<String, String>, nodeLevel: Int): Double {
+        val oldParents = placement.keys.map { parentOf(it, nodeLevel) }
+        val affected = (oldParents + placement.values).flatMap(::chain).toSet()
         val before = affected.sumOf(::contribution)
-        val edges = incident[move.atom].orEmpty()
-        edges.forEach { count(it, -1) }
-        chains.getValue(from).forEach { size.merge(it, -1, Int::plus) }
-        atomGroup[move.atom] = move.to
-        chains.getValue(move.to).forEach { size.merge(it, 1, Int::plus) }
-        edges.forEach { count(it, +1) }
+        val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
+        val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
+
+        touched.forEach { count(it, -1) }
+        for ((node, to) in placement) {
+            val atomCount = if (nodeLevel == 0) 1 else size.getOrDefault(node, 0)
+            chain(parentOf(node, nodeLevel)).forEach { size.merge(it, -atomCount, Int::plus) }
+            if (nodeLevel == 0) atomGroup[node] = to else parent[node] = to
+            chain(to).forEach { size.merge(it, atomCount, Int::plus) }
+        }
+        touched.forEach { count(it, +1) }
+
         val delta = affected.sumOf(::contribution) - before
         total += delta
         return delta
     }
 
-    /** The change in [total] that [move] would make; the layout is left as it was. */
-    fun delta(move: Move): Double {
-        val from = groupOf(move.atom)
-        val totalBefore = total
-        val delta = apply(move)
-        apply(Move(move.atom, from))
-        total = totalBefore
-        return delta
+    /** Removes the empty groups among [candidates]' chains, with their (necessarily empty) descendants. */
+    private fun removeEmptied(candidates: Set<String>): List<String> {
+        val empty = candidates.flatMap(::chain).filter { size.getOrDefault(it, 0) == 0 }.toSet()
+        val removed = level.keys.filter { group -> chain(group).any { it in empty } }
+        removed.forEach(::deleteGroup)
+        return removed
     }
 
-    /** Whether [move] keeps every constraint of the problem. */
-    fun allows(move: Move): Boolean {
-        val from = groupOf(move.atom)
-        return problem.constraints.all { constraint ->
-            when (constraint) {
-                is Constraint.Pinned -> move.atom !in constraint.atoms
-                is Constraint.AcyclicAt -> staysAcyclic(move, from, constraint.level)
-            }
-        }
+    private fun deleteGroup(group: String) {
+        level.remove(group)
+        parent.remove(group)
+        size.remove(group)
+        weight.remove(group)
+        inbound.remove(group)
     }
 
-    /** Whether the current layout keeps every constraint; pinned atoms trivially do. */
-    fun satisfiesConstraints(): Boolean = problem.constraints
-        .filterIsInstance<Constraint.AcyclicAt>()
-        .all { isAcyclicAt(it.level) }
+    /** The group, its parent, and so on up to the root: index i holds the ancestor at level `level + i`. */
+    private fun chain(group: String): List<String> = generateSequence(group) { parent.getValue(it) }.toList()
 
-    /** [total] computed from nothing but the problem and the current assignment; for checking the counters. */
-    fun costFromScratch(): Double {
-        val inside = problem.groups.associate { it.id to mutableSetOf<String>() }
-        for ((atom, group) in atomGroup) chains.getValue(group).forEach { inside.getValue(it) += atom }
-
-        fun weightInside(group: String) = crossEdges
-            .filter { it.from.atom in inside.getValue(group) && it.to.atom in inside.getValue(group) }
-            .sumOf { it.weight.toLong() }
-
-        val children = problem.groups.filter { it.parent != null }.groupBy({ it.parent!! }, { it.id })
-        var result = atomExposureCost
-        for (group in problem.groups) {
-            val level = group.level
-            val atoms = inside.getValue(group.id)
-            val ownWeight = weightInside(group.id) - children[group.id].orEmpty().sumOf(::weightInside)
-            val exposed = crossEdges
-                .filter { it.to.atom in atoms && it.from.atom !in atoms }
-                .map { key(level, it.to) }.toSet().size
-            if (ownWeight > 0) result += ownWeight * cost.edge(level, atoms.size)
-            result += cost.exposure(level, exposed)
-        }
-        return result
-    }
+    private fun atomsUnder(node: String, nodeLevel: Int): List<String> =
+        if (nodeLevel == 0) listOf(node) else atoms.filter { node in chain(atomGroup.getValue(it)) }
 
     private fun contribution(group: String): Double {
-        val level = levelOf.getValue(group)
-        val exposure = cost.exposure(level, inbound.getValue(group).size)
-        val weight = weight.getValue(group)
+        val groupSize = size.getOrDefault(group, 0)
+        if (groupSize == 0) return 0.0
+        val groupLevel = level.getValue(group)
+        val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0)
+        val groupWeight = weight.getOrDefault(group, 0L)
         // Skipped when zero: an overflowed size factor times zero would be NaN.
-        if (weight == 0L) return exposure
-        return weight * cost.edge(level, size.getValue(group)) + exposure
+        if (groupWeight == 0L) return own
+        return own + groupWeight * cost.edge(groupLevel, groupSize)
     }
 
-    /** Adds ([sign] = +1) or removes (-1) [edge]'s share of `W` and of the inbound counters. */
-    private fun count(edge: Edge, sign: Int) {
-        val source = chains.getValue(groupOf(edge.from.atom))
-        val target = chains.getValue(groupOf(edge.to.atom))
+    /** Adds ([sign] = +1) or removes (-1) edge [index]'s share of `W` and of the inbound counters. */
+    private fun count(index: Int, sign: Int) {
+        val edge = edges[index]
+        val source = chain(atomGroup.getValue(edge.from.atom))
+        val target = chain(atomGroup.getValue(edge.to.atom))
         val lca = target.indices.first { source[it] == target[it] }
         weight.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
         // The groups below the LCA on the target's side hold the target but not the source.
         for (i in 0 until lca) {
-            val counters = inbound.getValue(target[i])
+            val counters = inbound.getOrPut(target[i]) { mutableMapOf() }
             val element = key(i + 1, edge.to)
             val count = counters.getOrDefault(element, 0) + sign
             if (count == 0) counters.remove(element) else counters[element] = count
         }
     }
 
-    private fun key(level: Int, member: Member): Any = when (problem.levels[level].exposureUnit) {
+    private fun key(keyLevel: Int, member: Member): Any = when (problem.levels[keyLevel].exposureUnit) {
         ExposureUnit.MEMBER -> member
         ExposureUnit.ATOM -> member.atom
     }
 
-    private fun affected(from: String, to: String): Set<String> {
-        val a = chains.getValue(from)
-        val b = chains.getValue(to)
-        val lca = a.indices.first { a[it] == b[it] }
-        return (a.subList(0, lca + 1) + b.subList(0, lca + 1)).toSet()
+    /** Whether moving [node] would move something [pinned] holds in place: the node itself or one inside it. */
+    private fun movesPinned(node: String, nodeLevel: Int, pinned: Constraint.Pinned): Boolean {
+        if (nodeLevel == 0) return node in pinned.atoms
+        if (node in pinned.groups) return true
+        val groupsInside = level.keys.filter { group -> node in chain(group) }
+        return groupsInside.any { it in pinned.groups } || atomsUnder(node, nodeLevel).any { it in pinned.atoms }
     }
 
-    private fun ancestorAt(group: String, level: Int) = chains.getValue(group)[level - 1]
-
-    private fun staysAcyclic(move: Move, from: String, level: Int): Boolean {
-        // The graph between groups of this level changes only if the atom changes its group at this level.
-        if (ancestorAt(from, level) == ancestorAt(move.to, level)) return true
-        val totalBefore = total
-        apply(move)
-        val acyclic = isAcyclicAt(level)
-        apply(Move(move.atom, from))
-        total = totalBefore
-        return acyclic
-    }
-
-    private fun isAcyclicAt(level: Int): Boolean {
+    private fun isAcyclicAt(arcLevel: Int): Boolean {
         val arcs = mutableMapOf<String, MutableSet<String>>()
-        for (edge in crossEdges) {
-            val source = ancestorAt(groupOf(edge.from.atom), level)
-            val target = ancestorAt(groupOf(edge.to.atom), level)
+        for (edge in edges) {
+            val source = chain(atomGroup.getValue(edge.from.atom))[arcLevel - 1]
+            val target = chain(atomGroup.getValue(edge.to.atom))[arcLevel - 1]
             if (source != target) arcs.getOrPut(source) { mutableSetOf() } += target
         }
         val done = mutableSetOf<String>()

@@ -1,12 +1,18 @@
 package me.blzr.gda.optimize
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-/** Level costs only (sizeBase 1, λ 0) unless a test says otherwise: 10 per package, 100 per module, 1000 above. */
+/**
+ * Level costs only (sizeBase 1, λ 0, no node cost) unless a test says otherwise: 10 per package, 100 per module, 1000
+ * above.
+ */
 class GreedyOptimizerTest {
-    private val levelsOnly = ExponentialCost(sizeBase = 1.0, lambda = 0.0)
+    private val levelsOnly = ExponentialCost(sizeBase = 1.0, lambda = 0.0, nodeWeight = 0.0)
+
+    private fun Result.summary() = moves.map { it.nodes to it.to }
 
     /** A and B in p1 both lean on C, alone in p2 of the same module. */
     private fun leaningOnC(block: ProblemBuilder.() -> Unit = {}) = problem {
@@ -24,8 +30,9 @@ class GreedyOptimizerTest {
         // Moving C into p1 costs 10 × 10 instead of 100 × 10; moving A or B into p2 only gets to 550.
         val result = GreedyOptimizer().optimize(leaningOnC(), levelsOnly)
 
-        assertEquals(listOf(ScoredMove("C", "p2", "p1", -900.0)), result.moves)
-        assertEquals(1000.0, result.startCost)
+        assertEquals(listOf(setOf("C") to "p1"), result.summary())
+        assertEquals(-900.0, result.moves.single().delta)
+        assertEquals(listOf("p2"), result.moves.single().removed)
         assertEquals(100.0, result.endCost)
     }
 
@@ -34,10 +41,7 @@ class GreedyOptimizerTest {
         // A then B follow C into p2, each saving 450; A goes first on a tie.
         val result = GreedyOptimizer().optimize(leaningOnC { pin("C") }, levelsOnly)
 
-        assertEquals(
-            listOf(ScoredMove("A", "p1", "p2", -450.0), ScoredMove("B", "p1", "p2", -450.0)),
-            result.moves,
-        )
+        assertEquals(listOf(setOf("A") to "p2", setOf("B") to "p2"), result.summary())
     }
 
     @Test
@@ -72,15 +76,16 @@ class GreedyOptimizerTest {
     fun `takes the best move even when it makes a module cycle, unless told not to`() {
         val result = GreedyOptimizer().optimize(moduleCycle {}, levelsOnly)
 
-        assertEquals(listOf("C" to "p1", "B" to "p1"), result.moves.map { it.atom to it.to })
+        assertEquals(listOf(setOf("C") to "p1", setOf("B") to "p1"), result.summary())
     }
 
     @Test
     fun `keeps the module graph acyclic`() {
-        // C → p1 would save 4050 but closes m1 → m2 → m1; B → p1 saves 90, after which C can follow without a cycle.
+        // C → p1 would save 4050 and p3 → m1 3600, both closing m1 → m2 → m1; B → p1 saves 90, after which C can
+        // follow without a cycle.
         val result = GreedyOptimizer().optimize(moduleCycle { acyclicAt("module") }, levelsOnly)
 
-        assertEquals(listOf("B" to "p1", "C" to "p1"), result.moves.map { it.atom to it.to })
+        assertEquals(listOf(setOf("B") to "p1", setOf("C") to "p1"), result.summary())
         assertEquals(70.0, result.endCost)
     }
 
@@ -98,11 +103,88 @@ class GreedyOptimizerTest {
     }
 
     @Test
-    fun `puts scrambled atoms back into their planted packages`() {
+    fun `moves a knit cluster whole where no single atom move pays`() {
+        // A ⇄ B are knit (weight 10) and used only by the pinned U in m2: 100 + 6000. Either alone moving to p2
+        // breaks the knit edge across modules; both together end at 10 × 10 + 10 × 6.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B", "X") } }
+            group("m2") { group("p2") { atoms("U") } }
+            edge("A", "B", weight = 10)
+            edge("U", "A", weight = 3)
+            edge("U", "B", weight = 3)
+            pin("U")
+        }
+
+        val result = GreedyOptimizer().optimize(problem, levelsOnly)
+
+        assertEquals(listOf(setOf("A", "B") to "p2"), result.summary())
+        assertEquals(160.0, result.endCost)
+    }
+
+    /**
+     * With a size factor of 2, C1 ⇄ C2 (weight 100) make p3 dear to grow, so B1, B2 are better off next to it than in
+     * it. Sizes: p2 2 (or 3 with X), p3 2.
+     */
+    private fun heavyNeighbor(block: ProblemBuilder.() -> Unit) = problem {
+        group("m1") {
+            group("p1") { atoms("A") }
+            block()
+        }
+        group("m2") { group("p3") { atoms("C1", "C2") } }
+        edge("B1", "B2")
+        edge("C1", "B1")
+        edge("C1", "C2", weight = 100)
+    }
+
+    private val sizeTwo = ExponentialCost(sizeBase = 2.0, lambda = 0.0, nodeWeight = 0.0)
+
+    @Test
+    fun `moves a package to the module that uses it`() {
+        // Start: B1 → B2 10 × 2² = 40; C1 → B1 across modules 1000 × 2⁵ = 32 000; C1 → C2 10 × 2² × 100 = 4000.
+        // p2 → m2: C1 → B1 meets in m2 of 4 atoms, 100 × 2⁴ = 1600, total 5640. Merging into p3 gets only to 16 320.
+        val result = GreedyOptimizer().optimize(heavyNeighbor { group("p2") { atoms("B1", "B2") } }, sizeTwo)
+
+        assertEquals(setOf("p2") to "m2", result.summary().first())
+        assertEquals(-30400.0, result.moves.first().delta)
+    }
+
+    @Test
+    fun `extracts a cluster into a new package next to its users`() {
+        // X shares p2 but not the edges: moving p2 whole takes X along into m2 (7280); a new package for B1, B2 in
+        // m2 keeps m2 at 4 atoms: 40 + 1600 + 4000 = 5640, from 68 080.
+        val result = GreedyOptimizer().optimize(heavyNeighbor { group("p2") { atoms("B1", "B2", "X") } }, sizeTwo)
+        val first = result.moves.first()
+
+        assertEquals(setOf("B1", "B2") to "new-1", first.nodes to first.to)
+        assertEquals(listOf("new-1"), first.created)
+        assertEquals(-62440.0, first.delta)
+    }
+
+    @Test
+    fun `never moves a group holding a pinned atom`() {
+        val result = GreedyOptimizer().optimize(
+            heavyNeighbor { group("p2") { atoms("B1", "B2") } }.copy(constraints = listOf(Constraint.Pinned(setOf("B2")))),
+            sizeTwo,
+        )
+
+        assertEquals(false, result.moves.any { "p2" in it.nodes || "B2" in it.nodes })
+    }
+
+    /**
+     * The planted layout need not be the optimum: the default cost may merge planted packages and modules, since the
+     * edges between them cross modules and every group costs a node. What must hold: atoms planted together end
+     * together, and the result is no dearer than the planted layout.
+     */
+    @Test
+    fun `reunites scrambled atoms with their planted packages`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 5, scrambled = 8, seed = 7)
 
         val result = GreedyOptimizer().optimize(planted.problem, ExponentialCost())
 
-        assertEquals(planted.ideal, result.atoms)
+        val split = planted.ideal.entries.groupBy({ it.value }, { it.key })
+            .filterValues { atoms -> atoms.map { result.atoms.getValue(it) }.toSet().size > 1 }
+        assertEquals(emptyMap<String, List<String>>(), split)
+        val plantedCost = Layout(planted.problem.copy(atoms = planted.ideal), ExponentialCost()).total
+        assertTrue(result.endCost <= plantedCost) { "${result.endCost} > planted $plantedCost" }
     }
 }
