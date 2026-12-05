@@ -92,14 +92,18 @@ class AssessmentsTest {
             Assessments.Entry("w", "s", "R001", "Agree", "F001", "wanted", "0|a.A|=m1"),
             Assessments.Entry("f", "s", "R001", "Agree", "F002", "fought", "0|a.B|=m2"),
             Assessments.Entry("g", "s", "R001", "Agree", "", "gone", "0|a.Gone|=m1"),
+            Assessments.Entry("p", "s", "R001", "Disagree", "", "pinned", "0|a.Pinned|=m1"),
+            Assessments.Entry("d", "s", "R001", "Agree", "", "done", "0|a.Done|=m1"),
         ).associateBy { it.key }
         val section = Assessments.droppedSection(known, emptySet()) { m ->
-            when (m.nodes.single()) { "a.A" -> -12.0; "a.B" -> 30.0; else -> null }
+            when (m.nodes.single()) { "a.A" -> -12.0; "a.B" -> 30.0; "a.Pinned" -> Double.NaN; "a.Done" -> 0.0; else -> null }
         }
 
         assertEquals(true, "still wanted (delta -12): past the move budget" in section)
         assertEquals(true, "a term fights it (delta +30)" in section)
         assertEquals(true, "can't replay (classes or target gone)" in section)
+        assertEquals(true, "blocked by a pin or a frozen module" in section)
+        assertEquals(true, "done already, or neutral (delta 0)" in section)
     }
 
     @Test

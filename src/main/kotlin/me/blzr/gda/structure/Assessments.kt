@@ -127,7 +127,7 @@ object Assessments {
 
     /**
      * The judged moves this run no longer recommends, by verdict. With [replay] (a move's delta on the final layout, or
-     * null when it can't be replayed), each says why: still wanted (a negative delta: past the move budget), a term
+     * null when it can't be replayed, NaN when a constraint forbids it), each says why: still wanted (a negative delta: past the move budget), a term
      * now fights it (a positive delta), or gone (its classes or target no longer exist). A3: after R028, half the
      * drops at 20 moves were the budget.
      */
@@ -149,6 +149,8 @@ object Assessments {
             val now = when {
                 entry.move.isEmpty() -> "no move recorded"
                 delta == null -> "can't replay (classes or target gone)"
+                delta.isNaN() -> "blocked by a pin or a frozen module"
+                kotlin.math.abs(delta) < 0.5 -> "done already, or neutral (delta 0)"
                 delta < 0 -> "still wanted (delta ${"%.0f".format(Locale.ROOT, delta)}): past the move budget"
                 else -> "a term fights it (delta +${"%.0f".format(Locale.ROOT, delta)})"
             }
