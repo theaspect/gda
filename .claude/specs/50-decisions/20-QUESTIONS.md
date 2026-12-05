@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q42 | Should api modules hold only contracts (interfaces, DTOs), priced when anything else enters or a contract leaves? | open | R011 |
+| Q41 | Is `:svc-lambda` the Lambda packaging of `:svc`, so its depending on all of `:svc` is intended? | open | R011 move 1 |
 | Q40 | Can the search run in parallel, to be faster? | the user: write it down for later | 20-STRUCTURE-COST "Ideas" |
 | Q39 | Model build capabilities: a class needing a kapt processor only where the module has it? | yes, priced by how many libraries the module would need, weighted by their size | D046 |
 | — | Vendor bounds: a ban or a weight? (asked again by my mistake: I had built a ban) | a large weight, no bans | `misplacedWeight`, `crossingWeight` |

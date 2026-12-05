@@ -50,15 +50,21 @@ object DeadCode {
     /** The classes among [atoms] called from outside, each with why. */
     fun roots(atoms: Set<String>, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Map<String, String> {
         val roots = mutableMapOf<String, String>()
-        for (read in bytecode.values) {
+        // A class name in two projects is an atom per project (`name@:project`): look for both spellings.
+        fun atomOf(cls: String, project: String) = when {
+            cls in atoms -> cls
+            "$cls@$project" in atoms -> "$cls@$project"
+            else -> null
+        }
+        for ((project, read) in bytecode) {
             for ((cls, names) in read.annotations) {
-                if (cls !in atoms) continue
-                names.firstOrNull { it in entry.annotations }?.let { roots.putIfAbsent(cls, "@" + it.substringAfterLast('.')) }
+                val atom = atomOf(cls, project) ?: continue
+                names.firstOrNull { it in entry.annotations }?.let { roots.putIfAbsent(atom, "@" + it.substringAfterLast('.')) }
             }
-            for (cls in read.mains) if (cls in atoms) roots.putIfAbsent(cls, "main")
+            for (cls in read.mains) atomOf(cls, project)?.let { roots.putIfAbsent(it, "main") }
             for (r in read.references) {
-                if (r.kind != ReferenceKind.INHERIT || r.fromClass !in atoms || r.toClass !in entry.supertypes) continue
-                roots.putIfAbsent(r.fromClass, "implements " + r.toClass.substringAfterLast('.'))
+                if (r.kind != ReferenceKind.INHERIT || r.toClass !in entry.supertypes) continue
+                atomOf(r.fromClass, project)?.let { roots.putIfAbsent(it, "implements " + r.toClass.substringAfterLast('.')) }
             }
         }
         for (cls in entry.classes) if (cls in atoms) roots.putIfAbsent(cls, "listed")
