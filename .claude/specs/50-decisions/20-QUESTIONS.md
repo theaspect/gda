@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Document verifying a finding: with the user's consent, apply it in a worktree, build, measure the improvement | yes | docs/VERIFYING-A-FINDING.md; `--metrics-file` |
 | — | A recommendation that disappears is a signal too | yes: kept/dropped counts and a table of dropped judged moves | D072 |
 | — | Are the 8 moves left to assess really new, or earlier ones skipped? | all 8 new: none shares a class with a judged move | — |
 | — | A file of judged recommendations, indexed with the findings, so agents skip moves already triaged | yes | D072 |

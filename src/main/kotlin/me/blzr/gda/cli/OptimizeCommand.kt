@@ -58,6 +58,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     private val baseline by option("--baseline", help = "Metrics written earlier (say, on main), to compare with.")
         .file(mustExist = true, canBeDir = false)
 
+    private val metricsFile by option(
+        "--metrics-file",
+        help = "Where --metrics writes (default: <run>.metrics.properties next to --config); say, a worktree's own file.",
+    ).file(canBeDir = false)
+
     private val assessments by option(
         "--assessments",
         help = "The triage file of moves judged before (D072; default: assessments.tsv next to --config).",
@@ -139,7 +144,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 java.util.Properties().apply { file.reader().use(::load) }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it).trim().toDouble() } }
             }
             echo(Metrics.table(before ?: emptyMap(), values, "Baseline", "Now"))
-            val out = config?.let { java.io.File(it.absoluteFile.parentFile, "${it.nameWithoutExtension}.metrics.properties") }
+            val out = metricsFile ?: config?.let { java.io.File(it.absoluteFile.parentFile, "${it.nameWithoutExtension}.metrics.properties") }
+            require(out == null || baseline == null || out.absoluteFile != baseline!!.absoluteFile) {
+                "--metrics would overwrite its own --baseline $out: give --metrics-file"
+            }
             out?.writeText(values.entries.joinToString("\n", postfix = "\n") { (key, value) -> "$key = ${Metrics.format(value)}" })
             out?.let { echo("Metrics: $it") }
             return
