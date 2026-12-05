@@ -148,9 +148,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             project.path to StructureAdapter.selectProjects(build, project.path).map { it.path }.toSet() - project.path
         }
         // What each project's tests use: they never move, but a class leaving them makes their module depend on it.
+        // A class's own unit test (XTest, XSpec, XIT, XTests) moves with it: only other tests hold it in place.
         val testUses = projects.associate { project ->
             val read = BytecodeReader.read(project.testClassesDirs)
-            project.path to read.references.filter { it.toClass !in read.classes }
+            project.path to read.references.filter { it.toClass !in read.classes && !isOwnTest(it.fromClass, it.toClass) }
                 .groupingBy { it.toClass }.fold(0) { sum, r -> sum + r.count }
         }.filterValues { it.isNotEmpty() }
         progress("indexing the external libraries")
@@ -170,6 +171,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         )
         progress("indexed ${index.size.size} libraries, ${libraries.classArtifact.size} referenced classes")
         return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses)
+    }
+
+    /** Whether [test] is [cls]'s own unit test: the same name with a test suffix. */
+    private fun isOwnTest(test: String, cls: String): Boolean {
+        val name = test.substringAfterLast('.')
+        val target = cls.substringAfterLast('.')
+        return listOf("Test", "Tests", "Spec", "IT").any { name == target + it }
     }
 
     private fun externalId(component: me.blzr.gda.model.Component): String {
