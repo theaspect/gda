@@ -43,6 +43,8 @@ target (CLAUDE.md, Safety).
 | K4 Package cycles (bytecode) | Packages of a module in a reference loop | S / medium | see S004 | D080 |
 | A3 Re-evaluate dropped judged moves | Store each judged move's spec; a report tells "past the budget" from "a term fights it" | S / high: R028 showed half the drops were the budget | S / pending the next run with specs | D072 |
 | A4 Net moves | Where classes end against where they started, chains of moves collapsed | S / high: a greedy path through a temporary module (R029) | S / pending the next run | D081 |
+| K1 Cohesion inside a class (bytecode) | Classes whose method groups share nothing (LCOM4) | M / high | S (the reader keeps member references) / see the next run | D082 |
+| C2 What triggers CI | Workflow path filters | S / medium | S, no code / medium: no path filters; CI seeds Gradle's build cache, so unchanged modules' tests come from cache and the rebuild cost holds for CI too | — |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -58,7 +60,6 @@ target (CLAUDE.md, Safety).
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
 | C1 | **Real test time per module**: job and step durations, test-report artifacts | A rerun suite costs its seconds, not 1: an 11-minute suite and a 5-second one differ | The rebuild cost and `suitesPerChange` in CI minutes | M / high: a new reader and a mapping from jobs to modules; makes the rebuild cost honest |
-| C2 | **What triggers what**: workflow `paths` filters, jobs per module | Which modules' changes start which jobs | The rebuild cost by jobs triggered | S / medium: YAML parsing; refines C1 |
 | C3 | **Flaky and failing tests** over the run history | Unreliable suites | Ranks findings; a risk next to moves touching them | M / medium: needs test reports per run |
 
 (Local `build/test-results` of a developer's checkout hold partial runs only: not a source for C1.)
@@ -74,7 +75,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| K1 | **Cohesion inside a class**: which methods share fields and injected beans | God classes whose method groups don't touch each other | Split candidates; the input to M1 | M / high: the reader keeps member references already; unblocks extractions (R018) |
 | K3 | **Public but module-local** | Members and classes only their module uses | Findings: make them `internal`/private | S / medium: many small findings, no move |
 
 ### Schema and configuration
