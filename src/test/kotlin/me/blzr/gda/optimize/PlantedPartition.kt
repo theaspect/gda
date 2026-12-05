@@ -4,7 +4,8 @@ import kotlin.random.Random
 
 /**
  * A seeded problem with a known planted layout: every atom references every other atom of its package, and each
- * package references [crossEdges] atoms of other packages: the first in the next package, the rest in random ones.
+ * package references [crossEdges] atoms of other packages: the first in the next package, the rest in random ones,
+ * and [siblingEdges] atoms of each other package in its own module, so modules have structure of their own.
  * Then [scrambled] atoms are moved to a random other package.
  *
  * Packages hold [atomsPerPackage] atoms, give or take up to [sizeSpread] (at least 2). Levels are class / package /
@@ -18,6 +19,7 @@ class PlantedPartition(
     seed: Long,
     crossEdges: Int = 1,
     sizeSpread: Int = 0,
+    siblingEdges: Int = 0,
 ) {
     val ideal: Map<String, String>
     val problem: Problem
@@ -54,6 +56,13 @@ class PlantedPartition(
         for (pkg in packages) repeat(crossEdges - 1) {
             val other = (packages - pkg).random(random)
             edges += Edge(Member(atomsOf.getValue(pkg).random(random)), Member(atomsOf.getValue(other).random(random)))
+        }
+        val moduleOf = groups.filter { it.level == 1 }.associate { it.id to it.parent }
+        for (pkg in packages) for (sibling in packages) {
+            if (sibling == pkg || moduleOf[sibling] != moduleOf[pkg]) continue
+            repeat(siblingEdges) {
+                edges += Edge(Member(atomsOf.getValue(pkg).random(random)), Member(atomsOf.getValue(sibling).random(random)))
+            }
         }
 
         val start = ideal.toMutableMap()

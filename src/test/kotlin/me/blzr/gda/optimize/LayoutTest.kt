@@ -67,6 +67,24 @@ class LayoutTest {
     }
 
     @Test
+    fun `weighs the expected edges by the resolution`() {
+        val problem = problem {
+            group("m1") {
+                group("p1") { atoms("A", "B") }
+                group("p2") { atoms("C", "D") }
+            }
+            edge("A", "B")
+            edge("C", "D")
+            edge("B", "C")
+        }
+        val cost = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0,
+            resolution = 2.0)
+
+        // p1, p2: 1 − 2 × 2/3 each; m1 and the root: 3 − 2 × 3 = −3 each, so they earn −3: a cost of 3 each.
+        assertEquals(-2 * (1 - 4.0 / 3) + 6.0, Layout(problem, cost).total, 1e-12)
+    }
+
+    @Test
     fun `charges every element seen from outside its group`() {
         // Edges 3010; atoms B and C expose one member each: 1 + 1; C is exposed by p2: 10 and by m2: 100.
         assertEquals(3122.0, Layout(twoModules, cost(lambda = 1.0)).total)

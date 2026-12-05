@@ -62,6 +62,10 @@ modularity, unnormalized). It has no trivial optimum either way: one giant group
 `edgeWeight = 0` turns the edge term off. Off by default until experiments settle it (E006 in the journal: it keeps
 packages where the edge term merges them).
 
+The expected edges are weighted by a resolution γ per level (Reichardt–Bornholdt), `resolution × resolutionBase^(ℓ−1)`:
+`L − γ × Dout × Din / m`. One γ for every level lays the same partition at every level; a γ falling with the level
+(2 at packages, 0.5 at modules) recovers planted packages and modules both (E007).
+
 ### Interface term
 
 `exposed_g` counts the elements inside `g` that something outside `g` references:

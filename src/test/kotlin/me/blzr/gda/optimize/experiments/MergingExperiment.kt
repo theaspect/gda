@@ -22,7 +22,7 @@ class MergingExperiment {
     private val seeds = 1L..5L
 
     /** The generator's knobs: edges from each package to others, and how much package sizes vary. */
-    private data class Shape(val crossEdges: Int = 1, val sizeSpread: Int = 0)
+    private data class Shape(val crossEdges: Int = 1, val sizeSpread: Int = 0, val siblingEdges: Int = 0)
 
     @Test
     fun `E001 merging across sizeBase, nodeWeight and lambda`() {
@@ -89,6 +89,40 @@ class MergingExperiment {
         }
     }
 
+    /**
+     * A generator with module structure: packages of a module reference each other [Shape.siblingEdges] times per
+     * pair, so modules are communities too. Does modularity recover modules as well as packages, and does a
+     * resolution γ > 1 keep small packages apart?
+     */
+    @Test
+    fun `E007 planted modules and resolution`() {
+        val shapes = listOf(2, 4).flatMap { sibling ->
+            listOf(1, 3).flatMap { cross -> listOf(0, 3).map { Shape(cross, it, sibling) } }
+        }
+        val modularity = ExponentialCost(lambda = 0.0, nodeWeight = 0.0, edgeWeight = 0.0, modularityWeight = 1.0)
+        val configs = listOf(
+            "default (D042)" to ExponentialCost(),
+            "modularity γ 1" to modularity,
+            "modularity γ 1.5" to modularity.copy(resolution = 1.5),
+            "modularity γ 2" to modularity.copy(resolution = 2.0),
+            "modularity γ 1.5, λ 0.1" to modularity.copy(resolution = 1.5, lambda = 0.1),
+            "modularity γ 1.5 → 0.75" to modularity.copy(resolution = 1.5, resolutionBase = 0.5),
+            "modularity γ 2 → 1" to modularity.copy(resolution = 2.0, resolutionBase = 0.5),
+            "modularity γ 2 → 0.5" to modularity.copy(resolution = 2.0, resolutionBase = 0.25),
+        )
+        println("| sibling edges | cross edges | size spread | cost | packages | modules | exact packages | exact modules | split |")
+        println("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        for (shape in shapes) for ((label, cost) in configs) {
+            val runs = seeds.map { run(it, shape, cost) }
+            println(
+                "| ${shape.siblingEdges} | ${shape.crossEdges} | ${shape.sizeSpread} | $label " +
+                    "| ${runs.mean { it.packages }} / ${runs.mean { it.plantedPackages }} | ${runs.mean { it.modules }} " +
+                    "| ${runs.count { it.exact }}/${runs.size} | ${runs.count { it.exactModules }}/${runs.size} " +
+                    "| ${runs.count { it.split }}/${runs.size} |",
+            )
+        }
+    }
+
     /** Why recovery degrades at sizeBase 1.2: the moves of every run that missed the planted layout. */
     @Test
     fun `E005 the moves where sizeBase 1·2 misses`() {
@@ -134,11 +168,12 @@ class MergingExperiment {
         val split: Boolean,
         val ratio: Double,
         val difference: Double,
+        val exactModules: Boolean,
     )
 
     private fun planted(seed: Long, shape: Shape) = PlantedPartition(
         modules = 3, packagesPerModule = 3, atomsPerPackage = 5, scrambled = 8, seed = seed,
-        crossEdges = shape.crossEdges, sizeSpread = shape.sizeSpread,
+        crossEdges = shape.crossEdges, sizeSpread = shape.sizeSpread, siblingEdges = shape.siblingEdges,
     )
 
     private fun run(seed: Long, shape: Shape, cost: ExponentialCost): Run {
@@ -155,8 +190,13 @@ class MergingExperiment {
             split = plantedPackages.any { together -> together.map { result.atoms.getValue(it) }.toSet().size > 1 },
             ratio = result.endCost / plantedCost,
             difference = result.endCost - plantedCost,
+            exactModules = modulePartition(result.atoms, result.groups.associate { it.id to it.parent }) ==
+                modulePartition(planted.ideal, planted.problem.groups.associate { it.id to it.parent }),
         )
     }
+
+    private fun modulePartition(atoms: Map<String, String>, parent: Map<String, String?>): Set<Set<String>> =
+        partition(atoms.mapValues { (_, pkg) -> parent.getValue(pkg)!! })
 
     private fun partition(atoms: Map<String, String>): Set<Set<String>> =
         atoms.entries.groupBy({ it.value }, { it.key }).values.map { it.toSet() }.toSet()

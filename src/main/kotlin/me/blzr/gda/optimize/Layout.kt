@@ -278,7 +278,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun modularityGain(groupLevel: Int, insideWeight: Long, out: Long, `in`: Long): Double {
         val weight = cost.modularity(groupLevel)
         if (weight == 0.0 || totalWeight == 0L) return 0.0
-        return weight * (insideWeight - out.toDouble() * `in` / totalWeight)
+        return weight * (insideWeight - cost.resolution(groupLevel) * out.toDouble() * `in` / totalWeight)
     }
 
     private fun key(keyLevel: Int, member: Member): Any = when (problem.levels[keyLevel].exposureUnit) {

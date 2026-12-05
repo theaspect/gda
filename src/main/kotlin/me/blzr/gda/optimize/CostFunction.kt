@@ -31,6 +31,12 @@ interface CostFunction {
      */
     fun modularity(level: Int): Double = 0.0
 
+    /**
+     * γ in `L − γ × Dout × Din / m` (Reichardt–Bornholdt): above 1 the expected edges weigh more, so smaller groups
+     * pay; below 1 larger groups do.
+     */
+    fun resolution(level: Int): Double = 1.0
+
     val sizeMeasure: SizeMeasure get() = SizeMeasure.LCA
 }
 
@@ -47,6 +53,8 @@ data class ExponentialCost(
     val edgeWeight: Double = 1.0,
     val modularityWeight: Double = 0.0,
     val modularityBase: Double = 1.0,
+    val resolution: Double = 1.0,
+    val resolutionBase: Double = 1.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -54,6 +62,9 @@ data class ExponentialCost(
     }
 
     override fun modularity(level: Int) = modularityWeight * modularityBase.pow(level - 1)
+
+    /** `resolution × resolutionBase^(level − 1)`: a base below 1 gives higher levels a coarser scale. */
+    override fun resolution(level: Int) = resolution * resolutionBase.pow(level - 1)
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

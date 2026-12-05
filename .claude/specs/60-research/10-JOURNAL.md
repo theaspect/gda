@@ -19,6 +19,55 @@ be wrong.
 | A6 | The LCA's size is the right size for an edge | D023 | the joined size (E004) is worse; the LCA's size makes the root dominate (E005) |
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; a generator with module structure is needed |
 
+## E007: planted modules, and a resolution per level (2026-12-06)
+
+**Question** (Q19). With a generator whose modules are communities too, does modularity recover modules as well as
+packages? Does a resolution γ > 1 (Reichardt–Bornholdt) keep small packages apart?
+
+**Setup.** `PlantedPartition` gained `siblingEdges`: each package references each other package of its own module
+that many times. New cost parameters: `resolution` (γ in `L − γ × Dout × Din / m`) and `resolutionBase`
+(γ at level ℓ is `resolution × resolutionBase^(ℓ − 1)`). Modularity only (`edgeWeight = 0`, `λ = 0`,
+`nodeWeight = 0`) unless stated. `MergingExperiment.E007`; shapes: sibling edges 2 or 4 × cross edges 1 or 3 ×
+spread 0 or 3; 5 seeds. New metric: exact modules, the final module partition of the atoms against the planted one.
+
+**Facts.** Exact packages / exact modules, out of 5:
+
+| sibling, cross, spread | default (D042) | γ 1 | γ 1.5 | γ 2 | γ 1.5 → 0.75 | γ 2 → 1 | γ 2 → 0.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2, 1, 0 | 0 / 5 | 5 / 0 | 4 / 0 | 5 / 0 | 5 / 5 | 5 / 0 | **5 / 5** |
+| 2, 3, 0 | 0 / 2 | 1 / 0 | 4 / 0 | 4 / 0 | 4 / 4 | 4 / 0 | **4 / 5** |
+| 4, 1, 0 | 0 / 0 | 0 / 5 | 3 / 0 | 3 / 0 | 3 / 5 | 3 / 5 | **3 / 5** |
+| 4, 3, 0 | 0 / 0 | 0 / 4 | 3 / 0 | 2 / 0 | 3 / 5 | 3 / 5 | **3 / 5** |
+| 2, 1, 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 |
+| 2, 3, 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 |
+| 4, 1, 3 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | **0 / 5** |
+| 4, 3, 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 3 | 0 / 0 | **0 / 5** |
+
+(γ a → b: a at packages, b at modules.) With one γ for every level, the final number of modules equaled the number of
+packages in every run except γ 1 on sibling 4, where packages merged into the 3 modules (3.0 packages, 3.0 modules).
+With γ 1.5, λ 0.1 the results were close to γ 1.5. In the spread-3 shapes the final packages were 4.8–7.0 of 9; a
+planted package was split in 1–2 of 5 runs in most spread-3 cells.
+
+**Conclusions.**
+
+1. **One resolution finds one partition.** With the same γ at every level, modularity lays the same partition at the
+   package and the module level: either every package its own module or every module one package. Recovering a
+   hierarchy needs a coarser scale higher up.
+2. **A resolution falling with the level recovers the hierarchy.** γ 2 at packages and 0.5 at modules recovered the
+   planted modules in every run of every equal-sized shape and of the denser varied-size shapes, and the packages in
+   3–5 of 5 runs where packages are equal-sized. This is the first setting that recovers both levels.
+3. **Varied package sizes are still lost at the package level** (0/5 everywhere with spread 3), though modules
+   survive. The small packages merge; A4 stays open.
+4. **E006's "every package its own module" was the single γ**, not only the generator: with module structure planted
+   and one γ, the modules were still dissolved.
+
+**Open.**
+
+- Tune γ per level on more shapes; is `resolutionBase` 0.25 (γ 2 → 0.5) a general rule or this generator's?
+- Package sizes: a size-aware null model, or accept that tiny packages merge.
+- Real projects.
+- Nested packages (`com.a` ⊃ `com.a.b`) as levels: deeper hierarchies and the search time they cost (Q21).
+
 ## E006: a cost relative to a null model (modularity) (2026-12-06)
 
 **Question** (Q18). Does a term that rewards a group's inside edges beyond those expected by chance keep the planted
