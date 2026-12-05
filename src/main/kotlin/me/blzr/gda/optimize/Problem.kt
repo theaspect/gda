@@ -39,6 +39,13 @@ sealed interface Constraint {
 }
 
 /**
+ * How often atoms change, for the rebuild cost (D044, D062): a change to an atom reruns the tests of every group at
+ * [level] that depends on its group, transitively, and of its own group if that has tests ([testGroups]). Moving a
+ * often-changed atom from the bottom of the graph towards a leaf cuts how many test suites a typical change reruns.
+ */
+data class Changes(val level: Int, val frequency: Map<String, Int>, val testGroups: Set<String>)
+
+/**
  * API groups at [level] hold contracts only (Q43): interfaces and DTOs another application depends on instead of on
  * the implementation. The cost prices an atom in an API group that isn't contract-shaped ([shaped]: an interface, an
  * enum, a data class, a declarative client), and a contract that started in an API group ([contracts]) leaving it.
@@ -111,6 +118,7 @@ data class Problem(
     val applications: Applications? = null,
     val externalUses: List<ExternalUse> = emptyList(),
     val contracts: Contracts? = null,
+    val changes: Changes? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

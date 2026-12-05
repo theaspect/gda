@@ -323,6 +323,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `foreignEntryWeight` | each entry point an application drags in from another module (D054) |
   | `draggedWeight` | each class an application drags onto its classpath (D055) |
   | `contractWeight` | a contract leaving its api module, or a non-contract inside one (D061) |
+  | `rebuildWeight` | each change of a class times the test suites it reruns; history from `historyDays` of git (D062) |
 
   Run settings beside them: `pinEntryPoints`, `applications`, `wraps` (D056), `threads` (D057); tests are read as
   external uses (D058).

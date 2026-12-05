@@ -271,6 +271,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each change by the test suites it reruns`() {
+        // base ← mid ← leaf (arrows: who depends on whom); all three have tests. H changes 10 times.
+        val problem = problem {
+            group("base") { group("pb") { atoms("H", "B") } }
+            group("mid") { group("pm") { atoms("M") } }
+            group("leaf") { group("pl") { atoms("L") } }
+            edge("M", "B")
+            edge("L", "M")
+        }.copy(changes = Changes(2, frequency = mapOf("H" to 10), testGroups = setOf("base", "mid", "leaf")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            rebuildWeight = 1.0))
+
+        // A change to H in base reruns base, mid and leaf: 10 × 3.
+        assertEquals(30.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // H in the leaf reruns only the leaf's suite: 10 × 1.
+        assertEquals(-20.0, layout.delta(Relocate.atom("H", "pl")))
+    }
+
+    @Test
     fun `charges nothing for an application packaging another`() {
         // lambda packages svc (another runtime) and depends on it whole; svc holds a controller C.
         val problem = problem {

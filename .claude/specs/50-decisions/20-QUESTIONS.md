@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Weigh classes and modules by how often they change, so moving a package cuts the average build? | yes (D044 was approved earlier); the history window configurable, and check whether 30, 90, 180 or 365 days matter | D062; experiment |
+| — | Keep a log of good findings to become pull requests for the target? | yes, one self-contained PR each | `runs/FINDINGS.md` (git-ignored) |
 | Q43 | Contracts as labels: api modules by name, contract-shaped classes; price a contract leaving and a non-contract entering? | yes, try it; anything but interfaces and DTOs in an api module should cost (raising existing weights can't help: the move lowers them all) | D061 |
 | — | Back to the project after the history rewrite: what first? | wraps, parallel search, tests, then a run assessed by an agent | D056, D057, D058; R012–R014 |
 | — | Keep private research in the repo folder? | yes, ignored by git, not moved out | `.gitignore`: `60-research/runs/` |

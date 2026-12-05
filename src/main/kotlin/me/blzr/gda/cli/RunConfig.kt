@@ -40,6 +40,8 @@ data class RunConfig(
     val pinUnplaceable: Boolean = true,
     /** API modules (Q43); empty: those whose path ends with `-api`. */
     val apiModules: List<String> = emptyList(),
+    /** How many days of git history weigh how often classes change (D044); 0: no history. */
+    val historyDays: Int = 90,
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -67,6 +69,7 @@ data class RunConfig(
         add("threads = $threads")
         add("pinUnplaceable = $pinUnplaceable")
         add("apiModules = ${apiModules.joinToString(",")}")
+        add("historyDays = $historyDays")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -85,6 +88,7 @@ data class RunConfig(
         add("cost.foreignEntryWeight = ${cost.foreignEntryWeight}")
         add("cost.draggedWeight = ${cost.draggedWeight}")
         add("cost.contractWeight = ${cost.contractWeight}")
+        add("cost.rebuildWeight = ${cost.rebuildWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
     }
@@ -92,7 +96,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "contractWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "contractWeight", "rebuildWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -117,7 +121,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -140,6 +144,7 @@ data class RunConfig(
                 threads = text("threads")?.toInt() ?: 0,
                 pinUnplaceable = text("pinUnplaceable")?.toBooleanStrict() ?: true,
                 apiModules = list(text("apiModules")),
+                historyDays = text("historyDays")?.toInt() ?: 90,
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
@@ -168,6 +173,7 @@ data class RunConfig(
                     foreignEntryWeight = number("cost.foreignEntryWeight", defaults.foreignEntryWeight),
                     draggedWeight = number("cost.draggedWeight", defaults.draggedWeight),
                     contractWeight = number("cost.contractWeight", defaults.contractWeight),
+                    rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                 ),

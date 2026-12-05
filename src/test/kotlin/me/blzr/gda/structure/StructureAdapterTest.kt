@@ -82,6 +82,14 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `reads each class's source file under its source root`() {
+        val sources = bytecode.values.flatMap { it.sources.entries }.associate { it.key to it.value }
+
+        assertEquals("core/Repo.java", sources["core.Repo"])
+        assertEquals("app/Service.java", sources["app.Service"])
+    }
+
+    @Test
     fun `reads each class's shape`() {
         val shapes = bytecode.values.flatMap { it.shapes.entries }.associate { it.key to it.value }
 

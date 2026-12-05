@@ -78,6 +78,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
         }
         val (projects, bytecode) = read
+        // The change history is read fresh each run: it is quick, and it moves on with the target.
+        val history = if (run.historyDays > 0 && run.cost.rebuildWeight != 0.0) {
+            me.blzr.gda.history.ChangeHistory.read(projectDir, run.historyDays).also {
+                progress("read ${it.size} changed source files from ${run.historyDays} days of git history")
+            }
+        } else emptyMap()
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -85,6 +91,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
+            history, read.testProjects,
         )
         val problem = structure.problem
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
@@ -170,7 +177,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             dependsOn = libraryDeps,
         )
         progress("indexed ${index.size.size} libraries, ${libraries.classArtifact.size} referenced classes")
-        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses)
+        val testProjects = projects.filter { project ->
+            project.testClassesDirs.any { dir -> dir.isDirectory && dir.walkTopDown().any { it.extension == "class" } }
+        }.map { it.path }.toSet()
+        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects)
     }
 
     /** Whether [test] is [cls]'s own unit test: the same name with a test suffix. */

@@ -4,6 +4,7 @@ import me.blzr.gda.model.BuildModel
 import me.blzr.gda.model.Component
 import me.blzr.gda.model.ProjectInfo
 import me.blzr.gda.optimize.Applications
+import me.blzr.gda.optimize.Changes
 import me.blzr.gda.optimize.Constraint
 import me.blzr.gda.optimize.Contracts
 import me.blzr.gda.optimize.Edge
@@ -83,6 +84,10 @@ object StructureAdapter {
         pinUnplaceable: Boolean = false,
         /** API modules (Q43); null: those whose path ends with `-api`. */
         apiModules: Set<String>? = null,
+        /** How often each source file changed (`com/x/Foo.kt` → commits); empty: no rebuild cost. */
+        history: Map<String, Int> = emptyMap(),
+        /** Projects with tests, whose suites a change reruns. */
+        testProjects: Set<String> = emptySet(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -230,7 +235,17 @@ object StructureAdapter {
             contracts = shaped.filter { moduleOfAtom(it) in apiGroups }.toSet(),
             shaped = shaped,
         )
-        val problem = Problem(levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel)
+        // A class changes as often as its source file did; a Kotlin file's classes and facade share its count.
+        val frequency = if (history.isEmpty()) emptyMap() else bytecode.flatMap { (project, read) ->
+            read.sources.mapNotNull { (cls, source) ->
+                val count = history[source] ?: return@mapNotNull null
+                resolve(cls, project)?.takeIf { it in atoms }?.let { it to count }
+            }
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, counts) -> counts.max() }
+        val changeModel = if (frequency.isEmpty()) null else Changes(moduleLevel, frequency, testProjects.filter { p -> groups.any { it.id == p } }.toSet())
+        val problem = Problem(
+            levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel, changeModel,
+        )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
 

@@ -49,6 +49,8 @@ data class Bytecode(
     val constantHolders: Set<String> = emptySet(),
     /** Each top-level class's shape: `interface`, `enum`, `data` (a Kotlin data class), `abstract`. */
     val shapes: Map<String, Set<String>> = emptyMap(),
+    /** Each top-level class's source file relative to its source root (`com/x/Foo.kt`), for the change history. */
+    val sources: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -68,21 +70,24 @@ object BytecodeReader {
         val mains = mutableSetOf<String>()
         val notConstants = mutableSetOf<String>()
         val shapes = mutableMapOf<String, MutableSet<String>>()
+        val sources = mutableMapOf<String, String>()
         val withConstants = mutableSetOf<String>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val reader = ClassReader(file.readBytes())
             if (reader.className.endsWith("module-info") || reader.className.endsWith("package-info")) continue
             val collector = Collector(references, annotations, mains)
-            reader.accept(collector, ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
+            // Not SKIP_DEBUG: the SourceFile attribute is debug information; local variables are ignored anyway.
+            reader.accept(collector, ClassReader.SKIP_FRAMES)
             val top = topLevel(reader.className)
             if (top.replace('.', '/') == reader.className.substringBefore('$').let { it }  && !reader.className.contains('$')) {
                 shapes[top] = collector.shape()
+                collector.source?.let { sources[top] = reader.className.substringBeforeLast('/', "").let { p -> if (p.isEmpty()) it else "$p/$it" } }
             }
             if (collector.constants > 0) withConstants += top
             if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
         }
-        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes)
+        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources)
     }
 
     /** Merges identical references into one, counting them. */
@@ -127,6 +132,13 @@ object BytecodeReader {
         private lateinit var owner: String
 
         private var access = 0
+
+        /** The `SourceFile` attribute: the file name without its directory. */
+        var source: String? = null
+
+        override fun visitSource(source: String?, debug: String?) {
+            this.source = source
+        }
         private var hasComponent1 = false
         private var hasCopy = false
 

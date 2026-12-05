@@ -12,12 +12,13 @@ import java.io.File
  * `M path class` (a class with a `main` method), `K path class` (a class holding only constants), `D path project`
  * (a project it depends on through `compileClasspath`, transitively), `Q path processor` (a declared annotation
  * processor), `J path library` (on its compileClasspath), `W path` (the project deploys), `U path class count`
- * (its tests use a class), `S path class shape` (interface, enum, data, abstract), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
+ * (its tests use a class), `S path class shape` (interface, enum, data, abstract), `O path class source` (its
+ * source file), `Z path` (the project has tests), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
  * refer to), `G library dependency`. A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 9
+    const val VERSION = 10
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -47,6 +48,8 @@ object StructureCache {
         val libraries: LibraryData = LibraryData(),
         /** Per project: the classes its tests use, and how often. */
         val testUses: Map<String, Map<String, Int>> = emptyMap(),
+        /** Projects with test classes. */
+        val testProjects: Set<String> = emptySet(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {
@@ -59,6 +62,7 @@ object StructureCache {
     fun save(file: File, read: Read) {
         val (projects, bytecode, dependsOn) = read
         val testUses = read.testUses
+        val testProjects = read.testProjects
         file.parentFile.mkdirs()
         file.bufferedWriter().use { out ->
             out.appendLine("V\t$VERSION")
@@ -74,10 +78,12 @@ object StructureCache {
                 for (cls in read.mains) out.appendLine("M\t$path\t$cls")
                 for (cls in read.constantHolders) out.appendLine("K\t$path\t$cls")
                 for ((cls, shape) in read.shapes) for (kind in shape) out.appendLine("S\t$path\t$cls\t$kind")
+                for ((cls, source) in read.sources) out.appendLine("O\t$path\t$cls\t$source")
                 for (project in dependsOn[path].orEmpty()) out.appendLine("D\t$path\t$project")
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
                 for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
                 if (project.deployable) out.appendLine("W\t$path")
+                if (path in testProjects) out.appendLine("Z\t$path")
                 for ((cls, count) in testUses[path].orEmpty()) out.appendLine("U\t$path\t$cls\t$count")
             }
             for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
@@ -95,6 +101,8 @@ object StructureCache {
         val mains = mutableMapOf<String, MutableSet<String>>()
         val holders = mutableMapOf<String, MutableSet<String>>()
         val shapes = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
+        val sources = mutableMapOf<String, MutableMap<String, String>>()
+        val testProjects = mutableSetOf<String>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
         val processors = mutableMapOf<String, MutableSet<String>>()
         val classpaths = mutableMapOf<String, MutableSet<String>>()
@@ -117,6 +125,8 @@ object StructureCache {
                     "M" -> mains.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "K" -> holders.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "S" -> shapes.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
+                    "O" -> sources.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3]
+                    "Z" -> testProjects += f[1]
                     "D" -> dependsOn.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -133,7 +143,7 @@ object StructureCache {
             val path = project.path
             path to Bytecode(
                 classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
-                holders[path].orEmpty(), shapes[path].orEmpty(),
+                holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->
@@ -144,6 +154,6 @@ object StructureCache {
                 artifacts = classpaths[project.path].orEmpty().associateWith { File("") },
             )
         }
-        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses)
+        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects)
     }
 }

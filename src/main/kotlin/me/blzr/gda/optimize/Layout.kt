@@ -38,7 +38,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Levels whose dependencies cost something, and per level and arc (from group, to group) its weight. */
     private val arcLevels = (1 until problem.topLevel).filter {
         cost.dependency(it) != 0.0 ||
-            ((cost.foreignEntry() != 0.0 || cost.dragged() != 0.0) && problem.applications?.level == it)
+            ((cost.foreignEntry() != 0.0 || cost.dragged() != 0.0) && problem.applications?.level == it) ||
+            (cost.rebuild() != 0.0 && problem.changes?.level == it)
     }.toSet()
     private val arcWeight = HashMap<Triple<Int, String, String>, Long>()
     private val arcCount = IntArray(problem.topLevel + 1)
@@ -128,6 +129,25 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return target.filter { !labels.mayDepend(source, setOf(it)) }.ifEmpty { listOf("core") }
     }
 
+    private val changes = problem.changes?.takeIf { cost.rebuild() != 0.0 }
+
+    /** Per group at the changes' level: the summed change frequency of its atoms. */
+    private val changeSum = HashMap<String, Long>()
+
+    private fun countChanges(atom: String, sign: Int) {
+        val changes = changes ?: return
+        val frequency = changes.frequency[atom] ?: return
+        changeSum.merge(chain(atomGroup.getValue(atom))[changes.level - 1], sign.toLong() * frequency, Long::plus)
+    }
+
+    /** Σ over groups of their changes × the test suites a change to them reruns. */
+    private fun rebuildCost(): Double {
+        val changes = changes ?: return 0.0
+        val dependents = HashMap<String, MutableList<String>>()
+        for ((key, _) in arcWeight) if (key.first == changes.level) dependents.getOrPut(key.third) { mutableListOf() } += key.second
+        return cost.rebuild() * rerunWeighted(changeSum, dependents, changes.testGroups)
+    }
+
     private val contracts = problem.contracts?.takeIf { cost.contract() != 0.0 }
     private var misplacedContracts = 0
 
@@ -183,7 +203,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** The global terms: those not owned by one group. */
-    private fun globalCost() = dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts
+    private fun globalCost() =
+        dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost()
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -217,6 +238,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         problem.externalUses.indices.forEach { countUse(it, +1) }
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
+        atomGroup.keys.forEach { countChanges(it, +1) }
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
     }
@@ -268,7 +290,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost(),
+        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost() + rebuildCost(),
             labelCost() + cost.contract() * misplacedContracts, library)
     }
 
@@ -362,6 +384,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return (fromEdges + fromUses).filter { (from, to) -> from != to }.toSet()
         }
         for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
+        changes?.let { ch ->
+            val sums = HashMap<String, Long>()
+            for ((atom, frequency) in ch.frequency) {
+                if (atom in atomGroup) sums.merge(chain(atomGroup.getValue(atom))[ch.level - 1], frequency.toLong(), Long::plus)
+            }
+            val dependents = arcsAt(ch.level).groupBy({ it.second }, { it.first }).mapValues { it.value.toMutableList() }
+            result += cost.rebuild() * rerunWeighted(sums, HashMap(dependents), ch.testGroups)
+        }
         applications?.let { apps ->
             val moduleArcs = edges.map { chain(atomGroup.getValue(it.from.atom))[apps.level - 1] to chain(atomGroup.getValue(it.to.atom))[apps.level - 1] }
                 .filter { (from, to) -> from != to }.toSet()
@@ -478,6 +508,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         val misplacedBefore = moved.count(::isMisplaced)
         val contractsBefore = moved.count(::isMisplacedContract)
+        moved.forEach { countChanges(it, -1) }
         moved.forEach { countLibraries(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
@@ -502,6 +533,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         touchedUses.forEach { countUse(it, +1) }
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
+        moved.forEach { countChanges(it, +1) }
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
 
@@ -652,6 +684,23 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val weight = cost.modularity(groupLevel)
         if (weight == 0.0 || totalWeight == 0L) return 0.0
         return weight * (insideWeight - cost.resolution(groupLevel) * out.toDouble() * `in` / totalWeight)
+    }
+
+    /** Σ over groups of [sums] × the test groups among the group and everything depending on it, transitively. */
+    private fun rerunWeighted(sums: Map<String, Long>, dependents: Map<String, MutableList<String>>, testGroups: Set<String>): Double {
+        var total = 0.0
+        for ((group, sum) in sums) {
+            if (sum == 0L) continue
+            val seen = hashSetOf(group)
+            val queue = ArrayDeque(listOf(group))
+            var suites = if (group in testGroups) 1 else 0
+            while (queue.isNotEmpty()) for (next in dependents[queue.removeFirst()].orEmpty()) if (seen.add(next)) {
+                queue += next
+                if (next in testGroups) suites++
+            }
+            total += sum.toDouble() * suites
+        }
+        return total
     }
 
     private fun key(keyLevel: Int, member: Member): Any = when (problem.levels[keyLevel].exposureUnit) {
