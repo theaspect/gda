@@ -36,6 +36,7 @@ target (CLAUDE.md, Safety).
 | A1 Triage file | Moves judged once are skipped while their sources stay the same | S / high: agents reread the same moves run after run (R014→R016 shared most) | S / high: on its first reuse, 12 of R021's 20 moves were judged already (from R016) | D072, S002 |
 | G1 Feature scatter (git) | Modules one task's commits touch: features cut by module bounds | S / high: the same log plus a regex | see S004 | D073, S004 |
 | G2 Fix density (git) | Fix commits on each move's classes: a risk to check | S / medium: ranks, doesn't change moves | see S004 | D074, S004 |
+| G3 Knowledge per module (git) | Authors per module; bus factor | S / medium: a risk report, not a move | see S004 | D076, S004 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
 ## Next: signals
@@ -44,7 +45,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| G3 | **Bus factor and knowledge loss**: authors per file, each author's last commit | Modules one person knows; code whose authors stopped committing | A report section; a risk next to team ownership | S / medium: a risk report for the owner, not a move |
 | G4 | **Code age**: each class's last change | Stable code (cheap and safe to move) vs. churning code | A report column; moves of stable code count as safer | S / low: mostly explains |
 
 ### From CI (GitHub Actions history through `gh api`)

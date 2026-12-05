@@ -96,4 +96,19 @@ class ChangeHistoryTest {
             CommitMessages.fixes(commits, Regex(me.blzr.gda.cli.RunConfig.DEFAULT_FIX_PATTERN)),
         )
     }
+
+    @Test
+    fun `counts each file's commits by author and finds modules one person knows`() {
+        val log = listOf(
+            "\u0001ann@x.com", "a/src/main/kotlin/x/A.kt", "b/src/main/kotlin/y/B.kt",
+            "\u0001Ann@X.com", "a/src/main/kotlin/x/A.kt",
+            "\u0001bob@x.com", "b/src/main/kotlin/y/B.kt",
+        ).joinToString("\n")
+        val byFile = Authors.count(log)
+
+        assertEquals(mapOf("x/A.kt" to mapOf("ann@x.com" to 2), "y/B.kt" to mapOf("ann@x.com" to 1, "bob@x.com" to 1)), byFile)
+        val section = Authors.section(byFile) { if (it.startsWith("x/")) ":a" else ":b" }
+        assertEquals(true, "| :a | 2 | 1 | 100 % | 1 |" in section)
+        assertEquals(true, "| :b | 2 | 2 | 50 % | 2 |" in section)
+    }
 }

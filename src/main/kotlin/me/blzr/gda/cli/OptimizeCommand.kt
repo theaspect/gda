@@ -197,6 +197,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val dead = DeadCode.find(problem, bytecode, run.entry, run.pin.toSet())
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()
+            val knowledge = if (run.historyDays > 0) {
+                me.blzr.gda.history.Authors.section(me.blzr.gda.history.Authors.read(projectDir, run.historyDays), projectOfSource::get)
+            } else ""
             val copySections = copies.map { (name, found) ->
                 me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, run.consumerModules[name].orEmpty().toSet())
             }
@@ -210,7 +213,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + deadSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + knowledge + deadSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
                 ),
             )

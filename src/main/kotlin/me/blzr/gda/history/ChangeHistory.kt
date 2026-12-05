@@ -151,6 +151,58 @@ object CommitMessages {
     }
 }
 
+/**
+ * Who changes each file (D076): per main source file, the commits of each author (by email, lower case) in the
+ * window. Read for the report's knowledge section: modules one person knows.
+ */
+object Authors {
+    fun read(projectDir: File, days: Int): Map<String, Map<String, Int>> =
+        count(Git.log(projectDir, days, "--name-only", "--format=tformat:%x01%ae"))
+
+    fun count(log: String): Map<String, Map<String, Int>> {
+        val counts = HashMap<String, HashMap<String, Int>>()
+        for (commit in log.split(CommitMessages.COMMIT).drop(1)) {
+            val lines = commit.lines()
+            val author = lines.first().trim().lowercase()
+            for (file in lines.drop(1).map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull(Git::sourceKey).toSet()) {
+                counts.getOrPut(file) { HashMap() }.merge(author, 1, Int::plus)
+            }
+        }
+        return counts
+    }
+
+    /**
+     * The report section: per module, its file-commits, authors, the top author's share, and its bus factor (the
+     * fewest authors who made more than half of its commits). Modules one person knows come first.
+     */
+    fun section(byFile: Map<String, Map<String, Int>>, moduleOf: (String) -> String?): String = buildString {
+        val byModule = HashMap<String, HashMap<String, Int>>()
+        for ((file, authors) in byFile) {
+            val module = moduleOf(file) ?: continue
+            for ((author, commits) in authors) byModule.getOrPut(module) { HashMap() }.merge(author, commits, Int::plus)
+        }
+        if (byModule.isEmpty()) return ""
+        appendLine("## Knowledge per module")
+        appendLine()
+        appendLine(
+            "Who changed each module in the history window (D076). Bus factor: the fewest people who made more than half " +
+                "of its commits; 1 means one person knows it.",
+        )
+        appendLine()
+        appendLine("| Module | File-commits | Authors | Top author's share | Bus factor |")
+        appendLine("| --- | --- | --- | --- | --- |")
+        val rows = byModule.map { (module, authors) ->
+            val total = authors.values.sum()
+            val sorted = authors.values.sortedDescending()
+            var covered = 0
+            val bus = sorted.indexOfFirst { covered += it; covered * 2 > total } + 1
+            listOf(module, total, authors.size, 100 * sorted.first() / total, bus)
+        }.sortedWith(compareBy({ it[4] as Int }, { -(it[1] as Int) }))
+        for (row in rows) appendLine("| ${row[0]} | ${row[1]} | ${row[2]} | ${row[3]} % | ${row[4]} |")
+        appendLine()
+    }
+}
+
 private object Git {
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 
