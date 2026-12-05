@@ -47,8 +47,10 @@ code shows what; only the spec keeps why.
 This repository will be published. **Never commit details of a project gda analyzes**: its name, paths, module,
 package or class names, vendors, or run reports. Run configurations, reports and unanonymized notes go to
 `.claude/specs/60-research/runs/`, which `.gitignore` excludes; journal entries about real runs are anonymized summaries (VendorA, "a service", "a shared library").
-Agents' findings about a target project are reported to the user, not committed. Verified refactorings for a target project go to `runs/FINDINGS.md` (git-ignored),
-one self-contained pull request each, with evidence, the change, what follows, and checks.
+Agents' findings about a target project are reported to the user, not committed. Verified refactorings for a target project go to `runs/findings/` (git-ignored), one file per self-contained pull
+request, named by what it does (`F001-move-billing-service-to-its-app.md`; `RC…` for a sibling project, `B…` for blockers):
+a short summary, the team to implement it (by who changed its files most), evidence, the change, what follows, and
+checks; `findings/README.md` indexes them.
 
 ## Safety
 

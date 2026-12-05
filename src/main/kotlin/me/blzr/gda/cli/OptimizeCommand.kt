@@ -88,12 +88,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
         val (projects, bytecode) = read
         // The change history is read fresh each run: it is quick, and it moves on with the target.
-        val history = if (run.historyDays > 0 && run.cost.rebuildWeight != 0.0) {
+        val history = if (run.historyDays > 0 && (run.cost.rebuildWeight != 0.0 || metrics)) {
             me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, run.historyDays).also {
                 progress("read ${it.size} changed source files from ${run.historyDays} days of git history (${run.historyMetric})")
             }
         } else emptyMap()
-        val ownership = if (run.teams.isNotEmpty() && run.cost.teamWeight != 0.0 && run.historyDays > 0) {
+        val ownership = if (run.teams.isNotEmpty() && (run.cost.teamWeight != 0.0 || metrics) && run.historyDays > 0) {
             me.blzr.gda.history.TeamOwnership.read(projectDir, run.historyDays, run.teams).also {
                 progress("read team ownership of ${it.size} source files (${run.teams.keys.joinToString()})")
             }
