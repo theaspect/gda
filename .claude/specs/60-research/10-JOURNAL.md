@@ -22,6 +22,45 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## S017: declared closures, expected against actual (2026-12-07)
+
+**Expected** (plan Q33): M / medium: a stub application's reach shrank by no move (R050).
+
+**Actual:** S / high. Small: the arcs reuse D083's build-file reading and fit both closure traversals in a few lines
+(the second traversal was the bug, R079). High: the library term had been crediting savings six times larger than the
+build files allow, and pricing each stale line found a ready finding the declared-but-unused list had shown unpriced.
+
+## R079: stale project declarations in the closures (2026-12-07)
+
+**Setup.** R075's configuration (the library weight, `libraryMBWeight = 30`, a guess) plus `declaredDependencies = true`
+(D128, Q86): a module's runtime declaration of another that none of its classes uses is a fixed arc of the
+applications' closures. 40 moves. Then the same with no moves, for the new *Stale project declarations* section.
+
+**Facts.**
+
+- 22 stale declarations in the target. They add 27.7 MB of libraries to the start (832 of 95 593 libraryMB), 22 MB of it
+  on the public API.
+- The first two attempts drifted (the incremental cost against the cost from scratch at move 10, 256 772 vs 252 659):
+  the from-scratch closure, a second traversal, lacked the arcs; the unit test passed without them, as in its case the
+  arcs changed no total. Fixed, and the test made to depend on them.
+- R075's first move (a three-line helper out of the common library, ~197 MB off the public API) is gone. The 40 moves
+  save 34 MB of libraries in all (1 034 libraryMB), against R075's 214 MB (6 414); 24 MB of it on the sibling's
+  private API.
+- The section prices each declaration alone: the public API's declaration of the application library 22.1 MB and
+  1 646 classes; the application library's declaration of a vendor's API module 7.5 MB and 1 480 classes on four
+  applications. That one is not dead: the library uses one client the API module re-exports (`api`); declaring the
+  client instead is the fix (a private finding, ready). The other 20: almost nothing alone.
+- Triage: 18 of 40 moves judged before; all 22 moves judged Disagree before stayed out. The 22 new moves were not
+  assessed in this run.
+
+**Conclusions.**
+
+- The code-only closures overpromised library savings sixfold here: a move's gain needed a build-file edit no move
+  makes. With the arcs, a saving reported is one the build files as they are would see.
+- The stale declarations' price belongs in the report, not the search: deleting a line is a change of its own (and
+  cheap), and the section turns the declared-but-unused list (D083) into priced findings.
+- A declaration "unused" by bytecode may carry another module through its `api`: the section says replace, not delete.
+
 ## R078: configuration keys (2026-12-07)
 
 **Setup.** R058's configuration, no moves; the configuration keys section (D126), refined twice.

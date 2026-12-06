@@ -41,6 +41,8 @@ class DeclaredDependenciesTest {
             ),
             DeclaredDependencies.compare(declared, DeclaredDependencies.used(bytecode)),
         )
+        // On the runtime classpath though no class uses them (Q86): the unused api and the runtimeOnly plugin.
+        assertEquals(setOf(":app" to ":unused", ":app" to ":plugin"), DeclaredDependencies.stale(declared, DeclaredDependencies.used(bytecode)))
     }
 
     @Test

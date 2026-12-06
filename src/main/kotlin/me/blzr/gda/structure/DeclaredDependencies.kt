@@ -40,6 +40,50 @@ object DeclaredDependencies {
         }
     }
 
+    /** The configurations whose dependencies land on the runtime classpath. */
+    private val RUNTIME = setOf("api", "implementation", "runtimeOnly")
+
+    /**
+     * (A, B): A declares B for its runtime and no class of A refers to B (Q86): B stays on every classpath A is on
+     * until the declaration goes, whatever the code does. `runtimeOnly` ones included: no code refers to them by design.
+     */
+    fun stale(declared: Map<String, Map<String, Set<String>>>, used: Map<String, Map<String, Int>>): Set<Pair<String, String>> =
+        declared.flatMap { (project, deps) ->
+            deps.filter { (dep, configurations) -> dep != project && configurations.any { it in RUNTIME } && (used[project]?.get(dep) ?: 0) == 0 }
+                .keys.map { project to it }
+        }.toSet()
+
+    /**
+     * The stale declarations priced (Q86): what deleting each alone takes off the applications' classpaths, and all
+     * together, from [savings] (`Layout.staleSavings`, its null key the total).
+     */
+    fun staleSection(savings: Map<Pair<String, String>?, me.blzr.gda.optimize.Layout.Saving>, limit: Int = 30): String = buildString {
+        val all = savings[null] ?: return ""
+        val rows = savings.filterKeys { it != null }.entries.sortedWith(
+            compareByDescending<Map.Entry<Pair<String, String>?, me.blzr.gda.optimize.Layout.Saving>> { it.value.libraryBytes }
+                .thenByDescending { it.value.dragged }.thenBy { "${it.key}" },
+        )
+        appendLine("## Stale project declarations")
+        appendLine()
+        appendLine(
+            "Project dependencies a build file declares for the runtime that no class of the module uses (Q86, D128), on " +
+                "the starting layout: each keeps its module, and what that brings, on the applications' classpaths whatever " +
+                "moves. *Alone*: what deleting that line only would take off (another declaration may bring the same). A " +
+                "module the code reaches only through that one's `api` must then be declared itself (R079: a client " +
+                "re-exported by an API module): replace the line rather than delete it. " +
+                "Deleting them all: ${mb(all.libraryBytes)} MB of libraries and ${all.dragged} classes over " +
+                "${all.applications.size} applications${if (all.applications.isEmpty()) "" else " (${all.applications.sorted().joinToString()})"}.",
+        )
+        appendLine()
+        appendLine("| Declaration | Libraries alone (MB) | Classes alone | Applications |")
+        appendLine("| --- | ---: | ---: | --- |")
+        for ((arc, s) in rows.take(limit)) appendLine("| ${arc!!.first} → ${arc.second} | ${mb(s.libraryBytes)} | ${s.dragged} | ${s.applications.sorted().joinToString()} |")
+        if (rows.size > limit) appendLine("| ${rows.size - limit} more | | | |")
+        appendLine()
+    }
+
+    private fun mb(bytes: Long) = "%.1f".format(java.util.Locale.ROOT, bytes / 1e6)
+
     data class Finding(val project: String, val dependency: String, val kind: String, val detail: String)
 
     /** [project]'s source file [file] imports [imported], a class of [dependency]; [constant]: a holder of inlined constants. */
