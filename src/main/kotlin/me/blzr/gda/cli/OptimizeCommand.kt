@@ -264,11 +264,24 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                     }
                 })
             }
+            // Toward a vendor-neutral core (Q34): classes that know several vendors, contracts vendors stub.
+            val textOf = { cls: String ->
+                sourceOfClass[cls]?.let { key ->
+                    val repository = key.substringBefore(':', "")
+                    val files = if (repository.isEmpty()) sourceFiles[key] else repositorySources[repository]?.value?.get(key.substringAfter(':'))
+                    files?.firstOrNull()?.readText()
+                }
+            }
+            val implementations = bytecode.values.flatMap { read -> read.references.filter { it.kind == me.blzr.gda.structure.ReferenceKind.INHERIT } }
+                .filter { it.fromClass != it.toClass }.groupBy({ it.toClass }, { it.fromClass }).mapValues { it.value.toSet() }
+            val extensionSection = me.blzr.gda.structure.ExtensionPoints.let { e ->
+                e.section(e.switches(problem, moduleOf), e.wide(implementations, { run.vendors.ofClass(it) }, textOf))
+            }
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
