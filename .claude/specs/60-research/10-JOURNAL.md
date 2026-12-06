@@ -22,6 +22,43 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R074: classpath clashes (2026-12-07)
+
+**Setup.** R058's configuration, no moves; the clash scan over each deployable's runtime jars (D121).
+
+**Facts.**
+
+- The REST API's 1.x and 2.x jars side by side in six applications: 54 shared classes, all differing; its `javax` and
+  `jakarta` generations share 137 classes, 13 differing.
+- The two applications of the web framework: the servlet API against the embedded server's copy (83 classes, all
+  differing), the persistence API's `javax` and `jakarta` groups (207 shared, 58 differing), the expression language,
+  the transaction API, three logging bridges for one logging API.
+- Equal copies: the web-services runtime held twice (1 358 classes), the XML binding runtime under two groups (548).
+
+**Conclusions.**
+
+- Differing copies are latent bugs (which class loads depends on the classpath's order): excluding the older API jar
+  is a small pull request per pair; equal copies are only weight, a candidate for the library-weight proposals.
+
+## S016: the SDK split's proof of concept, in the owner's fork (2026-12-07)
+
+**Setup.** The packaging proof of concept (Q80) rebuilt from lists the standalone tool writes, in the approved
+container (Q82); a pull request inside the owner's fork (Q79) with the analysis and the tools to reproduce it: the
+analysis and slimming as two single-file Java programs reading class files' constant pools, the pom generator and a
+measuring script.
+
+**Facts.**
+
+- The standalone analysis reproduces gda's numbers exactly (core 630 classes, 4.5 MB; async 2.9 MB; one user's
+  11.0 MB and 3.9 MB; level B's 523 kept and 2 798 stubbed classes); its slim jar matches the build transform's to the
+  byte (2 300 026).
+- 67 jars, every class once: requests and marshallers 7.7 MB (the verifier's floor), core 4.6 MB, the largest family
+  3.2 MB; the verify module's classpath 17.7 MB against 47.8, its eight calls linked and marshalled.
+
+**Conclusions.**
+
+- The tools stand without gda, so the proposal can be checked by the SDK's maintainers on any service jar.
+
 ## S015: slimming a generated client jar in a build, levels A to C, and a native runtime (2026-12-07)
 
 **Setup.** A private finding's prototype in a detached worktree of the target (the owner's yes, Q83): a Gradle artifact

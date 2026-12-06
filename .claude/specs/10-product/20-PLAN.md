@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| B2 Classpath clashes | Classes two jars of an application's runtime classpath hold, differing or equal | S / medium | S / medium: two API generations side by side in six applications (54 differing classes), the persistence API's two groups in two (R074) | D121 |
 | G1 Moves on the module graph | The Mermaid graph of the net moves (Q26) now colours the module dependencies the moves remove (red) and add (green) | S–M / medium | S / medium: the graph existed; the arcs' change was missing | Q26, MoveReport |
 | L1 Library weight per application | Runtime jars' MB per application, unneeded ones with proposals, slimming candidates | S / high | M / high: a 49.5 MB native library in six applications that don't use it, the SDK in five, unused code libraries up to 154 MB per application (R072) | D120 |
 | J2 Jar split refined | The async side a jar of its own; consumer families depend on owners' jars | S / high | S / high: core 9.9 → 4.5 MB, the target's need 14.7 → 11.0 MB (J002) | D119 |
@@ -85,7 +86,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| B2 | **Classpath clashes** | One class in two jars, two versions of one library | A report section | S / medium: found one live clash in a sibling already |
 
 ### Deeper in the bytecode
 
