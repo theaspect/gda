@@ -47,6 +47,28 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R039, R040: the bridge class marked core; 60 moves (2026-12-06)
+
+**Setup.** R039: R038 plus `vendor.class.<bridge> = core` for the class named after one vendor that enriches another
+vendor's records (R036's assessment). R040: R039 with 60 moves instead of 40.
+
+**Facts.**
+
+- R039: 38 of 40 judged before; Agree kept 23 of 36, Partly 14 of 27, **Disagree dropped 13 of 14**. The one left
+  is a chain into a module a move created.
+- R040: 42 of 60 judged before, 18 new. Agree kept 24 of 36 (one more), Disagree dropped 11 of 14: two old Disagree
+  moves come back past move 40, two small data classes pushed from a vendor module into a shared one.
+- The vendor package three agreed moves wait for doesn't move whole even at 60: replayed, "a term fights it
+  (delta +370)"; two of its classes move one by one instead (moves 43, 54). The five waiting moves stay blocked by
+  the cycle *application → vendor module → application*.
+- The two returning classes sit in a package named after the vendor (`<vendor>activity`), but their names have no
+  vendor word, and a package segment counts only when it equals the keyword.
+
+**Conclusions.**
+
+- 40 moves is the useful budget here; past it the gains are small and the vendor term's blind spot shows.
+- gda: a package segment starting with a vendor keyword labels its classes (Q21, next run).
+
 ## R038: runtime ties the bytecode hides (2026-12-06)
 
 **Setup.** R037's configuration on gda folding a file facade into its file's class (Q17), tying an interface's users
