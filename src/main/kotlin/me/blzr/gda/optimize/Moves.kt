@@ -143,10 +143,15 @@ object ConsumerMoves : MoveGenerator {
         return repositories.ties.groupBy({ it.first }, { it.second }).flatMap { (repository, originals) ->
             val allowed = repositories.published[repository].orEmpty()
             val published = allowed.filter { it in layout.groupsAt(apps.level) && layout.isOpen(it) }
+            // A copy whose original is published already: join it there (the copy deleted).
+            val follow = repositories.copyOf.filter { (copy, original) ->
+                repositories.home[copy] == repository && copy in layout.atoms && original in layout.atoms && layout.isMovable(copy, 0) &&
+                    layout.ancestorOf(original, apps.level) in allowed && layout.ancestorOf(copy, apps.level) != layout.ancestorOf(original, apps.level)
+            }.map { (copy, original) -> Relocate(setOf(copy), 0, if (apps.level == 1) Target.Existing(layout.ancestorOf(original, 1)) else Target.New(Target.Existing(layout.ancestorOf(original, apps.level)))) }
             val tied = originals.filter { it in layout.atoms && layout.ancestorOf(it, apps.level) !in allowed && layout.isMovable(it, 0) }.toSet()
-            if (tied.isEmpty()) return@flatMap emptyList()
+            if (tied.isEmpty()) return@flatMap follow
             val groups = (tied.map { setOf(it) } + listOf(tied).filter { it.size > 1 }).distinct()
-            groups.flatMap { atoms ->
+            follow + groups.flatMap { atoms ->
                 published.map { module -> Relocate(atoms, 0, if (apps.level == 1) Target.Existing(module) else Target.New(Target.Existing(module))) }
             }
         }

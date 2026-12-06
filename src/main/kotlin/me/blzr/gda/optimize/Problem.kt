@@ -164,8 +164,11 @@ data class Repositories(
     val ties: List<Pair<String, String>> = emptyList(),
     /** Per repository: the target's modules it imports. A module a move created may be published too. */
     val published: Map<String, Set<String>> = emptyMap(),
-    /** The copies themselves: one leaving its repository is a deletion, so it pays no repository price. */
-    val copies: Set<String> = emptySet(),
+    /**
+     * The copies themselves, each with its original: a copy joining its original in a module its repository imports is
+     * a deletion (the original taken instead), so it pays no repository price.
+     */
+    val copyOf: Map<String, String> = emptyMap(),
 )
 
 data class Problem(
