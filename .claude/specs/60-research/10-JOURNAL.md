@@ -47,6 +47,33 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S009: the survey against the hand-made configuration (2026-12-06)
+
+**Setup.** `gda analyze survey` on the private target, before and after three fixes the first try called for,
+against the configuration the owner and I wrote by hand over 40 runs.
+
+**Facts.**
+
+- First try: nearly empty. The settings file lists projects in a multi-line `include(...)`, and the parser took
+  `includeGroupByRegex(...)` for an include; every committer had no module.
+- After the fix (expected M / high):
+  - vendors: the four the configuration names that have modules of their own, plus three false words (`cli`,
+    `rest`, `sdk`, now generic). The configuration's other four vendors have no module: a module-name word can't
+    find them;
+  - generated code: 4 modules, all in the hand-made `freeze` (7 there: the rest are test support and copies);
+  - layers: 11, plausible; applications: one library taken for an application (the word anywhere), fixed to the
+    plugin or its block;
+  - teams: by module vectors, one team of everybody (all touch the large application). By package vectors weighted
+    by rarity (TF-IDF) and average-linkage merging at 0.3: two of the three hand-made teams come out exactly; the
+    third works mostly in the sibling repository and shows up as singletons;
+  - committers: one person's no-reply address with a login unlike their name stays apart.
+- 5 seconds on the target, the build not run.
+
+**Conclusions.**
+
+- Actual M / high: a draft good enough to confirm rather than write. A survey over several repositories (the
+  sibling's committers) would complete the teams.
+
 ## R044: copy ties per copy; the sibling's whole read (2026-12-06)
 
 **Setup.** R043 on gda pricing a copy tie per copy (D093, `copyTieWeight` 300, a guess: three module

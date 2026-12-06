@@ -30,7 +30,11 @@ class SurveyTest {
 
     @Test
     fun `proposes committers, teams, layers, vendors and generated code from sources and history`() {
-        write("settings.gradle.kts", "include(\":lib-core\", \":lib-acme\")\ninclude(\":app\")\n")
+        write(
+            "settings.gradle.kts",
+            "// the projects to include in the build\ninclude(\n  \":lib-core\",\n  \":lib-acme\",\n)\ninclude(\":app\")\n" +
+                "dependencyResolutionManagement { repositories { maven { content { includeGroupByRegex(\"org\\\\.example.*\") } } } }\n",
+        )
         write("lib-core/build.gradle.kts", "plugins { kotlin(\"jvm\") }\n")
         write("lib-acme/build.gradle.kts", "dependencies { implementation(project(\":lib-core\")) }\n")
         write("app/build.gradle.kts", "plugins { application }\ndependencies { implementation(project(\":lib-acme\")) }\n")
