@@ -18,6 +18,7 @@ import me.blzr.gda.structure.DeadCode
 import me.blzr.gda.structure.Depth
 import me.blzr.gda.optimize.Metrics
 import me.blzr.gda.structure.MoveReport
+import me.blzr.gda.structure.RepositoryReads
 import me.blzr.gda.structure.StructureAdapter
 import me.blzr.gda.structure.StructureCache
 import java.time.LocalTime
@@ -86,17 +87,18 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
 
         val clock = TimeSource.Monotonic.markNow()
         // The whole build is read: projects outside the include still use classes that might move.
-        val cache = StructureCache.fileFor(projectDir, null)
-        val read = if (StructureCache.isCurrent(cache) && !refresh) {
-            progress("using the cached read $cache (from ${java.time.Instant.ofEpochMilli(cache.lastModified())}); --refresh reads again")
-            StructureCache.load(cache)
-        } else {
-            read(projectDir).also {
-                StructureCache.save(cache, it)
-                progress("cached the read in $cache")
-            }
+        val read = cachedRead(projectDir)
+        val baseDir = config?.absoluteFile?.parentFile ?: java.io.File(".")
+        // The team's other repositories (D087): each read as a build of its own (it runs their build scripts), cached apart.
+        val repositoryDirs = run.repositories.mapValues { (_, path) -> java.io.File(baseDir, path).normalize() }
+        val targetPaths = read.projects.map { it.path }
+        val otherReads = repositoryDirs.mapValues { (name, dir) ->
+            RepositoryReads.prefixed(name, cachedRead(dir), targetPaths, run.repositoryGroups[name])
         }
-        val (projects, bytecode) = read
+        val imports = otherReads.mapValues { (name, other) ->
+            RepositoryReads.importedBy(other, targetPaths).also { progress("repository $name: ${other.projects.size} projects; imports ${it.sorted().joinToString()}") }
+        }
+        val (projects, bytecode) = RepositoryReads.merge(read, otherReads.values.toList())
         // The change history is read fresh each run: it is quick, and it moves on with the target.
         val history = if (run.historyDays > 0 && (run.cost.rebuildWeight != 0.0 || metrics)) {
             me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, run.historyDays).also {
@@ -109,7 +111,6 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
         } else emptyMap()
         // A consumer's copies of the target's classes (D068): identical ones are classes it takes from the target.
-        val baseDir = config?.absoluteFile?.parentFile ?: java.io.File(".")
         val copies = run.consumerCopies.mapValues { (name, path) ->
             me.blzr.gda.structure.Copies.find(projectDir, java.io.File(baseDir, path).normalize()).also { found ->
                 progress("$name holds ${found.size} files at the target's paths, ${found.count { it.identical }} identical")
@@ -133,9 +134,24 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
         } else emptyMap()
         val fixes = me.blzr.gda.history.CommitMessages.fixes(messages, Regex(run.fixPattern))
-        // Inlined constants' uses, from the sources (D075): the bytecode can't show them.
-        val constantUses = me.blzr.gda.structure.InlinedConstants.find(me.blzr.gda.structure.InlinedConstants.texts(projectDir), classesOfSource)
+        // Inlined constants' uses, from the sources (D075): the bytecode can't show them. Across repositories too (D087).
+        val texts = me.blzr.gda.structure.InlinedConstants.texts(projectDir) + repositoryDirs.flatMap { (name, dir) ->
+            me.blzr.gda.structure.InlinedConstants.texts(dir).map { (key, text) -> "$name:$key" to text }
+        }
+        val constantUses = me.blzr.gda.structure.InlinedConstants.find(texts, classesOfSource)
             .also { progress("read ${it.size} uses of inlined constants from the sources") }
+        // Another repository's copies of the target's classes (D068, D087): an identical one ties the original to it.
+        val repositoryCopies = repositoryDirs.mapValues { (name, dir) ->
+            me.blzr.gda.structure.Copies.find(projectDir, dir).also { found ->
+                progress("repository $name holds ${found.size} files at the target's paths, ${found.count { it.identical }} identical")
+            }
+        }
+        val copyUses = repositoryCopies.flatMap { (name, found) ->
+            found.filter { it.identical }.flatMap { classesOfSource[it.key].orEmpty() }.mapNotNull { cls ->
+                otherReads.getValue(name).bytecode.entries.firstOrNull { cls in it.value.classes }?.let { it.key to cls }
+            }
+        }
+        val repositoryOf = otherReads.flatMap { (name, other) -> other.projects.map { it.path to name } }.toMap()
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -144,6 +160,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, read.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
+            repositoryOf, imports, run.repositoryForbid, copyUses,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
@@ -203,8 +220,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 bytecode.filterKeys { it in run.freeze }.values.flatMap { it.classes }
             val cohesionSection = me.blzr.gda.structure.Cohesion.section(me.blzr.gda.structure.Cohesion.find(bytecode, exclude = notToSplit))
             val tableSection = me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
+            // The target's own build files only: another repository's are its own.
             val dependencySection = me.blzr.gda.structure.DeclaredDependencies.let { d ->
-                d.section(d.compare(d.declared(projectDir, projects.map { it.path }), d.used(bytecode)))
+                d.section(d.compare(d.declared(projectDir, read.projects.map { it.path }), d.used(read.bytecode)))
             }
             val withinSection = me.blzr.gda.structure.Copies.withinSection(me.blzr.gda.structure.Copies.within(projectDir), projectDir)
             val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()
@@ -213,12 +231,20 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             } else ""
             val copySections = copies.map { (name, found) ->
                 me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, run.consumerModules[name].orEmpty().toSet())
+            } + repositoryCopies.map { (name, found) ->
+                me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, imports[name].orEmpty())
             }
             // A class's source text, for the triage key: its file under any source root of the target.
             val sourceFiles by lazy { me.blzr.gda.structure.Copies.sources(projectDir) }
             val sourceOfClass = bytecode.values.flatMap { read -> read.sources.entries }.associate { it.key to it.value }
+            val repositorySources = repositoryDirs.mapValues { (_, dir) -> lazy { me.blzr.gda.structure.Copies.sources(dir) } }
             val sourceOf = { atom: String ->
-                sourceOfClass[atom.substringBefore('@')]?.let { key -> sourceFiles[key]?.joinToString("\u0000") { it.readText() } }
+                sourceOfClass[atom.substringBefore('@')]?.let { key ->
+                    // Another repository's source file is named `<repository>:<path>` (D087).
+                    val repository = key.substringBefore(':', "")
+                    val files = if (repository.isEmpty()) sourceFiles[key] else repositorySources[repository]?.value?.get(key.substringAfter(':'))
+                    files?.joinToString("\u0000") { it.readText() }
+                }
             }
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
@@ -230,6 +256,19 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 ),
             )
             echo("Report: $reportFile")
+        }
+    }
+
+    /** The read of the build at [dir], from its cache unless stale or `--refresh`. */
+    private fun cachedRead(dir: java.io.File): StructureCache.Read {
+        val cache = StructureCache.fileFor(dir, null)
+        if (StructureCache.isCurrent(cache) && !refresh) {
+            progress("using the cached read $cache (from ${java.time.Instant.ofEpochMilli(cache.lastModified())}); --refresh reads again")
+            return StructureCache.load(cache)
+        }
+        return read(dir).also {
+            StructureCache.save(cache, it)
+            progress("cached the read in $cache")
         }
     }
 

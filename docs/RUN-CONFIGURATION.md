@@ -101,6 +101,27 @@ that library would carry.
 | `consumer.<name>.forbid = prefix,…` | What it can't load: library coordinates (`org.framework`) or annotation names. Use it when it runs another major version of a framework. A class referring to one costs `consumerForbiddenWeight` (D069). |
 | `consumer.<name>.copies = ../path` | Its source tree. Files at the same path as this build's are compared. An identical copy counts as a class it takes, and the report lists every copy: delete, publish then delete, or a clash (D068). |
 
+## 7b. Other repositories of the team
+
+A team may keep several repositories, one importing some of another's modules as published artifacts. Each one
+listed is read as a build of its own (**it runs its build scripts: list only repositories you trust**) and merged
+with this one (D087). Its projects are named `<name>:<path>`. The modules of this build it imports are published to
+it; its applications may reach those and its own modules. Its real references replace a planned consumer's list
+(§7) for what it already uses; a planned consumer still models what it will take.
+
+| Key | What and why |
+| --- | --- |
+| `repository.<name> = ../path` | Its directory, relative to the run file. Build it once first (its main or master). |
+| `repository.<name>.group = com.example` | The group of this build's artifacts it imports; absent: an artifact named like one of this build's projects, of any group. |
+| `repository.<name>.forbid = prefix,…` | What it can't load from this build's classes, as `consumer.<name>.forbid` (D069). |
+
+Copies at the same path are compared as for `consumer.<name>.copies`; an identical one ties the original to the
+module holding the copy, so the original stays where that repository can take it. Moving a class into another
+repository's module costs `repositoryMoveWeight`.
+
+`verifyTests = dependents` (or `all`): which tests the skill runs in a worktree before and after applying a finding
+(Q55): the changed modules and those depending on them, or every module. gda itself doesn't read it.
+
 ## 8. Cost weights
 
 `cost.<name> = number`. **A weight of 0 turns its term off**, and every boundary weight defaults to 0. Turn on only
@@ -125,6 +146,7 @@ A8 in the journal).
 | `dependencyWeight` | each module dependency (D049) | 100: about one mid-sized modularity gain |
 | `misplacedWeight` | a class outside its vendor's modules | 300: three dependencies |
 | `foreignVendorWeight` | a vendor's class in another vendor's module, on top of `misplacedWeight` (D086) | 300: twice as bad as waiting in core |
+| `repositoryMoveWeight` | a class in a module of another repository than its own: a release and a version bump of the published module (D087) | unchecked guess, 1000: ten module dependencies |
 | `crossingWeight` | each reference crossing a vendor bound | 5: a class core uses heavily stays (it needs an extension point); one barely used moves |
 | `crossingArcWeight` | each (module, vendor) dependency that shouldn't be (D059) | 1500: more than five misplaced classes |
 | `applicationArcWeight` | each dependency on an application | 2000: more than any single move gains |

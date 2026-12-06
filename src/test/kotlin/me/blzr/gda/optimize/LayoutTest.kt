@@ -454,6 +454,48 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a class in another repository's module, a new module taking its first class's repository`() {
+        // A is the target's (module a); X the other repository's (module x).
+        val problem = problem {
+            group("a") { group("pa") { atoms("A") } }
+            group("x") { group("px") { atoms("X") } }
+        }.copy(repositories = Repositories(2, home = mapOf("X" to "other"), groupRepository = mapOf("x" to "other")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            repositoryMoveWeight = 40.0))
+
+        assertEquals(0.0, layout.total)
+        assertEquals(40.0, layout.delta(Relocate.atom("A", "px")))
+        assertEquals(40.0, layout.delta(Relocate.atom("X", "pa")))
+        assertEquals(0.0, layout.delta(Relocate(setOf("X"), 0, Target.New(Target.New(Target.Existing(ROOT))))))
+        layout.apply(Relocate.atom("A", "px"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
+    fun `prices another repository's application as a consumer of its own modules and the published ones`() {
+        // The other repository's application o uses X (its module x), which uses P in the target's published pub.
+        // P moving into priv (unpublished) puts priv's two classes outside o's reach; into the target's application,
+        // o gets that application too.
+        val problem = problem {
+            group("pub") { group("pp") { atoms("P") } }
+            group("priv") { group("pv") { atoms("Q") } }
+            group("app") { group("pa") { atoms("E") } }
+            group("x") { group("px") { atoms("X") } }
+            group("o") { group("po") { atoms("O") } }
+            edge("O", "X")
+            edge("X", "P")
+        }.copy(applications = Applications(2, setOf("app", "o"), consumerModules = mapOf("o" to setOf("pub", "x", "o"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            consumerOutsideWeight = 10.0, consumerApplicationWeight = 1000.0))
+
+        assertEquals(0.0, layout.total)
+        assertEquals(20.0, layout.delta(Relocate.atom("P", "pv")))
+        assertEquals(1020.0, layout.delta(Relocate.atom("P", "pa")))
+        layout.apply(Relocate.atom("P", "pv"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges each module a move creates`() {
         val problem = problem {
             group("m1") { group("p1") { atoms("A") }; group("p2") { atoms("B") } }

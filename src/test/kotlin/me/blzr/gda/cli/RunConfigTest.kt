@@ -49,6 +49,10 @@ class RunConfigTest {
         consumerModules = mapOf("other" to listOf(":shared", ":util")),
         consumerForbid = mapOf("other" to listOf("io.framework", "x.Bean")),
         consumerCopies = mapOf("other" to "../other"),
+        repositories = mapOf("sibling" to "../sibling"),
+        repositoryGroups = mapOf("sibling" to "com.example"),
+        repositoryForbid = mapOf("sibling" to listOf("io.framework")),
+        verifyTests = "all",
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
             edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
@@ -56,7 +60,7 @@ class RunConfigTest {
             applicationArcWeight = 15.0, foreignEntryWeight = 16.0, draggedWeight = 17.0, contractWeight = 18.0,
             rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
             consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
-            coChangeWeight = 26.0, featureScatterWeight = 27.0, newModuleWeight = 28.0, draggedBeanWeight = 29.0, foreignVendorWeight = 30.0,
+            coChangeWeight = 26.0, featureScatterWeight = 27.0, newModuleWeight = 28.0, draggedBeanWeight = 29.0, foreignVendorWeight = 30.0, repositoryMoveWeight = 31.0,
         ),
     )
 
@@ -77,7 +81,8 @@ class RunConfigTest {
         // Teams are written one key per team.
         val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta" - "consumers" + "consumer.other" -
             "consumerModules" - "consumerForbid" - "consumerCopies" + "consumer.other.modules" + "consumer.other.forbid" +
-            "consumer.other.copies"
+            "consumer.other.copies" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
+            "repository.sibling.group" + "repository.sibling.forbid"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

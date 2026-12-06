@@ -8,12 +8,12 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| Q58 | "Keep the enum findings" with repositories as a level: the copies findings (the sibling's copies to merge into the published module), the enum `.name` inlined constants, or both? | pending | L1's acceptance |
-| Q57 | The skill reads source code: what must "can't leak" cover (network, web tools, pushes, the model API)? | pending | K1 |
-| Q56 | The skill's anonymized pull request: to gda, opened by the skill after a privacy scan and the user's yes? | pending | K1 |
-| Q55 | Tests before and after a change in a worktree: the whole suite or the changed modules and their dependents; with the build cache off? | pending | K1 |
-| Q54 | Repositories as a level: may moves cross repositories, or only the cross-repository dependencies and copies be priced? | pending | L1 |
-| Q53 | Reading the sibling repository as a build runs its build scripts: approve it for structure runs, or read its sources only? | pending | L1 |
+| Q58 | "Keep the enum findings" with repositories as a level: the copies findings (the sibling's copies to merge into the published module), the enum `.name` inlined constants, or both? | both | D087; a test for each (copy ties, `.name` across repositories) |
+| Q57 | The skill reads source code: what must "can't leak" cover (network, web tools, pushes, the model API)? | as proposed: no web tools during a target's work, no pushes or `gh` on the target, builds local (network only for dependencies), read-only agents except the implementer in its worktree, the anonymized pull request the only way out, the sandbox optional | K1 |
+| Q56 | The skill's anonymized pull request: to gda, opened by the skill after a privacy scan and the user's yes? | yes; gda isn't published yet, so for now the skill prepares it (a branch's worth of files) and opens nothing | K1 |
+| Q55 | Tests before and after a change in a worktree: the whole suite or the changed modules and their dependents; with the build cache off? | configurable; for now the changed modules and their dependents, rerun without the cache | `verifyTests` (`dependents`, `all`) |
+| Q54 | Repositories as a level: may moves cross repositories, or only the cross-repository dependencies and copies be priced? | yes: a class may move into another repository's published module, at a high price; copies are recommended for merging; other moves stay inside a repository | D087 (`repositoryMoveWeight`) |
+| Q53 | Reading the sibling repository as a build runs its build scripts: approve it for structure runs, or read its sources only? | trusted: pull and build its main (or master) | CLAUDE.md Safety; built in a detached worktree of the fetched main |
 | — | Implement only the moves the assessment fully agrees with, each by an agent in the modified repository's context; measure the repository and the tests (with times) before and after | yes (the user's direction) | K1 |
 | — | Package the cycle as a skill: setup questions write the configuration; at the end an anonymized pull request with the statistics and the decisions; run safely, the code must not leak | yes (the user's direction) | K1 |
 | — | Repositories as a new level: the team's two repositories, one importing several modules of the other; keep the enum findings | yes (the user's direction) | L1 |

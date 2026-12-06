@@ -16,6 +16,7 @@ import me.blzr.gda.optimize.Libraries
 import me.blzr.gda.optimize.Level
 import me.blzr.gda.optimize.Member
 import me.blzr.gda.optimize.Problem
+import me.blzr.gda.optimize.Repositories
 import me.blzr.gda.optimize.CoChanges
 import me.blzr.gda.optimize.Features
 import me.blzr.gda.optimize.Teams
@@ -108,6 +109,14 @@ object StructureAdapter {
          * names (`jakarta.inject.Singleton`): a class referring to such a library, or annotated so, is forbidden.
          */
         consumerForbid: Map<String, List<String>> = emptyMap(),
+        /** Per project of another repository read with the target (D087): that repository's name; absent: the target's. */
+        repositoryOf: Map<String, String> = emptyMap(),
+        /** Per other repository: the target's modules it imports as published artifacts. */
+        repositoryImports: Map<String, Set<String>> = emptyMap(),
+        /** Per other repository: library or annotation prefixes it can't load from the target's classes (D069). */
+        repositoryForbid: Map<String, List<String>> = emptyMap(),
+        /** (another repository's module, a target class it keeps an identical copy of): the copy ties the original to it. */
+        copyUses: List<Pair<String, String>> = emptyList(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -143,7 +152,11 @@ object StructureAdapter {
                 ?: name
             val owners = definedIn[cls] ?: return null
             if (owners.size == 1) return cls
-            val owner = owners.firstOrNull { it == project } ?: owners.firstOrNull { it in dependsOn[project].orEmpty() } ?: owners.first()
+            // A copy in the referring project's own repository wins over the other repository's original (D087).
+            val near = dependsOn[project].orEmpty()
+            val owner = owners.firstOrNull { it == project }
+                ?: owners.firstOrNull { it in near && repositoryOf[it] == repositoryOf[project] }
+                ?: owners.firstOrNull { it in near } ?: owners.first()
             return "$cls@$owner"
         }
 
@@ -180,8 +193,10 @@ object StructureAdapter {
         // An inlined constant's user still needs its holder to compile: the bytecode doesn't show it, the sources do.
         val constantUsers = HashSet<String>()
         for ((pair, count) in constantUses) {
-            val from = resolve(pair.first, "") ?: continue
-            val to = resolve(pair.second, "") ?: continue
+            // The holder as the user's project sees it: its own repository's copy, if it has one.
+            val userProject = definedIn[pair.first]?.singleOrNull() ?: ""
+            val from = resolve(pair.first, userProject) ?: continue
+            val to = resolve(pair.second, userProject) ?: continue
             if (from == to || from !in atoms || to !in atoms) continue
             weights.merge(Member(from) to Member(to), count, Int::plus)
             constantUsers += to
@@ -243,7 +258,22 @@ object StructureAdapter {
         // An application is what ships (Gradle's application or war plugin, Grails), unless the run lists them; a
         // library holding a controller is not one, but its entry points count as foreign wherever they're dragged in.
         // A consumer is an application too: what it reaches is what the library would carry onto its classpath.
-        val applicationModules = (applications ?: projects.filter { it.deployable }.map { it.path }.toSet()) + consumerGroups.values
+        // Another repository's applications are consumers of the target (D087): they may take its published modules and
+        // their own repository's; the target's applications in their reach land on their classpath.
+        val repositoryApps = projects.filter { it.deployable && it.path in repositoryOf }.map { it.path }.toSet()
+        val applicationModules = (applications ?: projects.filter { it.deployable }.map { it.path }.toSet()) + repositoryApps + consumerGroups.values
+        fun projectOf(atom: String) = atoms.getValue(atom).substringBefore('/')
+        /** The atoms that refer to a library, or carry an annotation, starting with one of [prefixes]. */
+        fun cannotLoad(prefixes: List<String>): Set<String> {
+            val byLibrary = atomArtifacts.filterValues { libraries ->
+                libraries.any { library -> prefixes.any { library.removePrefix("module:").startsWith(it) } }
+            }.keys
+            val byAnnotation = bytecode.flatMap { (project, read) ->
+                read.annotations.filterValues { names -> names.any { name -> prefixes.any { name.startsWith(it) } } }.keys
+                    .mapNotNull { resolve(it, project) }
+            }
+            return (byLibrary + byAnnotation).filter { it in atoms }.toSet()
+        }
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
         val applicationModel = if (applicationModules.isEmpty()) null
         else Applications(
@@ -253,16 +283,17 @@ object StructureAdapter {
                     .mapNotNull { resolve(it, project) }
             }.filter { it in atoms }.toSet(),
             consumerModules = consumerModules.filterKeys { it in consumerGroups }
-                .map { (name, modules) -> consumerGroups.getValue(name) to modules.toSet() }.toMap(),
+                .map { (name, modules) -> consumerGroups.getValue(name) to modules.toSet() }.toMap() +
+                repositoryApps.associateWith { app ->
+                    val repository = repositoryOf.getValue(app)
+                    repositoryImports[repository].orEmpty() + repositoryOf.filterValues { it == repository }.keys
+                },
             consumerForbidden = consumerForbid.filterKeys { it in consumerGroups }.map { (name, prefixes) ->
-                val byLibrary = atomArtifacts.filterValues { libraries ->
-                    libraries.any { library -> prefixes.any { library.removePrefix("module:").startsWith(it) } }
-                }.keys
-                val byAnnotation = bytecode.flatMap { (project, read) ->
-                    read.annotations.filterValues { names -> names.any { name -> prefixes.any { name.startsWith(it) } } }.keys
-                        .mapNotNull { resolve(it, project) }
-                }
-                consumerGroups.getValue(name) to (byLibrary + byAnnotation).filter { it in atoms }.toSet()
+                consumerGroups.getValue(name) to cannotLoad(prefixes)
+            }.toMap() + repositoryApps.mapNotNull { app ->
+                val repository = repositoryOf.getValue(app)
+                // Only other repositories' classes: its own load in its own runtime.
+                repositoryForbid[repository]?.let { prefixes -> app to cannotLoad(prefixes).filter { repositoryOf[projectOf(it)] != repository }.toSet() }
             }.toMap(),
         )
         // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
@@ -273,6 +304,11 @@ object StructureAdapter {
             val seeds = atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
             require(seeds.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" }
             seeds.map { ExternalUse(consumerGroups.getValue(name), it) }
+        } + copyUses.mapNotNull { (module, cls) ->
+            // An identical copy should be the original, taken from the published artifact: the original is used there.
+            val owner = definedIn[cls]?.firstOrNull { it !in repositoryOf } ?: return@mapNotNull null
+            if (groups.none { it.id == module }) return@mapNotNull null
+            resolve(cls, owner)?.takeIf { it in atoms }?.let { ExternalUse(module, it) }
         }
         // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
         // it must stay in its API module if it started there, and nothing else belongs in one.
@@ -332,9 +368,14 @@ object StructureAdapter {
         }
         val taskAtoms = tasks.mapValues { (_, files) -> files.flatMap { atomsOfFile[it].orEmpty() }.toSet() }.filterValues { it.isNotEmpty() }
         val featureModel = if (taskAtoms.isEmpty()) null else Features(moduleLevel, taskAtoms)
+        val repositoryModel = if (repositoryOf.isEmpty()) null else Repositories(
+            moduleLevel,
+            home = atoms.keys.mapNotNull { atom -> repositoryOf[projectOf(atom)]?.let { atom to it } }.toMap(),
+            groupRepository = repositoryOf.filterKeys { project -> groups.any { it.id == project } },
+        )
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
-            changeModel, teamModel, coChangeModel, featureModel,
+            changeModel, teamModel, coChangeModel, featureModel, repositoryModel,
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
