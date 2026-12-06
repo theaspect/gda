@@ -47,6 +47,31 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S011: the enrichment chain, first two pull requests, measured (2026-12-06)
+
+**Setup.** An agent in the target's context applied the first two pull requests of the private enrichment finding
+in a detached worktree (a contract in the core, the eleven handlers implementing it in place, the service a runner
+over the injected list; then the gate reading the runner's file types), and measured before and after with R058's
+configuration.
+
+**Facts.**
+
+- Every module's tests pass: 2 676 before, 2 683 after (the 7 new ones), 0 failures. Test time 377 s → 540 s, with
+  untouched modules slower too, so the machine was busier; not attributed to the change.
+- The runner's constructor went from 16 parameters to 4; the four copies of the handled-types list became one.
+- Metrics: module arcs 151 → 151, suites per change unchanged; dragged into applications −60, adopted classes −12,
+  vendor-misplaced −2, all from gda's own split model (the old service referred to every vendor handler, so it was
+  split by vendor; the runner is one atom).
+- Along the way: 11 problems found, five self-contained (a swallowed exception, an untested handler, an unordered
+  "first" file, stale derived lists on re-upload, handlers reading files still importing).
+
+**Conclusions.**
+
+- Expected effort M, value high (the owner's target); measured: M, and the module gain comes only with the moves to
+  the vendor modules (pull requests 3–5). Inside one module gda sees no gain: the removed dependencies are between
+  classes, below its module metrics.
+- Finding problems on the way paid: five findings from one refactoring.
+
 ## R058: contracts, fixed; guarded types (2026-12-06)
 
 **Setup.** R057 after the contract fixes, with `guarded` naming the writing APIs (D107).
