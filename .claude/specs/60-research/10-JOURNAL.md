@@ -47,6 +47,26 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R053: a split priced by its scope (2026-12-06)
+
+**Setup.** R052 with companion plumbing out of the cohesion groups, groups of three methods or more, four parts a
+class at most, and `splitScopeWeight` 30 (D102: callers and tests a split makes change); the read again (test
+references at member level).
+
+**Facts.**
+
+- 133 classes split into 309 parts (R052: 306 into 2 369); start 168 311, 10.5 minutes.
+- **No split move.** Cohesion splits classes into groups sharing no state; none was worth its price and scope.
+- 35 of 40 judged before; Agree kept 28 of 53, Disagree dropped 21 of 22.
+- The extension-points section (Q34, measured here) lists the core classes knowing several vendors: an enrichment
+  service (five vendors), the import of canonical files, a core-system access controller, and configuration
+  classes of the file DSL. The multi-vendor export is not a cohesion split: its methods share state.
+
+**Conclusions.**
+
+- For the owner's target, split a multi-vendor class by vendor (each vendor's methods a part labelled with it, the
+  rest the core), not by cohesion: plan M1b, next.
+
 ## R052: classes split into method groups (2026-12-06)
 
 **Setup.** R051 plus `splitClasses` (M1, D101) with `classSplitWeight` 600 (a guess: about six module dependencies).
