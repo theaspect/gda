@@ -98,7 +98,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val imports = otherReads.mapValues { (name, other) ->
             RepositoryReads.importedBy(other, targetPaths).also { progress("repository $name: ${other.projects.size} projects; imports ${it.sorted().joinToString()}") }
         }
-        val (projects, bytecode) = RepositoryReads.merge(read, otherReads.values.toList())
+        // Everything below reads the merged builds: R044's reach showed the sibling's projects without dependencies when
+        // only its projects and bytecode were merged in.
+        val merged = RepositoryReads.merge(read, otherReads.values.toList())
+        val (projects, bytecode) = merged
         // The change history is read fresh each run: it is quick, and it moves on with the target.
         val history = if (run.historyDays > 0 && (run.cost.rebuildWeight != 0.0 || metrics)) {
             me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, run.historyDays).also {
@@ -156,10 +159,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
         val structure = StructureAdapter.problem(
-            projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, read.dependsOn,
-            read.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
-            run.wraps, read.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
-            history, read.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
+            projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, merged.dependsOn,
+            merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
+            run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
+            history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
             repositoryOf, imports, run.repositoryForbid, copyUses,
         )
         val problem = structure.problem

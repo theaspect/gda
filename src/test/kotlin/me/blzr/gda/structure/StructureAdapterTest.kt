@@ -201,6 +201,19 @@ class StructureAdapterTest {
             repositoryOf = mapOf("other:api" to "other", "other:dom" to "other", "other:web" to "other"),
         ).problem
         assertTrue(copyUse.edges.any { it.from.atom == "a.Lib@other:web" && it.to.atom == "o.Sources" })
+        // A user folded into its file's main class still sees its own repository's copy of the holder (R044).
+        val folded = StructureAdapter.problem(
+            listOf(info(":lib"), info("other:dom"), info("other:api")),
+            mapOf(
+                ":lib" to Bytecode(setOf("a.Same"), emptyList()),
+                "other:dom" to Bytecode(setOf("a.Same"), emptyList()),
+                "other:api" to Bytecode(setOf("o.Api", "o.Helper"), emptyList(), sources = mapOf("o.Api" to "o/Api.kt", "o.Helper" to "o/Api.kt")),
+            ),
+            Depth.MODULE, emptySet(), dependsOn = mapOf("other:api" to setOf("other:dom", ":lib")),
+            constantUses = mapOf(("o.Helper" to "a.Same") to 1),
+            repositoryOf = mapOf("other:dom" to "other", "other:api" to "other"),
+        ).problem
+        assertTrue(folded.edges.any { it.from.atom == "o.Api" && it.to.atom == "a.Same@other:dom" }, folded.edges.toString())
         assertFalse(copyUse.edges.any { it.from.atom == "a.Lib@:lib" && it.to.atom == "o.Sources" })
         val apps = problem.applications!!
         assertEquals(setOf(":app", "other:api"), apps.groups)

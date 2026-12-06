@@ -238,7 +238,8 @@ object StructureAdapter {
             // A user named in two projects (a copy in another repository) is the copy that can see the holder: the
             // holder in its own project or one it depends on (R042: crediting the first copy made a cycle between
             // repositories). The holder as that project sees it: its own repository's copy, if it has one.
-            val candidates = definedIn[pair.first].orEmpty().ifEmpty { listOf("") }
+            // The projects compiling the user, folded into its file's main class or not (R044: a folded user had none).
+            val candidates = bytecode.filterValues { pair.first in it.classes }.keys.toList().ifEmpty { listOf("") }
             val seeing = candidates.firstNotNullOfOrNull { project ->
                 val holder = resolve(pair.second, project)?.takeIf { it in atoms } ?: return@firstNotNullOfOrNull null
                 val home = atoms.getValue(holder).substringBefore('/')
