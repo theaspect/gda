@@ -253,11 +253,22 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                     files?.joinToString("\u0000") { it.readText() }
                 }
             }
+            // Public classes only their module uses (K3): entry points, beans and frozen code aside.
+            val frozenAtoms = problem.atoms.filterValues { group -> run.freeze.any { group == it || group.startsWith("$it/") } }.keys
+            val moduleLocalSection = me.blzr.gda.structure.ModuleLocal.let { k ->
+                k.section(k.find(problem, moduleOf, problem.applications?.entryPoints.orEmpty() + problem.applications?.beans.orEmpty() + frozenAtoms) { atom ->
+                    sourceOfClass[atom.substringBefore('@')]?.let { key ->
+                        val repository = key.substringBefore(':', "")
+                        val files = if (repository.isEmpty()) sourceFiles[key] else repositorySources[repository]?.value?.get(key.substringAfter(':'))
+                        files?.firstOrNull()?.let { it.readText() to key.endsWith(".java") }
+                    }
+                })
+            }
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
