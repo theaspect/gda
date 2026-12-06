@@ -114,7 +114,8 @@ object MoveReport {
             val fixes = atoms.sumOf(fixesOf)
             val lookups = atoms.filter { StructureAdapter.classOf(it) in reflective }.sorted()
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
-                (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
+                (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show.")) +
+                churn(atoms, problem.changes)
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + splitLines + packageLines + alternatives)
         }
@@ -374,6 +375,22 @@ object MoveReport {
         appendLine("| --- | --- | --- |")
         for ((atom, count) in injected) appendLine("| $atom | ${moduleOf(atom)} | $count |")
         appendLine()
+    }
+
+    /**
+     * The moved classes' change frequency in the history window (G4): stable code is cheaper and safer to move; code
+     * changing often is where conflicts with open work happen. Nothing without a history.
+     */
+    fun churn(atoms: Collection<String>, changes: me.blzr.gda.optimize.Changes?): List<String> {
+        if (changes == null) return emptyList()
+        val counts = atoms.map { changes.frequency[it] ?: 0 }
+        val total = counts.sum()
+        val stable = counts.count { it == 0 }
+        val text = when {
+            total == 0 -> "Churn (G4): no commit touched the moved classes in the history window: stable, safe to move."
+            else -> "Churn (G4): $total commits touched the moved classes in the history window ($stable of ${atoms.size} untouched): coordinate with open work on them."
+        }
+        return listOf("", text)
     }
 
     /**
