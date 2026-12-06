@@ -90,9 +90,13 @@ object MoveReport {
         )
         appendLine()
         append(netSection(netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })))
-        append(Assessments.droppedSection(assessments, currentKeys) { replayed ->
-            runCatching { if (layout.allows(replayed)) layout.delta(replayed) else Double.NaN }.getOrNull()
-        })
+        append(
+            Assessments.droppedSection(
+                assessments, currentKeys,
+                replay = { replayed -> runCatching { if (layout.allows(replayed)) layout.delta(replayed) else Double.NaN }.getOrNull() },
+                why = { replayed -> runCatching { layout.violation(replayed) }.getOrNull() },
+            ),
+        )
         appendLine("## Metrics")
         appendLine()
         appendLine("Plain counts, no weights (D070), before and after all the moves above.")
@@ -327,18 +331,32 @@ object MoveReport {
         val current = move.from.values.toSet()
         val options = layout.groupsAt(targetLevel).filter { it !in current && Target.Existing(it) != chosen && layout.isOpen(it) }
         val scored = mutableListOf<Pair<String, Double>>()
-        val forbidden = mutableListOf<String>()
+        val cycles = mutableListOf<String>()
+        val frozen = mutableListOf<String>()
         for (group in options) {
             val alternative = Relocate(move.move.nodes, move.level, Target.Existing(group))
-            val allowed = runCatching { layout.allows(alternative) }.getOrDefault(false)
-            if (!allowed) { forbidden += group; continue }
-            scored += group to layout.delta(alternative)
+            val why = runCatching { layout.violation(alternative) }.getOrDefault("a constraint")
+            when {
+                why == null -> scored += group to layout.delta(alternative)
+                why.startsWith("a cycle") -> cycles += group
+                else -> frozen += group
+            }
         }
-        if (scored.isEmpty() && forbidden.isEmpty()) return emptyList()
-        val best = scored.sortedBy { it.second }.take(3).joinToString(", ") { (group, delta) -> "$group ${signed(delta)}" }
+        if (scored.isEmpty() && cycles.isEmpty() && frozen.isEmpty()) return emptyList()
+        // The moved classes' vendor modules are always shown (Q20): "why not its vendor's module" is the usual question.
+        val labels = layout.problem.labels
+        val vendors = move.nodes.flatMap { node -> layout.atomsIn(node, move.level) }.flatMap { labels?.atomLabels?.get(it).orEmpty() }.toSet()
+        val vendorGroups = if (labels == null || vendors.isEmpty() || targetLevel != labels.level) emptySet()
+            else labels.groupLabels.filterValues { it.any { label -> label in vendors } }.keys
+        val sorted = scored.sortedBy { it.second }
+        val shown = (sorted.take(3) + sorted.drop(3).filter { it.first in vendorGroups })
+        val best = shown.joinToString(", ") { (group, delta) -> "$group ${signed(delta)}" + if (group in vendorGroups) " (its vendor's)" else "" }
+        fun named(groups: List<String>) = if (groups.size <= 6) groups.sorted().joinToString() else "${groups.size} modules"
+        val vendorBlocked = (cycles + frozen).filter { it in vendorGroups }.map { "$it (its vendor's)" }
         val text = "Alternatives (Q14): " + best.ifEmpty { "none allowed" } +
-            if (forbidden.isEmpty()) "" else "; forbidden (a cycle or a frozen module): " +
-                if (forbidden.size <= 6) forbidden.sorted().joinToString() else "${forbidden.size} modules"
+            (if (cycles.isEmpty()) "" else "; a cycle forbids ${named(cycles)}") +
+            (if (frozen.isEmpty()) "" else "; frozen or pinned: ${named(frozen)}") +
+            (if (vendorBlocked.isEmpty() || (cycles + frozen).size <= 6) "" else ", among them ${vendorBlocked.joinToString()}")
         return listOf("", "$text.")
     }
 
