@@ -422,7 +422,8 @@ class LayoutTest {
         }.copy(
             atoms = mapOf("x.v.A" to "m1", "x.v.B" to "m1", "x.c.C" to "m1", "y.V" to "v"),
             edges = listOf(Edge(Member("x.c.C"), Member("x.v.A")), Edge(Member("x.v.A"), Member("x.v.B"))),
-            labels = Labels(1, atomLabels = mapOf("x.v.A" to setOf("acme"), "x.v.B" to setOf("acme"), "y.V" to setOf("acme")),
+            // x.v.B is a neutral helper of the vendor package: unlabelled.
+            labels = Labels(1, atomLabels = mapOf("x.v.A" to setOf("acme"), "y.V" to setOf("acme")),
                 groupLabels = mapOf("v" to setOf("acme"))),
         )
         val layout = Layout(problem, StructureCost(misplacedWeight = 10.0))
