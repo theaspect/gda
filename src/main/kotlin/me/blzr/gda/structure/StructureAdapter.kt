@@ -307,7 +307,9 @@ object StructureAdapter {
         // subcommands moved into a library without the framework, the library term saying nothing).
         for ((project, read) in bytecode) for ((cls, names) in read.annotations) {
             val from = resolve(cls, project) ?: continue
-            for (name in names) libraries.classArtifact[name]?.let { atomArtifacts.getOrPut(from) { mutableSetOf() } += it }
+            // A nested annotation (`CommandLine$Command`) is indexed by its top-level class (R045).
+            for (name in names) (libraries.classArtifact[name] ?: libraries.classArtifact[name.substringBefore('$')])
+                ?.let { atomArtifacts.getOrPut(from) { mutableSetOf() } += it }
         }
         val atomProcessors = bytecode.flatMap { (project, read) ->
             read.annotations.mapNotNull { (cls, names) ->

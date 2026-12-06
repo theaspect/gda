@@ -47,6 +47,26 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R045: the copy follows its original (2026-12-06)
+
+**Setup.** R044's configuration on gda freeing a copy's move only when it joins its original in an imported module
+(and offering that move), counting annotation frameworks as needed libraries (D096, read cache version 11: both
+repositories read again).
+
+**Facts.**
+
+- 186 708 → 120 771 in 40 moves; all 40 judged before. Agree kept 24 of 46, Partly 11 of 29, Disagree dropped 16 of
+  21.
+- The copy pair is a pair now: the original goes to the lighter published module (−298), the sibling's copy joins
+  it there (−460); the module the assessment named.
+- The command-line subcommands still move into a library (library term −30.5): the framework's annotation is a
+  nested class (`Outer$Annotation`) and the jar index holds top-level classes. Fixed after the run.
+
+**Conclusions.**
+
+- Next run: the nested annotation fix and the entities pinned by annotation (D097), as one run since the first only
+  removes a Disagree move.
+
 ## P3, S010: the second generated client; the survey finds both (2026-12-06)
 
 **Setup.** P3: the same audit move as P2 on the target's second generated client, by an agent in the target's
