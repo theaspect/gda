@@ -151,6 +151,7 @@ data class RunConfig(
         add("cost.copyTieWeight = ${cost.copyTieWeight}")
         add("cost.missingLibraryWeight = ${cost.missingLibraryWeight}")
         add("cost.classSplitWeight = ${cost.classSplitWeight}")
+        add("cost.splitScopeWeight = ${cost.splitScopeWeight}")
         add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
         add("cost.consumerOutsideWeight = ${cost.consumerOutsideWeight}")
         add("cost.consumerForbiddenWeight = ${cost.consumerForbiddenWeight}")
@@ -166,7 +167,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -292,6 +293,7 @@ data class RunConfig(
                     copyTieWeight = number("cost.copyTieWeight", defaults.copyTieWeight),
                     missingLibraryWeight = number("cost.missingLibraryWeight", defaults.missingLibraryWeight),
                     classSplitWeight = number("cost.classSplitWeight", defaults.classSplitWeight),
+                    splitScopeWeight = number("cost.splitScopeWeight", defaults.splitScopeWeight),
                     consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
                     consumerOutsideWeight = number("cost.consumerOutsideWeight", defaults.consumerOutsideWeight),
                     consumerForbiddenWeight = number("cost.consumerForbiddenWeight", defaults.consumerForbiddenWeight),

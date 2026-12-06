@@ -130,6 +130,9 @@ target (CLAUDE.md, Safety).
 | Q32 | A test dependency pointing against the main direction (a module's test needing a module that depends on it) priced like a cycle, as a penalty | R050: a repository a library's test uses moved out of it | S / medium |
 | Q33 | An application's closure from its build file's project dependencies too, not only its code's references | R050: a move to shrink a stub application's reach removed nothing (its build file declares the library) | M / medium |
 | Q34 | Extension points: core classes knowing several vendors; core contracts vendors stub | The owner's target: a vendor-neutral core, vendor implementations holding everything vendor-specific, no contract forcing a vendor to implement what it doesn't need | S / high → built (D100); to measure. The split itself waits on M1/M2 |
+| Q35 | Move-method candidates: a method only one other class calls (and working on that class's data) moves into it, what it called becoming private | The user: moving a method to its one caller and making the callee private narrows both | S / medium |
+| Q36 | Constants: merge equal constants held in several places, split a constants holder by its users | The user: constants too, merged and split | S / medium |
+| Q37 | A copy instead of a dependency: a small method that is the only reason for a module dependency may be cheaper copied (priced by size) than depended on | The user: copying a method can beat dragging its dependencies | M / medium |
 | Q20 | Alternatives show the vendor module's own delta and terms, not only the best three | R036: the expected target was outbid, invisibly | S / medium → done: the vendor's modules are always listed, cycles and freezes apart |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 

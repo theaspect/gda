@@ -219,6 +219,7 @@ A8 in the journal).
 | `copyTieWeight` | each identical copy another repository keeps of a class not in a module it imports (D093): the copy should be deleted and the original published | unchecked guess, 300: three module dependencies |
 | `missingLibraryWeight` | each library a module's classes need directly that its classpath lacks in any version (D099): a dependency to add to its build file, whatever the jar's size (`libraryWeight` prices the size) | unchecked guess, 200: two module dependencies |
 | `classSplitWeight` | each extra module a split class's parts sit in (`splitClasses`, D101): a new class, a pull request of its own | unchecked guess, 600: six module dependencies |
+| `splitScopeWeight` | each class a split makes change, once the class is split (D102): the callers of the methods that leave and the test classes touching them; a test touching both parts counts once (large specs are split anyway). The cheapest split moves a group with callers and tests of its own | unchecked guess, 30 |
 | `crossingWeight` | each reference crossing a vendor bound | 5: a class core uses heavily stays (it needs an extension point); one barely used moves |
 | `crossingArcWeight` | each (module, vendor) dependency that shouldn't be (D059) | 1500: more than five misplaced classes |
 | `applicationArcWeight` | each dependency on an application | 2000: more than any single move gains |

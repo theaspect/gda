@@ -191,6 +191,12 @@ data class ClassSplits(
     val level: Int,
     val parts: Map<String, List<String>>,
     val members: Map<String, List<String>> = emptyMap(),
+    /**
+     * Per class: the classes a split makes change (callers of the leaving methods, tests touching them), priced by
+     * `splitScopeWeight` once the class is split; [scopeText] says what they are, for the report.
+     */
+    val scope: Map<String, Int> = emptyMap(),
+    val scopeText: Map<String, String> = emptyMap(),
 )
 
 data class Problem(
