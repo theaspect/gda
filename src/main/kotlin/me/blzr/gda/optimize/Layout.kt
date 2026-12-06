@@ -47,11 +47,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The dependency term: the price of every distinct arc at every level that has one. */
     private fun dependencyCost() = arcLevels.sumOf { cost.dependency(it) * arcCount[it] }
 
-    private val labels = problem.labels?.takeIf { cost.misplaced() != 0.0 || cost.crossing() != 0.0 || cost.crossingArc() != 0.0 }
+    private val labels = problem.labels?.takeIf {
+        cost.misplaced() != 0.0 || cost.crossing() != 0.0 || cost.crossingArc() != 0.0 || cost.foreignVendor() != 0.0
+    }
 
     /** Labels of groups created by moves: those their atoms shared. */
     private val createdLabels = mutableMapOf<String, Set<String>>()
     private var misplacedAtoms = 0
+    private var foreignVendorAtoms = 0
     private var badWeight = 0L
 
     /**
@@ -171,6 +174,16 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return !labels.belongs(groupLabels(chain(atomGroup.getValue(atom))[labels.level - 1]), atomLabels(atom))
     }
 
+    /** A vendor's atom in a group labelled with other vendors only: worse than in core (D086, R031). */
+    private fun isForeignVendor(atom: String): Boolean {
+        val labels = labels ?: return false
+        if (cost.foreignVendor() == 0.0) return false
+        val own = atomLabels(atom)
+        if (own.isEmpty()) return false
+        val group = groupLabels(chain(atomGroup.getValue(atom))[labels.level - 1])
+        return group.isNotEmpty() && group.none { it in own }
+    }
+
     /** Whether the edge's ends sit in labeled groups whose dependency isn't fine. */
     private fun isBad(source: List<String>, target: List<String>): Boolean {
         val labels = labels ?: return false
@@ -279,7 +292,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     private fun labelCost() =
-        cost.misplaced() * misplacedAtoms + cost.crossing() * badWeight + cost.crossingArc() * badArcWeight.size
+        cost.misplaced() * misplacedAtoms + cost.foreignVendor() * foreignVendorAtoms + cost.crossing() * badWeight +
+            cost.crossingArc() * badArcWeight.size
 
     private val libraries = problem.libraries?.takeIf { cost.library() != 0.0 || cost.processor() != 0.0 }
 
@@ -367,6 +381,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         edges.indices.forEach { count(it, +1) }
         problem.externalUses.indices.forEach { countUse(it, +1) }
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
+        foreignVendorAtoms = atomGroup.keys.count(::isForeignVendor)
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
@@ -596,7 +611,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 cost.consumerOutside() * outside + cost.consumerForbidden() * forbidden
         }
         if (labels != null) {
-            result += cost.misplaced() * atomGroup.keys.count(::isMisplaced)
+            result += cost.misplaced() * atomGroup.keys.count(::isMisplaced) + cost.foreignVendor() * atomGroup.keys.count(::isForeignVendor)
             val bad = edges.filter { isBad(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
             result += cost.crossing() * bad.sumOf { it.weight.toLong() }
             result += cost.crossingArc() * bad.flatMap {
@@ -689,6 +704,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val before = affected.sumOf(::contribution) + globalCost()
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         val misplacedBefore = moved.count(::isMisplaced)
+        val foreignBefore = moved.count(::isForeignVendor)
         val contractsBefore = moved.count(::isMisplacedContract)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
@@ -719,6 +735,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         touched.forEach { count(it, +1) }
         touchedUses.forEach { countUse(it, +1) }
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
+        foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }

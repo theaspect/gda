@@ -329,6 +329,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `featureScatterWeight` | each module a task's commits touch beyond the first; `taskPattern` (D073) |
   | `newModuleWeight` | each module a move creates (D078) |
   | `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) |
+  | `foreignVendorWeight` | each vendor class in another vendor's module, on top of `misplacedWeight` (D086) |
 
   Run settings beside them: `pinEntryPoints`, `applications`, `wraps` (D056), `threads` (D057); tests are read as
   external uses (D058). `consumer.<name> = classes` models a planned extraction for another service (D065): a frozen,

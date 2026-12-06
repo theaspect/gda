@@ -124,6 +124,7 @@ A8 in the journal).
 | --- | --- | --- |
 | `dependencyWeight` | each module dependency (D049) | 100: about one mid-sized modularity gain |
 | `misplacedWeight` | a class outside its vendor's modules | 300: three dependencies |
+| `foreignVendorWeight` | a vendor's class in another vendor's module, on top of `misplacedWeight` (D086) | 300: twice as bad as waiting in core |
 | `crossingWeight` | each reference crossing a vendor bound | 5: a class core uses heavily stays (it needs an extension point); one barely used moves |
 | `crossingArcWeight` | each (module, vendor) dependency that shouldn't be (D059) | 1500: more than five misplaced classes |
 | `applicationArcWeight` | each dependency on an application | 2000: more than any single move gains |
