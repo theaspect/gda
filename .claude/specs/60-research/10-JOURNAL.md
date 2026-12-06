@@ -47,6 +47,23 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R050: a price per missing library; every judged Disagree gone (2026-12-06)
+
+**Setup.** R049 plus `missingLibraryWeight` 200 (D099, a guess: adding a dependency costs about two module
+dependencies).
+
+**Facts.**
+
+- Start 166 622 (R049: 165 622: five libraries some module lacks at the start), 40 moves to 86 418.
+- 31 of 40 judged before. Agree kept 25 of 46, Partly 6 of 29, **Disagree dropped 21 of 21**: no move an assessment
+  judged wrong comes back. Nine moves new to the triage file.
+- The agreement over the research: R001 1/6/13 → R014 9/5/6 → R016 13/6/1 → R031 24/11/5 → R041 25/13/2 → now no
+  judged Disagree left.
+
+**Conclusions.**
+
+- Next: assess the nine new moves; the kept Agree count is bound by the 40-move budget, not by the model.
+
 ## R049: tests' uses are no runtime dependency (2026-12-06)
 
 **Setup.** R048's configuration on gda keeping tests' uses out of what applications drag and reach (D098); the
