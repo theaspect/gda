@@ -47,6 +47,27 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R051: the repository a library's test uses pinned (2026-12-06)
+
+**Setup.** R050 plus a pin on the repository a library's own test uses (R050's assessment), until a test dependency
+against the main direction is priced (Q32).
+
+**Facts.**
+
+- 166 622 → 86 731; 38 of 40 judged before; Agree kept 31 of 53, Disagree dropped 21 of 22.
+- The vendor's structure package now moves in one move, whole, to the vendor's module: the earlier finding as one
+  pull request.
+- A new move carries the multi-vendor export with one vendor's formatters to that vendor's module: the formatters
+  belong there, the export (knowing several vendors) needs a split into a core export and vendor parts; the
+  application, the earlier finding's target, is the next alternative (−1 124 against −2 139). No move can split a
+  class: plan M1.
+- The Disagree left: a helper moved for a stub application whose build file keeps the library anyway (Q33).
+
+**Conclusions.**
+
+- The model now proposes moves the assessments agree with; what remains wants new move kinds (a split) or a closure
+  read from build files.
+
 ## R050 assessed: 32 Agree, 7 Partly, 1 Disagree of 40 (2026-12-06)
 
 **Setup.** An agent judged R050's nine new moves.
