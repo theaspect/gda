@@ -8,7 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| Q75 | Value flow for call chains: an own light interpreter over ASM's core visitor (no new dependency, approximate), or ASM's analysis package (exact, a new dependency)? | open | plan F10 |
+| — | Alike classes implemented each its own way (statistics classes): find them and propose a standard interface | yes (the owner's direction) | plan F11 |
+| Q75 | Value flow for call chains: an own light interpreter over ASM's core visitor (no new dependency, approximate), or ASM's analysis package (exact, a new dependency)? | the analysis package, done fully; the trust analysis presented, waiting for the yes on the artifacts | plan F10 |
 | — | Telling what a string id holds needs call-chain analysis | yes (the owner's direction) | plan F10 |
 | — | Recommend merging duplicated aliases, carefully: a policy id can be a UUID, a string holding a UUID, or a human-readable code | yes (the owner's direction) | plan F9 (d): one name and one type merge; one name with several types is several concepts, never merged |
 | — | For Kotlin, propose type aliases or value classes for primitives such as strings, which at least visually guard against mixing them up | yes (the owner's direction) | plan F9 |
