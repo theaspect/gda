@@ -136,7 +136,7 @@ A8 in the journal).
 | `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 2: at 10 it held back moves judged right (journal R021, R022) |
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
-| `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
+| `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
 | `consumerApplicationWeight` | each application on a consumer's classpath (D067) | 1 000 000: prohibitive, short of a ban |
 | `consumerOutsideWeight` | each class a consumer reaches outside its published modules | 20 |
 | `consumerForbiddenWeight` | each class a consumer reaches that it can't load | 50 |

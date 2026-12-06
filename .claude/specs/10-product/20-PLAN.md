@@ -104,7 +104,7 @@ target (CLAUDE.md, Safety).
 | Q6 | Read inlined constants from the sources for classes that also hold code | R021: a class with constants and code moved away from users of its inlined constants; it doesn't compile | S / high → done (D075); actual S / high (S005) |
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
 | Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium → built (D085); actual S / negative at 20: it fought agreed moves (journal R030–R032) |
-| Q9 | Price only beans an application doesn't use | A bean moved from an application into a library it depends on stays in its context; only beans reaching applications that never call them hurt | M / medium → built (D085 amended): reach computed once, so S; actual: R033 |
+| Q9 | Price only beans an application doesn't use | A bean moved from an application into a library it depends on stays in its context; only beans reaching applications that never call them hurt | M / medium → built (D085 amended); actual S / medium: Agree kept back at 13 of 17 with beans at 20 (S008) |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 
 ## Next: capabilities
