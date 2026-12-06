@@ -47,6 +47,36 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R043 assessed: 24 Agree, 11 Partly, 5 Disagree of 40; the copy ties overprice (2026-12-06)
+
+**Setup.** An agent with both repositories' context judged R043's 14 new moves, read-only on both.
+
+**Facts.**
+
+- The 14: 9 Agree, 1 Partly, 4 Disagree; the run 24 / 11 / 5 (R041: 25 / 13 / 2). Eight of the 14 are earlier moves
+  under new keys (whole files changed the atoms); the new ones come from the sibling.
+- The actionable pair is right: publish the copied class (the copy is byte-identical; the more neutral published
+  module is the better home, and the model chose it by a margin of 0.2) and delete the sibling's copy, with the
+  sibling's build changes it needs. Two earlier findings were refined.
+- Wrong, all in how copies are priced:
+  - a copy tie charges the sibling for the original's whole unpublished closure, once per application: the first
+    two moves are −98 847 of the run's −166 788, the direction right, the size fictitious;
+  - a tie to an original that can never be published (pinned, a framework annotation the sibling can't load) keeps
+    the sibling reaching a whole library to the end, adding noise to unrelated moves;
+  - another copy's tie drives two Disagree moves (contract-like classes into application modules), while the move
+    that would resolve it, publishing the original, is never offered;
+  - moving an identical copy is a cross-repository class move (it pays the repository price and leaves a
+    duplicate), where it should read as deleting the copy;
+  - the library term doesn't see what the sibling's modules lack (a move inside it wouldn't compile).
+- `repositoryMoveWeight` 1000 decided nothing; too high for deleting a copy, likely too low for a real crossing.
+
+**Conclusions.**
+
+- Not taken: freezing the sibling (the agent's first advice); the user wants it analyzed, its moves being its
+  team's pull requests (Q61).
+- gda (plan Q27–Q29): no tie to an original the sibling can't take (pinned or forbidden); offer a tied original
+  the modules the sibling imports; an identical copy leaving its repository reads as a deletion, not a move.
+
 ## R042, R043: whole files; the sibling repository read as a build (2026-12-06)
 
 **Setup.** R042: R041 on gda moving a source file whole (Q22). R043: R042 plus the sibling repository (D087): its
