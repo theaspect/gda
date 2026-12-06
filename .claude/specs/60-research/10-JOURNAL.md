@@ -141,7 +141,8 @@ the target's working branch than R059. R060 had F1 alone, one table of copies; R
   enums, 34 are switched over in two methods or more; the most, the system-of-record enum: 10 switches in 8 classes
   and 5 modules. The enrichment gate's list and the two switches of the enrichment service form one group of 26
   constants with no drift (the drifted copy had been fixed). Drift shows in 6 of the first 20 copy groups; one is a
-  list of 7 secret kinds beside a switch over 6 of them in the same controller.
+  list of 7 secret kinds beside a switch over 6 of them in the same controller (checked in the sources: deliberate;
+  the seventh kind has its own check method with its own URLs, and the switch serves only the shared check).
 - F1, R060: one table of all copies put lists of field constants (configurations, parsers and sync services listing
   the same fields) and per-tenant feature lists above the switches: 165 groups.
 - F2: 2 classes matched, both false: an extension-function file wrapping a framework's repository, and a small DSL
