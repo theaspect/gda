@@ -70,6 +70,8 @@ data class Bytecode(
     val fields: List<AlikeClasses.Fields> = emptyList(),
     /** Each class's calls per library and its runs of three calls (F8; in test code, F5). */
     val idioms: List<CallIdioms.Idioms> = emptyList(),
+    /** Each class's getter chains and method bodies' hashes (F6). */
+    val catalogue: List<Catalogue.Read> = emptyList(),
 )
 
 /**
@@ -100,6 +102,7 @@ object BytecodeReader {
         val sizes = mutableListOf<InlineClasses.Size>()
         val fields = mutableListOf<AlikeClasses.Fields>()
         val idioms = mutableListOf<CallIdioms.Idioms>()
+        val catalogue = mutableListOf<Catalogue.Read>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val bytes = file.readBytes()
             val reader = ClassReader(bytes)
@@ -123,10 +126,11 @@ object BytecodeReader {
             InlineClasses.read(node)?.let { sizes += it }
             AlikeClasses.read(node)?.let { fields += it }
             CallIdioms.read(node, test)?.let { idioms += it }
+            if (!test) Catalogue.read(node)?.let { catalogue += it }
         }
         return Bytecode(
             classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
-            switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms),
+            switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms), mergeCatalogue(catalogue),
         )
     }
 
@@ -137,6 +141,10 @@ object BytecodeReader {
             of.flatMap { it.calls.entries }.groupingBy { it.key }.fold(0) { s, e -> s + e.value },
             of.flatMap { it.runs.entries }.groupingBy { it.key }.fold(0) { s, e -> s + e.value },
         )
+    }
+
+    private fun mergeCatalogue(all: List<Catalogue.Read>): List<Catalogue.Read> = all.groupBy { it.cls }.map { (cls, of) ->
+        Catalogue.Read(cls, of.flatMap { it.chains.entries }.groupingBy { it.key }.fold(0) { s, e -> s + e.value }, of.flatMap { it.bodies.entries }.associate { it.key to it.value })
     }
 
     /** Merges identical references into one, counting them. */

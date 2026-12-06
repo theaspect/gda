@@ -330,12 +330,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val dslSection = me.blzr.gda.structure.CallIdioms.dslSection(read.bytecode, generatedOrFrozen)
             val testSetupSection = me.blzr.gda.structure.CallIdioms.testSection(read.testIdioms, read.bytecode.values.flatMapTo(HashSet()) { it.classes })
             val treeSection = me.blzr.gda.structure.VendorTrees.section(read.bytecode, { run.vendors.ofClass(it) }, generatedOrFrozen)
+            // F6: API modules hold contracts on purpose, one implementation or not.
+            val apiModules = run.apiModules.ifEmpty { read.bytecode.keys.filter { it.endsWith("-api") } }.toSet()
+            val catalogueSection = me.blzr.gda.structure.Catalogue.section(
+                read.bytecode, generatedOrFrozen, read.bytecode.filterKeys { it in apiModules }.values.flatMapTo(HashSet()) { it.classes },
+            )
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
