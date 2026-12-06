@@ -127,6 +127,8 @@ target (CLAUDE.md, Safety).
 | Q30 | The library term charges a target lacking a framework the moved classes need (command-line subcommands into a library without the CLI framework went −30, R044) | R044 | S / high: a non-compiling move → built: annotation classes count as needed jars (read cache version 11) |
 | Q31 | Another repository's own conventions: its settings per repository (where entities live, its API modules, vendors) | R044: an entity of the sibling moved out of its domain module by modularity alone | M / medium → the common case built: `pinAnnotations` (D097) |
 | K3b | (built) Public classes only their module uses, declared public in the source: candidates for `internal` | the plan's K3 | S / medium → built (D095); to measure |
+| Q32 | A test dependency pointing against the main direction (a module's test needing a module that depends on it) priced like a cycle, as a penalty | R050: a repository a library's test uses moved out of it | S / medium |
+| Q33 | An application's closure from its build file's project dependencies too, not only its code's references | R050: a move to shrink a stub application's reach removed nothing (its build file declares the library) | M / medium |
 | Q20 | Alternatives show the vendor module's own delta and terms, not only the best three | R036: the expected target was outbid, invisibly | S / medium → done: the vendor's modules are always listed, cycles and freezes apart |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 

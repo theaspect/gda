@@ -18,6 +18,7 @@ come last, unnumbered.
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
 | — | Build the client extension in a worktree | done: build passes, tests 1 143 → 1 145, one unrelated clock tie; a patch and six behaviour differences to review (private finding) | journal P2 |
+| — | Assess R050 | done: 7 / 1 / 1 of the 9, the run 32 / 7 / 1 | journal; Q32, Q33 |
 | Q62 | A missing library: a price per library to add (a), or size only and settings for the cases (b)? | (a) | D099: `missingLibraryWeight` |
 | — | Analyze the two remaining Disagree moves | done: the created-module chain came from tests' uses counted as runtime (D098); the sibling's move lacks four libraries priced by size only (Q62) | D098, D099 |
 | — | Go on (the second generated client in a worktree, R044's assessment, the survey on the target) | done: the second client's audit moved, 2 087 → 2 089 tests, 0 failures; the survey finds both clients | journal P3, S009, S010 |
