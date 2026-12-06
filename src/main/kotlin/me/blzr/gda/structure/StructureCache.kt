@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 21
+    const val VERSION = 23
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -109,6 +109,9 @@ object StructureCache {
                 if (path in testProjects) out.appendLine("Z\t$path")
                 for ((cls, count) in testUses[path].orEmpty()) out.appendLine("U\t$path\t$cls\t$count")
                 for (i in testIdioms[path].orEmpty()) out.appendLine("TI\t$path\t${encode(i)}")
+                for (c in bytecode[path]?.catalogue.orEmpty()) {
+                    out.appendLine("CA\t$path\t${c.cls}\t${c.chains.entries.joinToString("|") { "${it.key}=${it.value}" }}\t${c.bodies.entries.joinToString("|") { "${it.key}=${it.value}" }}")
+                }
                 for (i in bytecode[path]?.idioms.orEmpty()) out.appendLine("CI\t$path\t${encode(i)}")
                 for (t in testReferences[path].orEmpty()) out.appendLine("T\t$path\t${t.testClass}\t${t.toClass}\t${t.toMember}\t${t.count}")
             }
@@ -145,6 +148,7 @@ object StructureCache {
         val testReferences = mutableMapOf<String, MutableList<SplitScope.TestReference>>()
         val testIdioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
         val idioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
+        val catalogue = mutableMapOf<String, MutableList<Catalogue.Read>>()
         val librarySize = mutableMapOf<String, Int>()
         val classArtifact = mutableMapOf<String, String>()
         val libraryDeps = mutableMapOf<String, MutableSet<String>>()
@@ -184,6 +188,11 @@ object StructureCache {
                     "W" -> deployables += f[1]
                     "U" -> testUses.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3].toInt()
                     "TI" -> testIdioms.getOrPut(f[1]) { mutableListOf() } += decode(f)
+                    "CA" -> catalogue.getOrPut(f[1]) { mutableListOf() } += Catalogue.Read(
+                        f[2],
+                        f[3].split('|').filter { it.isNotEmpty() }.associate { it.substringBeforeLast('=') to it.substringAfterLast('=').toInt() },
+                        f[4].split('|').filter { it.isNotEmpty() }.associate { it.substringBeforeLast('=') to it.substringAfterLast('=') },
+                    )
                     "CI" -> idioms.getOrPut(f[1]) { mutableListOf() } += decode(f)
                     "T" -> testReferences.getOrPut(f[1]) { mutableListOf() } += SplitScope.TestReference(f[2], f[3], f[4], f[5].toInt())
                     "L" -> librarySize[f[1]] = f[2].toInt()
@@ -199,7 +208,7 @@ object StructureCache {
                 classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
                 holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(), members[path].orEmpty(),
                 flows[path].orEmpty(), parameters[path].orEmpty(), enums[path].orEmpty(), switches[path].orEmpty(),
-                middleMen[path].orEmpty(), sizes[path].orEmpty(), fields[path].orEmpty(), idioms[path].orEmpty(),
+                middleMen[path].orEmpty(), sizes[path].orEmpty(), fields[path].orEmpty(), idioms[path].orEmpty(), catalogue[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->

@@ -47,6 +47,32 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R066–R067: the rest of the catalogue (2026-12-06)
+
+**Setup.** R058's configuration, no moves, the F6 reader (D117); R067 fixed what R066 showed.
+
+**Facts.**
+
+- R066: data clumps were flooded by an enum constructor's synthetic parameters, a data class's `copy`, and each clump
+  split into dozens of triples; duplicated methods by configuration DSL lambdas and inline functions' comparators,
+  with `Object` as the common supertype; one message chain, safe calls breaking the rest.
+- R067: data clumps: the job framework's three parameters (user context, job, parameters) in 76 controllers; a client
+  id, a domain id and a data-source id together in 24 classes (32 methods); a domain-scoped triple with a user id in 16
+  and 12. Message chains: 4, each in 2 or 3 classes. Duplicated methods outside lambdas: 1 (a JSON writer in four
+  reference-data converters). Abstractions with one implementation: 35, 7 used by nothing but their implementation.
+
+**Conclusions.**
+
+- Data clumps are a real signal: the client, domain and data-source ids travel together, a scope object to be;
+  the job framework's triple is a parameter object for its invocation.
+- Message chains and duplicated named methods are rare in this Kotlin code; kept, cheap.
+- Abstractions with one implementation need a reader: some are seams (a searcher, a log service), some leftovers.
+
+## S014: F6 expected and actual (2026-12-06)
+
+- F6 the rest of the catalogue: expected M / medium; actual M / medium: data clumps useful, chains and duplicates
+  rare on this target, 35 single implementations to review.
+
 ## R062–R065: aliases, alike classes, DSL candidates, test setup, vendor trees (2026-12-06)
 
 **Setup.** R058's configuration, no moves; each run added readers (D113–D116) and fixed what the previous one showed.

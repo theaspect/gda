@@ -8,7 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| — | Do the remaining steps one by one | yes (the owner's direction) | F1–F3 built and measured (D110–D112, R061); F9, F11, F4, F8, F5, F12 (D113–D116, R062–R065); F6 and F7 left |
+| — | Do the remaining steps one by one | yes (the owner's direction) | F1–F3 built and measured (D110–D112, R061); F9, F11, F4, F8, F5, F12 (D113–D116, R062–R065); F6 (D117, R067); F7 (MCP) left for later, as the owner said |
 | — | Job parameter classes, many, repeat alike parameters, though an interface exists | yes (the owner's direction) | plan F11 widened: role interfaces from the shared members, derivable serialization |
 | Q77 | Should the enrichment handler for one vendor's line-of-business list set visibility too, as the handler rule says? It sets priority only | probably a gap, or the file is a partial one where visibility means nothing; analyze deeper. Analyzed: the list it writes is a standalone record source shown to users (only the report it reads from is partial), and the same flow hides companies missing from that report, so a gap | a private finding (follow-up) |
 | Q76 | One vendor module has no package of its own (its classes sit in the application's packages): should its moved handlers take a new vendor package? | yes; the owner's idea: one large vendor module with a nested module per function | the private finding; plan F12 |
