@@ -22,6 +22,8 @@ module, package `me.blzr.gda`.
 ./gradlew installDist                            # build/install/gda/bin/gda
 build/install/gda/bin/gda analyze optimize --config <run>.properties            # a run; writes <run>.report.md
 build/install/gda/bin/gda analyze optimize --config <run>.properties --metrics  # plain metrics; --baseline <file>
+build/install/gda/bin/gda analyze jar <lib>.jar --uses OpA,OpB --out <file>     # split a library jar (D119)
+build/install/gda/bin/gda mcp --allow <runs dir>                                 # MCP server (docs/MCP.md)
 ./gradlew experiment                             # synthetic experiments; results go to the journal
 ```
 

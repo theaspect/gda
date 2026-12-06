@@ -47,6 +47,16 @@ class CallIdiomsTest {
     }
 
     @Test
+    fun `groups export and import classes into stacks by stem`() {
+        val classes = listOf("ShopExportService", "ShopImportService", "JobShopExportController", "JobShopImportController", "ExportOrdersService", "ImportOrdersService", "ItemExportService")
+            .map { "a.$it" }.toSet()
+        assertEquals(
+            listOf(CallIdioms.Stack("Shop", setOf("Controller", "Service")), CallIdioms.Stack("Orders", setOf("Service"))),
+            CallIdioms.stacks(classes),
+        )
+    }
+
+    @Test
     fun `reports setup repeated by test classes`() {
         val setup = listOf("a.Uploads#upload", "a.Pipeline#run", "a.Checks#verify").joinToString(CallIdioms.SEPARATOR)
         val tests = (1..4).map { CallIdioms.Idioms("a.Spec$it", mapOf("a" to 3), mapOf(setup to 2)) }

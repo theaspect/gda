@@ -126,6 +126,12 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 - **Package cycles** inside modules.
 - **Knowledge per module:** authors, the top author's share, and the bus factor.
 - **Vendor boundaries** and **dead-code candidates**.
+- **Fowler's catalogue**, each linked to refactoring.com: repeated switches and their drift, middle men, classes to
+  inline, data clumps, message chains, duplicated methods, abstractions with one implementation.
+- **Types:** what string ids hold (value flow along call chains), type aliases (raw uses, new candidates, value-class
+  pairs, duplicates across repositories), alike classes and role interfaces.
+- **DSL candidates:** libraries driven by hand (idioms, wrappers) and mirrored export/import stacks; **repeated test
+  setup**; **vendor module trees**.
 
 ## Commands
 
@@ -135,6 +141,8 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 | `gda analyze optimize` | The structure optimizer: recommended moves, a report, and `--metrics`. |
 | `gda analyze assessments <report>` | Records an assessed report's verdicts in the triage file. |
 | `gda analyze survey` | Before a first run: committers (aliases merged), proposed teams, module layers and applications, vendor candidates, generated code, a draft configuration. Reads sources and git only. |
+| `gda analyze jar <jar>` | Proposes splitting a generated library jar into a core and per-family jars, classes kept in their packages, sized in extracted bytes; `--uses` sizes what one user needs. Reads bytecode only. |
+| `gda mcp --allow <dir>` | Serves runs and reports as MCP tools over stdio ([docs/MCP.md](docs/MCP.md)). |
 | `gda analyze test-times` | Tests, failures and seconds per module from the JUnit reports; `--out`, `--baseline` compare a change. |
 | `gda analyze export` | Planned: JSON and Graphviz DOT. |
 | `gda analyze recommend` | Planned: unused and undeclared dependencies. |

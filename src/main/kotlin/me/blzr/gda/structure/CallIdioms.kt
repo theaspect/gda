@@ -94,7 +94,8 @@ object CallIdioms {
         val libraries = all.flatMap { i -> i.calls.entries.filter { it.value >= MIN_CALLS }.map { it.key to i } }
             .groupBy({ it.first }, { it.second }).filterKeys { lib -> target.none { it.startsWith("$lib.") } }
             .filterValues { it.size >= 3 }
-        if (libraries.isEmpty()) return ""
+        val stacks = stacks(target - exclude)
+        if (libraries.isEmpty() && stacks.isEmpty()) return ""
         val usersOf = HashMap<String, MutableSet<String>>()
         for (read in bytecode.values) for (r in read.references) if (r.fromClass != r.toClass) usersOf.getOrPut(r.toClass) { HashSet() } += r.fromClass
         appendLine("## DSL candidates")
@@ -131,6 +132,17 @@ object CallIdioms {
             }
             appendLine()
         }
+        if (stacks.isNotEmpty()) {
+            appendLine("### Mirrored export and import stacks")
+            appendLine()
+            appendLine("${stacks.size} stems with export and import classes paired by name, ${stacks.sumOf { it.roles.size * 2 }} classes: each stem a report whose sheet is described twice. One declaration per report (its columns, its job, its routes) could generate both sides.")
+            appendLine()
+            appendLine("| Stem | Paired roles |")
+            appendLine("| --- | --- |")
+            for (st in stacks.take(20)) appendLine("| `${st.stem}` | ${st.roles.joinToString()} |")
+            if (stacks.size > 20) appendLine("| ${stacks.size - 20} more | |")
+            appendLine()
+        }
     }
 
     /** Classes whose calls into [lib] and into its [wrappers] (references, counted) reach [MIN_CALLS]. */
@@ -148,6 +160,30 @@ object CallIdioms {
         val names = classes.map { it.substringAfterLast('.') }.toSet()
         return names.filter { "Export" in it }.sorted().mapNotNull { e -> e.replace("Export", "Import").takeIf { it in names }?.let { e to it } }
     }
+
+    /** A stem's mirrored classes: [roles] each present as an export and an import class (`Service`, `Controller`, `Api`, `Info`). */
+    data class Stack(val stem: String, val roles: Set<String>)
+
+    /**
+     * Export and import classes paired by name across the target, grouped by stem (R068: 60 pairs, 15 reports each
+     * with an export and an import API, controller, job parameters and service). One description of a report could
+     * generate the stack: the DSL candidate the library's calls alone don't show.
+     */
+    fun stacks(classes: Set<String>): List<Stack> {
+        val names = classes.map { it.substringAfterLast('.') }.toSet()
+        val roles = HashMap<String, MutableSet<String>>()
+        for (e in names.filter { "Export" in it }) {
+            if (e.replace("Export", "Import") !in names) continue
+            val before = e.substringBefore("Export").removePrefix("Job")
+            val after = e.substringAfter("Export")
+            val role = ROLE.find(after)?.value ?: ""
+            val stem = before.ifEmpty { after.removeSuffix(role) }
+            roles.getOrPut(stem) { sortedSetOf() } += role.ifEmpty { "class" }
+        }
+        return roles.map { Stack(it.key, it.value) }.sortedWith(compareByDescending<Stack> { it.roles.size }.thenBy { it.stem })
+    }
+
+    private val ROLE = Regex("""(Service|Controller|Api|Info|Parser|Writer|Reader|Def|Columns)$""")
 
     /** Repeated test setup: runs of calls into the target's classes that many test classes repeat (F5). */
     fun testSection(testIdioms: Map<String, List<Idioms>>, target: Set<String>, limit: Int = 15): String = buildString {

@@ -22,6 +22,8 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| J2 Jar split refined | The async side a jar of its own; consumer families depend on owners' jars | S / high | S / high: core 9.9 → 4.5 MB, the target's need 14.7 → 11.0 MB (J002) | D119 |
+| J1 Splitting a library jar | A generated jar's operations, families, a core and per-family jars, one user's need | — (the owner's request) | S / high: the SDK's service jar 47.8 MB → 14.7 MB for the owner's eight operations, 5.8 MB lower bound (J001) | D119 |
 | F7 MCP server | gda's runs and reports as MCP tools on stdio | M / medium | S (a JSON reader, a handler, five tools) / to measure in use | D118 |
 | F6 The rest of the catalogue | Data clumps, message chains, duplicated methods, one implementation; refused bequest in extension points | M / medium | M / medium: a three-id clump in 24 classes, 4 chains, 1 duplicate, 35 single implementations (R067) | D117 |
 | F9 Type aliases and value classes | Raw declarations beside an alias, new alias candidates, value-class pairs, duplicated aliases | M / high | M / high: 20 aliases with raw uses, 18 duplicates (13 shared with the sibling), id pairs in 107 signatures (R062–R063) | D113 |
@@ -109,6 +111,8 @@ target (CLAUDE.md, Safety).
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
 | Q1 | Assess R017–R020 with an agent, through the triage file (D072); R021 done (4/2/2 on its 8 new moves) | The team, consumer, copy and coupling terms are unassessed; their weights are guesses | S / high: the only check on four new terms |
+| J3 | Jars by resource, not family, when a family is large: the model family has 38 operations, the target uses 3; and the check on a real run that a family jar left off the classpath doesn't break the client's linking | J002: 11.0 MB against a 3.9 MB lower bound | S / high |
+| G1 | Moves drawn on the module graph: modules as boxes, each move an arrow from its class's start to its end, arcs added and removed coloured (an HTML page or a Mermaid block in the report) | The owner: a picture of the moves reads faster than the table | S–M / medium |
 | Q2 | ~~A constants-only class travels with its package or file~~ done with Q6 (D075) | Pinning it (D060) leaves inlined constants behind: the moves don't compile (R016) | S / high: turns non-compiling findings into ready ones |
 | Q3 | Prefer an existing vendor module to a new single-user one | Three Partly verdicts in R016 | S / high → `newModuleWeight` (D078); actual S / high: module arcs stay at 137 (151 without), vendor parsers end in vendor modules (S006) |
 | Q4 | See test fixtures extending a moved class, Kotlin `internal` across the new bound, re-exports through a removed module's `api(...)` | Ready findings needed extra steps for each (R016) | M / medium |
