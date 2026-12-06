@@ -188,6 +188,8 @@ a needed library (kotlin-reflect), use the JDK (Java reflection).
   Python inside a bash heredoc turns `\n` and `\t` into real newlines and tabs, and `perl -pi` mangles `\u`.
   Check escapes afterwards (`od -c`), or make small fixes with the Edit tool.
 - **`installDist` while a run is going.** Windows locks the jars of a running run: wait for it to end.
+- **Stopping a run.** Stop its Java process, not only the shell: a stray JVM keeps writing into the same log and
+  report, and two runs mix (R043). Read the start-cost breakdown in the log before investigating a cost jump.
 - **Git output formats.** `git log --format=@` is invalid; use `--format=tformat:…`. An email holds `@`, so mark
   commits with `%x01`. msys rewrites `refs/...:path` arguments; use a hash.
 - **Test results.** Read `build/test-results/test/*.xml` for counts and failure messages; `./gradlew test -q` prints
