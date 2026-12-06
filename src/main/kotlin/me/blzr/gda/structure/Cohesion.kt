@@ -25,7 +25,7 @@ object Cohesion {
             if (cls in exclude) return@mapNotNull null
             // A method has a body: references to members. A field's declaration only names types (no member).
             val methods = references.filter { it.toMember.isNotEmpty() }.map { it.fromMember }
-                .filter { !BOILERPLATE.matches(it.substringAfterLast('.')) }.toSet()
+                .filter { !BOILERPLATE.matches(it.substringAfterLast('.')) && !isCompanionPlumbing(it) }.toSet()
             if (methods.size < minGroups * minMethods) return@mapNotNull null
             val parent = methods.associateWith { it }.toMutableMap()
             fun root(m: String): String { var r = m; while (parent[r] != r) r = parent.getValue(r); return r }
@@ -47,6 +47,9 @@ object Cohesion {
         // A real split has two sizeable halves: rank by the second-largest group, then the largest.
         }.sortedWith(compareBy({ -it.groups[1].methods.size }, { -it.groups[0].methods.size }))
     }
+
+    /** A companion object's or object's own plumbing (`Companion`, `INSTANCE`): no behaviour (R052: a split took only it). */
+    private fun isCompanionPlumbing(member: String) = member == "Companion" || member.endsWith("INSTANCE")
 
     fun section(splits: List<Split>, top: Int = 25): String = buildString {
         if (splits.isEmpty()) return ""

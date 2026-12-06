@@ -47,6 +47,22 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R052: classes split into method groups (2026-12-06)
+
+**Setup.** R051 plus `splitClasses` (M1, D101) with `classSplitWeight` 600 (a guess: about six module dependencies).
+
+**Facts.**
+
+- 306 classes split into 2 369 parts (every group of two methods or more). The start cost rose to 243 097 (R051:
+  166 622: the parts' own node costs), the search took 12 minutes (7 before), about 110 000 candidates a move.
+- One split move, and a hollow one: a part holding only a companion object's plumbing members.
+- The rest as R051 but for eight moves new to the triage file.
+
+**Conclusions.**
+
+- Companion plumbing is no behaviour; groups of three methods or more, four parts a class at most (fixed after the
+  run). A split also needs its scope priced (D102, the user's ask), next run.
+
 ## R051: the repository a library's test uses pinned (2026-12-06)
 
 **Setup.** R050 plus a pin on the repository a library's own test uses (R050's assessment), until a test dependency
