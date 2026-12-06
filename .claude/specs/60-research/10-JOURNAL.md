@@ -47,6 +47,46 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R042, R043: whole files; the sibling repository read as a build (2026-12-06)
+
+**Setup.** R042: R041 on gda moving a source file whole (Q22). R043: R042 plus the sibling repository (D087): its
+main built in a detached worktree against the target's main published locally (Q59), read as a build and merged;
+its copies comparison through the planned consumer dropped; `repositoryMoveWeight` 1000 (a guess); `packageDepth`
+3 for the adopted-packages section (Q23).
+
+**Facts.**
+
+- R042: 30 of 40 moves judged before; Agree kept 16 of 37, Disagree dropped 14 of 15. Folding a file's classes
+  changes the atoms, so many judged moves carry new keys: the kept counts fall without the moves changing.
+- R043's first starts failed or misled, each fixed in gda before the next:
+  - a starting cycle between the repositories: a sibling's copy using a constant only the sibling holds was
+    credited to the target's original (the error now names the cycle);
+  - no imports from a cached read (it keeps only jar ids);
+  - the target's vendor rules applied to the sibling (no vendor modules there: its vendor classes pushed into new
+    modules), and its dependencies on the target's published vendor modules counted as vendor crossings;
+  - the `-api` contract default applied to the sibling's applications: **734 000 of a 1 070 000 start cost**, found
+    at once by the new cost breakdown (the user's ask) where an investigation had stalled;
+  - a stopped run's JVM kept writing into the same log, mixing two runs (stop the Java process, not only the
+    shell).
+- R043, clean: start 357 607 (the target alone: 264 996), 40 moves to 190 819. 26 of 40 judged before; Agree kept
+  15 of 37, Disagree dropped 14 of 15.
+- The first two moves reproduce the copy findings without the hand-kept list: publish the class the sibling copies
+  (from an unpublished module into a published one), then replace the sibling's copy with it (+1000 for the
+  repository move, −15 983 for what the sibling no longer reaches). One move rearranges the sibling's own modules.
+- Repository metrics: 8 module dependencies between the repositories at the start, 10 after.
+- Adopted packages (Q23) at the project's depth 3, vendor packages exempt: 46 packages, 283 classes in 7 modules,
+  most of them a library living in an application's packages.
+
+**Conclusions.**
+
+- The sibling's real references replace the planned consumer's hand-kept list for what it uses today, and the copy
+  findings come out of the model.
+- Each of the target's conventions (vendor rules, the `-api` default) must be scoped to the target; another
+  repository needs its own.
+- The breakdown pays for itself: a start-cost jump now reads off the log.
+- Next: assess R043's 14 new moves; then the sibling's own conventions, if it should be optimized at all (to the
+  user it is read-only).
+
 ## R041 assessed: 25 Agree, 13 Partly, 2 Disagree of 40 (2026-12-06)
 
 **Setup.** An agent judged R041's two new moves.
