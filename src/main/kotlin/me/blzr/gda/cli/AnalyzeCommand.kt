@@ -33,7 +33,7 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
     ).split(",").default(emptyList())
 
     init {
-        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand())
+        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand(), TestTimesCommand())
     }
 
     override fun help(context: Context) = "Analyze a Gradle project."
@@ -84,6 +84,28 @@ class ExportCommand : CoreCliktCommand(name = "export") {
 
     override fun run() {
         echo("Not yet implemented")
+    }
+}
+
+/** The tests the build last ran, per module, from its JUnit reports: a change measured before and after (Q55). */
+class TestTimesCommand : CoreCliktCommand(name = "test-times") {
+    private val options by requireObject<AnalyzeOptions>()
+
+    private val baseline by option("--baseline", help = "Test times written earlier (before the change), to compare with.")
+        .file(mustExist = true, canBeDir = false)
+
+    private val out by option("--out", help = "Write the times as a properties file, a later --baseline.").file(canBeDir = false)
+
+    override fun help(context: Context) =
+        "Sum the JUnit reports per module: tests, failures, seconds. Reads only; run the tests without the build cache first."
+
+    override fun run() {
+        val values = me.blzr.gda.verify.TestTimes.values(me.blzr.gda.verify.TestTimes.read(options.projectDir))
+        val before = baseline?.let { file ->
+            java.util.Properties().apply { file.reader().use(::load) }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it).trim().toDouble() } }
+        }.orEmpty()
+        echo(me.blzr.gda.verify.TestTimes.table(before, values), trailingNewline = false)
+        out?.writeText(values.entries.joinToString("\n", postfix = "\n") { (key, value) -> "$key = $value" })
     }
 }
 
