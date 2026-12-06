@@ -47,6 +47,29 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R059: what string ids hold (2026-12-06)
+
+**Setup.** R058's configuration, no moves (`--max-moves 0`), the read re-done with value flow (D109); three rounds,
+each fixing what the previous one showed.
+
+**Facts.**
+
+- Round 1: 286 000 flow records, 175 000 of them numeric constants (default-argument masks); overloads merged one
+  storage call's parameters (a key id appeared to receive a content type); captured lambda names apart (`$name`).
+- Round 2 (descriptors, lambdas followed, numbers dropped): the most frequent origin of the two commonest ids was
+  "an array element", 611 and 327 times: the dispatch methods of the classes the DI framework generates.
+- Round 3 (generated classes skipped): the client id comes from the request context 806 times, from a client
+  entity 41; a system code from domain and project getters; a time-zone id only from job parameter fields; a policy
+  id from a UUID's text 7 times, from a vendor's failure record and from another vendor's configuration field; a
+  policy number from spreadsheet rows and policy entities.
+
+**Conclusions.**
+
+- The section answers the owner's question for the policy id: one string name, a UUID's text for one vendor and a
+  field of another's, so two concepts; the policy number is a third, human-readable one. Not to be merged.
+- The time-zone id, always from the same job parameters, is a clean candidate for its own alias (F9 b).
+- Generated classes must be left out of value flow, as they are of the cost; numeric constants carry no meaning.
+
 ## S011: the enrichment chain, first two pull requests, measured (2026-12-06)
 
 **Setup.** An agent in the target's context applied the first two pull requests of the private enrichment finding
