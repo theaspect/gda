@@ -66,6 +66,7 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | — | — | The report's *Type aliases and value classes* (F9), *Alike classes* (F11, F4), *DSL candidates* (F8, with mirrored export/import stacks), *Repeated test setup* (F5) and *Vendor module trees* (F12) sections need no key (D113–D116). F9 reads the main Kotlin sources, frozen projects and `repository.*` directories too for its duplicates; F12 uses the `vendor.*` keys. |
 | — | — | The report's *More of the catalogue* section (F6) needs no key: data clumps, message chains, duplicated methods and abstractions with one implementation (D117); `apiModules` (or the `-api` suffix) keeps API modules' contracts out of the last. |
 | — | — | The report's *External libraries per application* section needs no key (D120): each deployable's runtime jars in extracted MB, those its code doesn't need, proposals (move a library's users out of a shared module; check a library no class refers to), and slimming candidates; `--metrics` adds `appLibraryMB` and `appUnneededLibraryMB`. Entry points come from the `entry.*` keys. |
+| — | — | The report's *Thin module dependencies* section needs no key (D123): declared dependencies held by one or two members of one class. |
 | — | — | The report's *Classpath clashes* section needs no key (D121): classes two runtime jars of an application hold, with how many differ. |
 | — | — | The report's *What string ids hold* section needs no key: for string parameters named like an id or a code, it lists where their values come from, followed back through the callers (D109). Its read needs debug information in the classes (Kotlin and javac keep parameter names by default). |
 | — | — | The report's *Declared and used project dependencies* section needs no key: for each declared, unused dependency it reads the sources' imports and says whether to delete the declaration, remove unused imports first, or keep it for inlined constants (D108). |
@@ -244,6 +245,7 @@ A8 in the journal).
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
+| `libraryMBWeight` | each megabyte (extracted) of external libraries an application's closure needs, each library once per application (L2): moving a library's only users out of a shared module saves its megabytes on every application that didn't need it | 0 (off); a guess to try: 30, so a 48 MB SDK dropped from one application weighs like about 500 dragged classes at 3 each |
 | `consumerApplicationWeight` | each application on a consumer's classpath (D067) | 1 000 000: prohibitive, short of a ban |
 | `consumerOutsideWeight` | each class a consumer reaches outside its published modules | 20 |
 | `consumerForbiddenWeight` | each class a consumer reaches that it can't load | 50 |

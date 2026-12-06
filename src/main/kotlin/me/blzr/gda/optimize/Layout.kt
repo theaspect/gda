@@ -118,7 +118,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** Whether any term over the applications' closures costs something. */
     private fun closureWeighed() = cost.foreignEntry() != 0.0 || cost.dragged() != 0.0 || cost.consumerApplication() != 0.0 ||
-        cost.consumerOutside() != 0.0 || cost.consumerForbidden() != 0.0 || cost.draggedBean() != 0.0
+        cost.consumerOutside() != 0.0 || cost.consumerForbidden() != 0.0 || cost.draggedBean() != 0.0 || cost.libraryMB() != 0.0
 
     /** Per group at the applications' level: its beans (D085). */
     private val beanCount = HashMap<String, HashMap<String, Int>>()
@@ -140,6 +140,27 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
             seen
         }
+    }
+
+    /** Per group at the applications' level: the libraries its atoms need (transitively), with how many atoms (L2). */
+    private val libraryNeed = HashMap<String, HashMap<String, Int>>()
+
+    /** An atom's libraries that weigh something: its own and their dependencies, with bytes known. */
+    private val atomLibraries = HashMap<String, Set<String>>()
+
+    private fun librariesOf(atom: String): Set<String> = atomLibraries.getOrPut(atom) {
+        val apps = applications ?: return@getOrPut emptySet()
+        val libs = problem.libraries ?: return@getOrPut emptySet()
+        libs.atomArtifacts[atom].orEmpty().flatMapTo(HashSet()) { libs.closure(it) }.filterTo(HashSet()) { it in apps.libraryBytes }
+    }
+
+    private fun countLibraryNeed(atom: String, sign: Int) {
+        val apps = applications ?: return
+        if (cost.libraryMB() == 0.0 || apps.libraryBytes.isEmpty()) return
+        val needed = librariesOf(atom)
+        if (needed.isEmpty()) return
+        val counts = libraryNeed.getOrPut(chain(atomGroup.getValue(atom))[apps.level - 1]) { HashMap() }
+        for (lib in needed) counts.merge(lib, sign) { a, b -> (a + b).takeIf { it != 0 } }
     }
 
     private fun countBeans(atom: String, sign: Int) {
@@ -171,7 +192,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val reach = closures()
         return cost.applicationArc() * applicationArcWeight.size + cost.foreignEntry() * reach.foreign +
             cost.dragged() * reach.dragged + cost.draggedBean() * reach.beans + cost.consumerApplication() * reach.applications +
-            cost.consumerOutside() * reach.outside + cost.consumerForbidden() * reach.forbidden
+            cost.consumerOutside() * reach.outside + cost.consumerForbidden() * reach.forbidden + cost.libraryMB() * reach.libraryBytes / 1e6
     }
 
     /** Entry points per group at the applications' level; they rarely move (pinned), so recounted only when they do. */
@@ -181,11 +202,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
      * Over every application's transitive dependencies other than its own groups: the entry points it gets, and the
      * atoms it drags onto its classpath; and the applications planned consumers reach.
      */
-    private data class Reach(val foreign: Int, val dragged: Long, val applications: Int, val outside: Long, val forbidden: Long, val beans: Long = 0L)
+    private data class Reach(
+        val foreign: Int, val dragged: Long, val applications: Int, val outside: Long, val forbidden: Long, val beans: Long = 0L,
+        /** The extracted bytes of the external libraries the application's closure (its own groups too) needs (L2). */
+        val libraryBytes: Long = 0L,
+    )
 
     private fun closures(): Reach = closuresByApp().values.fold(Reach(0, 0L, 0, 0L, 0L)) { sum, r ->
         Reach(sum.foreign + r.foreign, sum.dragged + r.dragged, sum.applications + r.applications, sum.outside + r.outside,
-            sum.forbidden + r.forbidden, sum.beans + r.beans)
+            sum.forbidden + r.forbidden, sum.beans + r.beans, sum.libraryBytes + r.libraryBytes)
     }
 
     /** [closures] per application, for the breakdown. */
@@ -210,11 +235,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val own = apps.own(app).filter { it in level }
             val seen = own.toHashSet()
             val queue = ArrayDeque(own)
+            val libs = HashSet<String>()
+            for (group in own) libraryNeed[group]?.let { libs += it.keys }
             while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
                 queue += to
                 foreign += counts[to] ?: 0
                 dragged += size.getOrDefault(to, 0)
                 beans += beanCount[app]?.get(to) ?: 0
+                libraryNeed[to]?.let { libs += it.keys }
                 // Another repository's application is a consumer of what it may take (D087).
                 val allowed = apps.consumerModules[app]
                 if (app !in apps.consumers && allowed == null) continue
@@ -222,7 +250,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 if (allowed != null && to !in allowed && to in originalGroups) outside += size.getOrDefault(to, 0)
                 forbidden += forbiddenSum[app]?.get(to) ?: 0
             }
-            result[app] = Reach(foreign, dragged, reached, outside, forbidden, beans)
+            result[app] = Reach(foreign, dragged, reached, outside, forbidden, beans, libs.sumOf { apps.libraryBytes[it] ?: 0L })
         }
         return result
     }
@@ -250,6 +278,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["consumerApplication"] = cost.consumerApplication() * reach.applications
         result["consumerOutside"] = cost.consumerOutside() * reach.outside
         result["consumerForbidden"] = cost.consumerForbidden() * reach.forbidden
+        result["libraryMB"] = cost.libraryMB() * reach.libraryBytes / 1e6
         result["rebuild"] = rebuildCost()
         result["team"] = teamCost()
         result["coChange"] = cost.coChange() * coChangeSplit
@@ -266,6 +295,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             result["consumerApplication $app"] = cost.consumerApplication() * r.applications
             result["consumerOutside $app"] = cost.consumerOutside() * r.outside
             result["consumerForbidden $app"] = cost.consumerForbidden() * r.forbidden
+            result["libraryMB $app"] = cost.libraryMB() * r.libraryBytes / 1e6
         }
         return result
     }
@@ -535,6 +565,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         atomGroup.keys.forEach { countForbidden(it, +1) }
         atomGroup.keys.forEach { countBeans(it, +1) }
+        atomGroup.keys.forEach { countLibraryNeed(it, +1) }
         if (libraries != null) atomGroup.keys.forEach { countLibraries(it, +1) }
         total = atomCost + level.keys.sumOf(::contribution) + globalCost()
     }
@@ -765,6 +796,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             var outside = 0L
             var forbidden = 0L
             var beans = 0L
+            var libraryBytes = 0L
             for (app in apps.groups.filter { it in level }) {
                 val own = apps.own(app).filter { it in level }
                 val seen = own.toMutableSet()
@@ -782,8 +814,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     forbidden += inside.getValue(to).count { it in cannot }
                 }
             }
+            if (cost.libraryMB() != 0.0) for (app in apps.groups.filter { it in level }) {
+                val own = apps.own(app).filter { it in level }
+                val reach = own.toMutableSet()
+                val queue = ArrayDeque(own)
+                while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (reach.add(to)) queue += to
+                libraryBytes += reach.flatMap { inside[it].orEmpty() }.flatMapTo(HashSet()) { librariesOf(it) }.sumOf { apps.libraryBytes[it] ?: 0L }
+            }
             result += cost.foreignEntry() * foreign + cost.dragged() * dragged + cost.draggedBean() * beans + cost.consumerApplication() * reached +
-                cost.consumerOutside() * outside + cost.consumerForbidden() * forbidden
+                cost.consumerOutside() * outside + cost.consumerForbidden() * forbidden + cost.libraryMB() * libraryBytes / 1e6
         }
         if (labels != null) {
             result += cost.misplaced() * atomGroup.keys.count(::isMisplaced) + cost.foreignVendor() * atomGroup.keys.count(::isForeignVendor)
@@ -891,6 +930,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         countCoChanges(moved, -1)
         moved.forEach { countForbidden(it, -1) }
         moved.forEach { countBeans(it, -1) }
+        moved.forEach { countLibraryNeed(it, -1) }
         moved.forEach { countLibraries(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
@@ -925,6 +965,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         countCoChanges(moved, +1)
         moved.forEach { countForbidden(it, +1) }
         moved.forEach { countBeans(it, +1) }
+        moved.forEach { countLibraryNeed(it, +1) }
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
 

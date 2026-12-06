@@ -64,6 +64,18 @@ object StructureAdapter {
     }
 
     /** [skipGenerated] drops the references of classes generated for others (Micronaut's wrappers), not lambdas. */
+    /**
+     * Each library id of [libraries] mapped to its extracted bytes on the deployables' runtime classpaths (L2), the
+     * versions apart compared by group and name; a library no deployable carries weighs nothing.
+     */
+    fun libraryBytes(projects: List<ProjectInfo>, libraries: StructureCache.LibraryData): Map<String, Long> {
+        val runtime = HashMap<String, Long>()
+        for (p in projects) for ((id, file) in p.runtimeArtifacts) runtime.putIfAbsent(LibraryWeight.key(id), LibraryWeight.extracted(file))
+        if (runtime.isEmpty()) return emptyMap()
+        val ids = libraries.size.keys + libraries.classArtifact.values + libraries.dependsOn.keys + libraries.dependsOn.values.flatten()
+        return ids.mapNotNull { id -> runtime[LibraryWeight.key(id)]?.let { id to it } }.toMap()
+    }
+
     fun problem(
         projects: List<ProjectInfo>,
         bytecode: Map<String, Bytecode>,
@@ -445,6 +457,7 @@ object StructureAdapter {
                 // Only other repositories' classes: its own load in its own runtime.
                 repositoryForbid[repository]?.let { prefixes -> app to cannotLoad(prefixes).filter { repositoryOf[projectOf(it)] != repository }.toSet() }
             }.toMap(),
+            libraryBytes = libraryBytes(projects, libraries),
         )
         // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
         val externalUses = testUses.flatMap { (project, uses) ->
