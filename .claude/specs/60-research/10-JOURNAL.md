@@ -22,6 +22,24 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R076: constants across files (2026-12-07)
+
+**Setup.** R058's configuration, no moves; the constants section (D124).
+
+**Facts.**
+
+- 38 names declared with one value in several files: job parameter keys repeated in an event, a history entry and the
+  job type (`"coreSystemCode"`, `"fileInfoId"` four times each), chat channel names in two notifier classes, the
+  spreadsheet layout constants of two policy report files.
+- 25 names with several values: each report's sheet and drop-down names (`Dropdowns` and five variants), a code length
+  of 6 for two parsers and 10 for a third, data file paths under one name.
+- Long strings under several names: a time zone, a vendor's broker domain code.
+
+**Conclusions.**
+
+- The repeated job parameter keys belong with the job parameter role interfaces (a private finding): one declaration.
+- The per-report sheet names are the mirrored export/import stacks' layer (F8): a report declaration would hold them.
+
 ## R075: the library weight as a cost term (2026-12-07)
 
 **Setup.** R058's configuration plus `cost.libraryMBWeight = 30` (L2, D122; a guess: a 48 MB library dropped from one

@@ -338,6 +338,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             )
             val weight = libraryWeight(read, run.entry)
             val librarySection = me.blzr.gda.structure.LibraryWeight.section(weight, me.blzr.gda.structure.LibraryWeight.slims(weight, read.bytecode, read.libraries.classArtifact))
+            val constantSection = me.blzr.gda.structure.Constants.let { c -> c.section(c.read(c.texts(projectDir, read.projects.map { it.path }.filter { it !in run.freeze }))) }
             val thinSection = me.blzr.gda.structure.ThinArcs.let { t -> t.section(t.find(read.bytecode, read.dependsOn, generatedOrFrozen)) }
             val clashSection = me.blzr.gda.structure.ClasspathClashes.let { c -> c.section(c.find(read.projects)) }
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
@@ -345,7 +346,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + clashSection + thinSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + clashSection + thinSection + constantSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
