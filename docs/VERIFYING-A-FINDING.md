@@ -30,10 +30,13 @@ and make no commit. Remove the worktree afterwards.
    Commit nothing.
 
 4. **Build and test the worktree** with the target's own build, at least the changed modules and every module
-   depending on them:
+   depending on them (`verifyTests`: `dependents`, or `all`). Run the same tests in the fresh worktree *before*
+   applying the change too, and keep both counts. Without the build cache, so every suite really runs:
 
    ```bash
-   cd ../target-wt-F001 && ./gradlew build
+   cd ../target-wt-F001 && ./gradlew cleanTest test --no-build-cache        # before step 3, then again after it
+   gda analyze -p ../target-wt-F001 test-times --out F001.tests-before.properties
+   gda analyze -p ../target-wt-F001 test-times --baseline F001.tests-before.properties --out F001.tests-after.properties
    ```
 
    Everything must pass. If something breaks, the finding isn't ready: record what broke and why in the finding

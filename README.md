@@ -13,7 +13,10 @@ changing any of its files, and does two things:
 
 ## How the work goes
 
-The optimizer's cost model is a hypothesis, tuned against expert judgment run by run. One cycle:
+The optimizer's cost model is a hypothesis, tuned against expert judgment run by run. The
+[gda skill](.claude/skills/gda/SKILL.md) runs the whole of it in Claude Code: setup questions that write the run
+configuration, the cycle below, the agreed findings implemented and measured in worktrees, and an anonymized pull
+request back to gda. It reads source code, so it keeps the code on the machine (its *Safety* section). One cycle:
 
 1. **Take the target's sources.** A local checkout of a trusted repository; gda only reads it (and its git history).
 2. **Write a run configuration.** A `.properties` file: what may move, what the build means beyond its bytecode, and
@@ -21,7 +24,7 @@ The optimizer's cost model is a hypothesis, tuned against expert judgment run by
    - which projects to freeze (generated or vendor code), and which classes other projects use;
    - vendors, applications, API modules;
    - the history window and the teams;
-   - planned consumers;
+   - planned consumers, and the team's other repositories importing this build's modules;
    - the cost weights.
 
    Start from the previous run, change one thing, and mark each guessed weight as a guess.
@@ -65,7 +68,8 @@ The optimizer's cost model is a hypothesis, tuned against expert judgment run by
    the target (no branch, no commit). Build and test it there. Then run `--metrics` on the worktree against main's
    metrics (`--baseline`): the build passes, and the repository improved by this much. Compare with the
    optimizer's prediction, then remove the worktree. **[Step by step](docs/VERIFYING-A-FINDING.md).** The same
-   `--metrics --baseline` measures any pull request's branch.
+   `--metrics --baseline` measures any pull request's branch; `gda analyze test-times` compares the tests' counts,
+   failures and seconds per module before and after.
 
 ## What the cost model knows
 
@@ -129,6 +133,8 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 | --- | --- |
 | `gda analyze tree` | Each project's dependencies as one tree, every edge tagged with the configurations that hold it. |
 | `gda analyze optimize` | The structure optimizer: recommended moves, a report, and `--metrics`. |
+| `gda analyze assessments <report>` | Records an assessed report's verdicts in the triage file. |
+| `gda analyze test-times` | Tests, failures and seconds per module from the JUnit reports; `--out`, `--baseline` compare a change. |
 | `gda analyze export` | Planned: JSON and Graphviz DOT. |
 | `gda analyze recommend` | Planned: unused and undeclared dependencies. |
 
@@ -165,6 +171,7 @@ consumer.other = com.example.jobs.*,com.example.Tool
 consumer.other.modules = :shared,:util
 consumer.other.forbid = io.micronaut,jakarta.inject.Singleton
 consumer.other.copies = ../path/to/other-service
+repository.sibling = ../path/to/sibling-repository
 cost.dependencyWeight = 100
 cost.teamWeight = 20
 ```
