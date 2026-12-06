@@ -47,6 +47,19 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## S008: pricing only foreign beans, expected and actual (2026-12-06)
+
+**Expected:** M / medium (class-level reach per application); it should stop the bean price from fighting moves
+of an application's own beans into its libraries (R032).
+
+**Facts.** S in the end: references and entry points don't move, so each application's reach is computed once.
+R033 = R032 (beans at 20) with the fix: Agree kept **13 of 17**, as with beans off (R031); R032 had 9. Module
+dependencies stay at 137. One new move: a bean only the main application calls leaves a library every application
+depends on, for that application.
+
+**Conclusions.** As intended: the term now acts only where a bean lands in an application that never calls it.
+Effort lower than expected; value medium, unassessed.
+
 ## R030–R032 and S007: replayed drops, report sections, the bean price (2026-12-06)
 
 **Setup.** The private build; R030 = R029 (40 moves, a new module at 500). The triage file's 28 judged moves got
