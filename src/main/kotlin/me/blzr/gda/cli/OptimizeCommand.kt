@@ -312,7 +312,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val narrowSection = me.blzr.gda.structure.NarrowTypes.let { n -> n.section(narrowings, n.removals(bytecode, narrowings, classModule::get)) }
             val guardedSection = guarded.section(bytecode, narrowings)
             // F10: what string ids hold, from where their values come, the target's classes only.
-            val flowSection = me.blzr.gda.structure.ValueFlow.section(read.bytecode)
+            val generatedOrFrozen = read.bytecode.filterKeys { it in run.freeze }.values.flatMapTo(HashSet()) { it.classes } +
+                read.bytecode.values.flatMap { it.annotations.filterValues { names -> names.any { n -> n.endsWith(".Generated") } }.keys }
+            val flowSection = me.blzr.gda.structure.ValueFlow.section(read.bytecode, generatedOrFrozen)
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
