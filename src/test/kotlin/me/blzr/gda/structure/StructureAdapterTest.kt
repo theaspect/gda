@@ -186,12 +186,12 @@ class StructureAdapterTest {
         assertTrue(problem.edges.any { it.from.atom == "o.Api" && it.to.atom == "a.Kind" })
         // A copy using a constant only its own repository holds: the use is the copy's, not the original's.
         val copyUse = StructureAdapter.problem(
-            projects + info("other:rls"), code + ("other:rls" to Bytecode(setOf("a.Lib", "o.Sources"), emptyList())), Depth.MODULE, emptySet(),
+            projects + info("other:web"), code + ("other:web" to Bytecode(setOf("a.Lib", "o.Sources"), emptyList())), Depth.MODULE, emptySet(),
             dependsOn = mapOf(":app" to setOf(":lib"), "other:api" to setOf("other:dom", ":lib")),
             constantUses = mapOf(("a.Lib" to "o.Sources") to 1),
-            repositoryOf = mapOf("other:api" to "other", "other:dom" to "other", "other:rls" to "other"),
+            repositoryOf = mapOf("other:api" to "other", "other:dom" to "other", "other:web" to "other"),
         ).problem
-        assertTrue(copyUse.edges.any { it.from.atom == "a.Lib@other:rls" && it.to.atom == "o.Sources" })
+        assertTrue(copyUse.edges.any { it.from.atom == "a.Lib@other:web" && it.to.atom == "o.Sources" })
         assertFalse(copyUse.edges.any { it.from.atom == "a.Lib@:lib" && it.to.atom == "o.Sources" })
         val apps = problem.applications!!
         assertEquals(setOf(":app", "other:api"), apps.groups)
