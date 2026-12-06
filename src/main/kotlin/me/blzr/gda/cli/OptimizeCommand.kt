@@ -320,7 +320,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val jars = projects.flatMap { it.artifacts.entries }.associate { it.key to it.value }
         val index = me.blzr.gda.structure.LibraryIndex.read(jars)
         val ownClasses = bytecode.values.flatMapTo(HashSet()) { it.classes }
-        val referenced = bytecode.values.flatMapTo(HashSet()) { read -> read.references.map { it.toClass } } - ownClasses
+        // Annotations too: a class using a framework only through its annotations needs its jar (Q30, R044).
+        val referenced = bytecode.values.flatMapTo(HashSet()) { read -> read.references.map { it.toClass } + read.annotations.values.flatten() } - ownClasses
         val libraryDeps = projects.flatMap { it.configurations.filter { c -> c.name == "compileClasspath" } }
             .flatMap { it.edges.entries }
             .filter { it.key is me.blzr.gda.model.Component.External }
