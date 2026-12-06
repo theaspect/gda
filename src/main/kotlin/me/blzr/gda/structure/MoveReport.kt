@@ -41,6 +41,8 @@ object MoveReport {
         reflective: Set<String> = emptySet(),
         /** Modules' own packages from the run (`package.<module>`, Q23); the others are inferred. */
         modulePackages: Map<String, String> = emptyMap(),
+        /** Segments in a module's own package by the project's convention (Q23); 0: inferred. */
+        packageDepth: Int = 0,
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -63,11 +65,14 @@ object MoveReport {
         val currentKeys = mutableSetOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
         val startModules = problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) }
-        val metricsBefore = Metrics.compute(layout, moduleLevel, modulePackages)
+        val vendorWords = vendors.keywords.values.flatten().toSet()
+        val metricsBefore = Metrics.compute(layout, moduleLevel, modulePackages, packageDepth, vendorWords)
         val breakdownBefore = layout.breakdown()
-        val classesBefore = startModules.entries.groupBy({ it.value }, { it.key })
-        val ownPackages = ModulePackages.own(classesBefore, modulePackages)
-        val adoptedSection = ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages))
+        val frozenModules = problem.constraints.filterIsInstance<me.blzr.gda.optimize.Constraint.Frozen>().flatMap { it.groups }.toSet()
+        val otherRepositories = problem.repositories?.groupRepository?.keys.orEmpty()
+        val classesBefore = startModules.entries.groupBy({ it.value }, { it.key }).filterKeys { it !in frozenModules && it !in otherRepositories }
+        val ownPackages = ModulePackages.own(classesBefore, modulePackages, packageDepth)
+        val adoptedSection = ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages, vendorWords))
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -82,8 +87,8 @@ object MoveReport {
             val changed = changes(termsBefore, layout.breakdown())
             val breakdownLine = if (changed.isEmpty()) emptyList() else listOf("", "Breakdown: $changed.")
             // A package moved whole into a module whose own package it isn't: a rename to follow, its own pull request.
-            val landing = atoms.groupBy { layout.ancestorOf(it, moduleLevel) }
-            val packageLines = ModulePackages.adopted(landing, ownPackages).map { a ->
+            val landing = atoms.groupBy { layout.ancestorOf(it, moduleLevel) }.filterKeys { it !in frozenModules && it !in otherRepositories }
+            val packageLines = ModulePackages.adopted(landing, ownPackages, vendorWords).map { a ->
                 "Package (Q23): `${a.pkg}` lands in ${a.module} (its package `${ownPackages[a.module]}`); rename it to `${a.rename}` in a pull request of its own."
             }.flatMap { listOf("", it) }
 
@@ -120,7 +125,7 @@ object MoveReport {
         appendLine()
         appendLine("Plain counts, no weights (D070), before and after all the moves above.")
         appendLine()
-        append(Metrics.table(metricsBefore, Metrics.compute(layout, moduleLevel, modulePackages)))
+        append(Metrics.table(metricsBefore, Metrics.compute(layout, moduleLevel, modulePackages, packageDepth, vendorWords)))
         appendLine()
         append(consumerSection(problem, reachedBefore, consumerReach(layout, problem, moduleLevel)))
         append(vendorSection)

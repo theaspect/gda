@@ -28,7 +28,7 @@ object Metrics {
         "taskModules" to "modules an average task's commits touch (features cut by module bounds)",
     )
 
-    fun compute(layout: Layout, moduleLevel: Int, modulePackages: Map<String, String> = emptyMap()): Map<String, Double> {
+    fun compute(layout: Layout, moduleLevel: Int, modulePackages: Map<String, String> = emptyMap(), packageDepth: Int = 0, vendorWords: Set<String> = emptySet()): Map<String, Double> {
         val problem = layout.problem
         val moduleOf = HashMap<String, String>().apply { for (atom in problem.atoms.keys) put(atom, layout.ancestorOf(atom, moduleLevel)) }
         val sizes = moduleOf.values.groupingBy { it }.eachCount()
@@ -43,8 +43,12 @@ object Metrics {
         result["modules"] = sizes.size.toDouble()
         result["moduleArcs"] = arcs.size.toDouble()
         result["maxDepth"] = maxDepth(next).toDouble()
-        val classesOf = moduleOf.entries.groupBy({ it.value }, { it.key })
-        val adopted = ModulePackages.adopted(classesOf, ModulePackages.own(classesOf, modulePackages))
+        // Generated (frozen) modules keep their generator's packages.
+        val frozen = problem.constraints.filterIsInstance<Constraint.Frozen>().flatMap { it.groups }.toSet()
+        // The target's own modules: another repository's packages are its own business.
+        val others = problem.repositories?.groupRepository?.keys.orEmpty()
+        val classesOf = moduleOf.entries.groupBy({ it.value }, { it.key }).filterKeys { it !in frozen && it !in others }
+        val adopted = ModulePackages.adopted(classesOf, ModulePackages.own(classesOf, modulePackages, packageDepth), vendorWords)
         result["adoptedPackages"] = adopted.size.toDouble()
         result["adoptedClasses"] = adopted.sumOf { it.classes }.toDouble()
         problem.repositories?.let { repositories ->

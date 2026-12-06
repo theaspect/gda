@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | A module's own package stops at the third level here; other projects have other conventions | yes | `packageDepth` |
+| — | Vendor code lives in its vendor's package (the fourth level); that is fine, leave it | yes | vendor packages never adopted |
 | — | Suggest renaming packages a module adopted, so each module holds only its own package; a rename per package is an acceptable pull request; a preferred package per module, optional | yes (the user's direction) | D091 |
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
