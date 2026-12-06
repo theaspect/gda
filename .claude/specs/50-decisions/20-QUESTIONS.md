@@ -8,6 +8,12 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q83 | A Gradle plugin in the target that slims the SDK's service jar on every classpath (dev runs included), not only in the package? | asked by the owner; proposed: an artifact transform with a keep-list gda writes, compile-time safety from the slim jar itself | a private finding; answer pending |
+| Q82 | Build the SDK in Docker: which image, what it may reach | the owner asked whether Docker works; proposed: an official JDK image, the repository mounted, no credentials, a volume for the Maven cache | pending the owner's yes on the image |
+| Q81 | Build the SDK locally with `./mvnw` (downloads Maven and plugins, runs a third-party build)? | in Docker instead (Q82) | — |
+| Q80 | How deep a split in the SDK: a packaging proof of concept, a code generator feature, or the analysis only? | the packaging proof of concept | the fork's pull request |
+| Q79 | Where to open the SDK split's pull request: inside the owner's fork, or a draft upstream? | inside the fork, referencing the owner's issue #5687 | fork created under the owner's account |
+| Q78 | How to launch the MCP server: (a) registered by each user, (b) the project's `.mcp.json`, (c) also tools that run no build? | document it (the options and their trade-offs); no choice yet | docs/MCP.md *Launch options* |
 | — | File the findings; finish F8; F7 in the background and how to launch it; draw moves on a graph; split the SDK's service jar (the owner's issue) without moving classes between packages; mark the target's uses of it | yes (the owner's directions) | F033–F036, RC004; F8 stacks; D118 (`gda mcp`); plan G1; D119, J001 |
 | — | gda as an MCP server, built in the background; how to launch it | stdio subcommand registered with `claude mcp add`, allowed run directories (the owner to confirm) | D118, docs/MCP.md |
 | — | Do the remaining steps one by one | yes (the owner's direction) | F1–F3 built and measured (D110–D112, R061); F9, F11, F4, F8, F5, F12 (D113–D116, R062–R065); F6 (D117, R067); F7 (MCP) left for later, as the owner said |

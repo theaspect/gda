@@ -63,8 +63,13 @@ options; nothing of it was built or run.
   3.9 MB.
 - The target gets the SDK through a convention plugin and its common library, so every application carries it;
   one class calls it (a private finding).
-- The SDK's code generator already has a `shareModelConfig` option: a client whose models are generated into another
-  service's model package, the mechanism a split could use without renaming packages.
+- The SDK's code generator has a `shareModelConfig` option, read in its sources: a second service (the only use,
+  a streams client) generates its client into a sub-package and its models into the first service's model package,
+  both in the first service's Maven module (its validator: "kept together in the same module"). It joins two
+  services; it doesn't split one. It shows the generator already separates the model package from the client's;
+  generating one model package into several modules is new work.
+- Split packages: the SDK's jars declare an automatic module name, so one package across several jars breaks users
+  on the module path (fine on the classpath). A constraint of any split that keeps packages.
 
 **Conclusions.**
 

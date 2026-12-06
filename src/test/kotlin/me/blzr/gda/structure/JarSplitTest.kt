@@ -45,5 +45,8 @@ class JarSplitTest {
         val report = JarSplit.report(split, "shop.jar", setOf("CreateOrder"))
         assertTrue("Operations used: `CreateOrder`." in report, report)
         assertTrue("The core and the families used (Order)" in report, report)
+        JarSplit.writeLists(split, File(dir, "lists"))
+        assertTrue("$root/model/ItemTag.class" in File(dir, "lists/family-item.txt").readLines())
+        assertTrue(File(dir, "lists/families.tsv").readLines().any { it.startsWith("item\tCreateItem,ListItems") })
     }
 }
