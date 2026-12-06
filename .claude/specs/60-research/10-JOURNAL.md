@@ -47,6 +47,41 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R031 assessed: 24 Agree, 11 Partly, 5 Disagree of 40 (2026-12-06)
+
+**Setup.** An agent with the target's context judged the 23 moves the triage file didn't know; the other 17 kept
+their cached verdicts. R031: inlined constants from the sources, a new module at 500, co-change at 3, teams at 20,
+40 moves.
+
+**Facts.**
+
+- The 23: 11 Agree, 8 Partly, 4 Disagree. The whole run: **24 / 11 / 5** of 40. Earlier: R016 13 / 6 / 1 of 20;
+  R014 9 / 5 / 6; R001 1 / 6 / 13. Three new candidate pull requests.
+- Inlined constants: right for the packages moved with their holders (five moves, two fixing earlier Partly
+  verdicts). Wrong in two ways. An enum entry's `.name` folds to a string constant at compile time, so two moves
+  that don't compile slipped through. And a file's holder imports are credited to every class in the file, which
+  created false ties.
+- The new-module price: right where a temporary module was emptied into the vendor's. Two problems:
+  - a package move never offered the vendor's module as a target, so one package went to a new module where the
+    vendor's module fit;
+  - once that module existed, the price held five small classes in it, and refunding it for emptying a module paid
+    for one wrong move.
+- Co-change at 3 is no barrier any more, but too weak to keep one class with the feature it changes with.
+- Team at 20 is aligned with ownership, except where a class's partners stay behind (as in R021).
+- The vendor term is the largest gain in 19 of the 23 moves. Misplacement is all-or-nothing: a vendor's class
+  costs the same in another vendor's module as in core, and a two-field data class as much as a large service.
+  This allowed a chain that put core code and four vendors' classes into a fifth vendor's module.
+- The report's Terms line folds the new-module, team and co-change costs into "dependencies"; the Fixes line counts
+  review fix-ups ("Fix MR comments").
+
+**Conclusions.**
+
+- Configuration: pin the two classes behind the non-compiling and the feature-splitting moves; narrow
+  `fixPattern` to leave review fix-ups out.
+- gda (plan Q10–Q13): offer the package's vendor module to package moves; read enum `.name` uses and credit a
+  constant use to the class that uses it; price a vendor's class in another vendor's module above one in core,
+  and misplacement by size; split the report's dependency term.
+
 ## S008: pricing only foreign beans, expected and actual (2026-12-06)
 
 **Expected:** M / medium (class-level reach per application); it should stop the bean price from fighting moves
