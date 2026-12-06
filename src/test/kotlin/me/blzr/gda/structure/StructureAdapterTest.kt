@@ -158,6 +158,38 @@ class StructureAdapterTest {
         assertEquals("Inner.run", BytecodeReader.memberOf("com/x/Outer\$Inner", "run"))
     }
 
+    @Test
+    fun `reads another repository with the target, with its references, copies, constants and applications as consumers`() {
+        fun info(path: String, deployable: Boolean = false) = me.blzr.gda.model.ProjectInfo(path, emptyList(), emptyMap(), deployable = deployable)
+        fun ref(from: String, to: String) = Reference(from, "run", to, "x", ReferenceKind.CALL)
+        val projects = listOf(info(":lib"), info(":app", deployable = true), info("other:api", deployable = true), info("other:dom"))
+        val code = mapOf(
+            ":lib" to Bytecode(setOf("a.Lib", "a.Kind", "a.Same"), emptyList()),
+            ":app" to Bytecode(setOf("a.App"), listOf(ref("a.App", "a.Lib"))),
+            "other:api" to Bytecode(setOf("o.Api"), listOf(ref("o.Api", "a.Lib"), ref("o.Api", "a.Same"))),
+            "other:dom" to Bytecode(setOf("a.Same"), emptyList()),
+        )
+        val problem = StructureAdapter.problem(
+            projects, code, Depth.MODULE, emptySet(),
+            dependsOn = mapOf(":app" to setOf(":lib"), "other:api" to setOf("other:dom", ":lib")),
+            // `Kind.ENTRY.name` in the other repository: inlined, only the sources show it (Q58).
+            constantUses = mapOf(("o.Api" to "a.Kind") to 1),
+            repositoryOf = mapOf("other:api" to "other", "other:dom" to "other"),
+            repositoryImports = mapOf("other" to setOf(":lib")),
+            copyUses = listOf("other:dom" to "a.Same"),
+        ).problem
+
+        assertTrue(Edge(Member("o.Api", "run"), Member("a.Lib", "x")) in problem.edges)
+        // Its own copy, not the target's original, is what it uses; the identical copy ties the original to it (Q58).
+        assertTrue(Edge(Member("o.Api", "run"), Member("a.Same@other:dom", "x")) in problem.edges)
+        assertTrue(ExternalUse("other:dom", "a.Same@:lib") in problem.externalUses)
+        assertTrue(problem.edges.any { it.from.atom == "o.Api" && it.to.atom == "a.Kind" })
+        val apps = problem.applications!!
+        assertEquals(setOf(":app", "other:api"), apps.groups)
+        assertEquals(setOf(":lib", "other:api", "other:dom"), apps.consumerModules["other:api"])
+        assertEquals(mapOf("o.Api" to "other", "a.Same@other:dom" to "other"), problem.repositories!!.home)
+    }
+
     private fun structure(depth: Depth, frozen: Set<String> = emptySet()): Structure {
         val projects = StructureAdapter.selectProjects(build, ":app")
         return StructureAdapter.problem(projects, bytecode, depth, frozen)

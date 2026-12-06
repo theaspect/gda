@@ -12,6 +12,8 @@ object Metrics {
         "modules" to "modules holding classes",
         "moduleArcs" to "module dependencies the class references imply",
         "maxDepth" to "the longest chain of module dependencies",
+        "repositoryArcs" to "module dependencies from one repository into another (D087)",
+        "repositoryForeign" to "classes in a module of another repository than their own (D087)",
         "suitesPerChange" to "test suites an average change reruns (by the change history)",
         "appDragged" to "classes the applications get from modules they depend on",
         "appForeignEntries" to "entry points the applications get from those modules",
@@ -39,6 +41,11 @@ object Metrics {
         result["modules"] = sizes.size.toDouble()
         result["moduleArcs"] = arcs.size.toDouble()
         result["maxDepth"] = maxDepth(next).toDouble()
+        problem.repositories?.let { repositories ->
+            val repositoryOf = { module: String -> repositories.groupRepository[module].orEmpty() }
+            result["repositoryArcs"] = arcs.count { repositoryOf(it.first) != repositoryOf(it.second) }.toDouble()
+            result["repositoryForeign"] = moduleOf.count { (atom, module) -> repositories.home[atom].orEmpty() != repositoryOf(module) }.toDouble()
+        }
 
         problem.changes?.let { changes ->
             val sums = HashMap<String, Long>()

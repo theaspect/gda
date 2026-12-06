@@ -62,6 +62,17 @@ data class RunConfig(
     val consumerForbid: Map<String, List<String>> = emptyMap(),
     /** Per consumer: its source tree, compared for copies of the target's classes (D068); `consumer.<name>.copies`. */
     val consumerCopies: Map<String, String> = emptyMap(),
+    /** The team's other repositories read with the target (D087): name → its directory, relative to the run file. */
+    val repositories: Map<String, String> = emptyMap(),
+    /** Per repository: the group of the target's artifacts it imports (`repository.<name>.group`); absent: any group. */
+    val repositoryGroups: Map<String, String> = emptyMap(),
+    /** Per repository: library or annotation prefixes it can't load from the target (`repository.<name>.forbid`, D069). */
+    val repositoryForbid: Map<String, List<String>> = emptyMap(),
+    /**
+     * Which tests the skill runs in a worktree before and after a change (Q55): `dependents`, the changed modules and
+     * those depending on them, or `all`. gda itself doesn't read it.
+     */
+    val verifyTests: String = "dependents",
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -100,6 +111,10 @@ data class RunConfig(
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
         consumerForbid.forEach { (consumer, prefixes) -> add("consumer.$consumer.forbid = ${prefixes.joinToString(",")}") }
         consumerCopies.forEach { (consumer, path) -> add("consumer.$consumer.copies = $path") }
+        repositories.forEach { (name, path) -> add("repository.$name = $path") }
+        repositoryGroups.forEach { (name, group) -> add("repository.$name.group = $group") }
+        repositoryForbid.forEach { (name, prefixes) -> add("repository.$name.forbid = ${prefixes.joinToString(",")}") }
+        add("verifyTests = $verifyTests")
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -120,6 +135,7 @@ data class RunConfig(
         add("cost.newModuleWeight = ${cost.newModuleWeight}")
         add("cost.draggedBeanWeight = ${cost.draggedBeanWeight}")
         add("cost.foreignVendorWeight = ${cost.foreignVendorWeight}")
+        add("cost.repositoryMoveWeight = ${cost.repositoryMoveWeight}")
         add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
         add("cost.consumerOutsideWeight = ${cost.consumerOutsideWeight}")
         add("cost.consumerForbiddenWeight = ${cost.consumerForbiddenWeight}")
@@ -135,7 +151,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -163,22 +179,28 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") }.toSet() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
             fun number(key: String, default: Double) = text(key)?.toDouble() ?: default
 
-            /** `consumer.<name><suffix>` keys; a consumer's name holds no dot. */
-            fun consumerKeys(suffix: String) = properties.stringPropertyNames().filter { key ->
-                val rest = key.removePrefix("consumer.")
-                key.startsWith("consumer.") && rest.endsWith(suffix) && '.' !in rest.removeSuffix(suffix)
+            /** `<prefix><name><suffix>` keys; a name holds no dot. */
+            fun named(prefix: String, suffix: String) = properties.stringPropertyNames().filter { key ->
+                val rest = key.removePrefix(prefix)
+                key.startsWith(prefix) && rest.endsWith(suffix) && '.' !in rest.removeSuffix(suffix)
             }.sorted()
+            fun consumerKeys(suffix: String) = named("consumer.", suffix)
+            fun repositoryKeys(suffix: String) = named("repository.", suffix)
+            fun byName(keys: List<String>, prefix: String, suffix: String) = keys.associate { it.removePrefix(prefix).removeSuffix(suffix) to properties.getProperty(it).trim() }
             val badConsumerKeys = properties.stringPropertyNames().filter { it.startsWith("consumer.") } -
                 listOf("", ".modules", ".forbid", ".copies").flatMap(::consumerKeys).toSet()
             require(badConsumerKeys.isEmpty()) { "Unknown keys in $file: $badConsumerKeys" }
+            val badRepositoryKeys = properties.stringPropertyNames().filter { it.startsWith("repository.") } -
+                listOf("", ".group", ".forbid").flatMap(::repositoryKeys).toSet()
+            require(badRepositoryKeys.isEmpty()) { "Unknown keys in $file: $badRepositoryKeys" }
 
             val defaults = StructureCost()
             return RunConfig(
@@ -210,6 +232,12 @@ data class RunConfig(
                     .associate { it.removePrefix("consumer.").removeSuffix(".forbid") to list(properties.getProperty(it)) },
                 consumerCopies = consumerKeys(".copies")
                     .associate { it.removePrefix("consumer.").removeSuffix(".copies") to properties.getProperty(it).trim() },
+                repositories = byName(repositoryKeys(""), "repository.", ""),
+                repositoryGroups = byName(repositoryKeys(".group"), "repository.", ".group"),
+                repositoryForbid = byName(repositoryKeys(".forbid"), "repository.", ".forbid").mapValues { list(it.value) },
+                verifyTests = (text("verifyTests") ?: "dependents").also {
+                    require(it in setOf("dependents", "all")) { "verifyTests is dependents or all, not $it" }
+                },
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),
@@ -240,6 +268,7 @@ data class RunConfig(
                     newModuleWeight = number("cost.newModuleWeight", defaults.newModuleWeight),
                     draggedBeanWeight = number("cost.draggedBeanWeight", defaults.draggedBeanWeight),
                     foreignVendorWeight = number("cost.foreignVendorWeight", defaults.foreignVendorWeight),
+                    repositoryMoveWeight = number("cost.repositoryMoveWeight", defaults.repositoryMoveWeight),
                     consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
                     consumerOutsideWeight = number("cost.consumerOutsideWeight", defaults.consumerOutsideWeight),
                     consumerForbiddenWeight = number("cost.consumerForbiddenWeight", defaults.consumerForbiddenWeight),

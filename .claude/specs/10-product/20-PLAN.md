@@ -121,7 +121,7 @@ target (CLAUDE.md, Safety).
 | M2 | Extract, inline and split interface moves (D035, D041) | Dependency inversion where a move alone can't cut an arc | L / high |
 | M3 | A lookahead search (two moves) | Joint gains greedy single moves miss, without a generator per case | M / medium: slower search |
 | M4 | Calibrate weights on the assessments | Agree/Disagree verdicts are labels: fit the weights that agree most | M / high, once enough runs are assessed |
-| L1 | **Repositories as a level** above modules: a team's builds read together, one importing modules of another as published artifacts (coordinates matched to the other build's modules) | A team has several repositories; a sibling imports some of the target's modules, and holds copies of its classes. Today the sibling is a planned consumer seeded by hand from its sources | L / high. Must keep what the copy and inlined-constant work found (Q58): copies across repositories recommended for merging, enum `.name` uses as ties |
+| L1 | **Repositories as a level** (built: D087; a run on the target and its sibling pending) above modules: a team's builds read together, one importing modules of another as published artifacts (coordinates matched to the other build's modules) | A team has several repositories; a sibling imports some of the target's modules, and holds copies of its classes. Today the sibling is a planned consumer seeded by hand from its sources | L / high. Must keep what the copy and inlined-constant work found (Q58): copies across repositories recommended for merging, enum `.name` uses as ties |
 
 ## Next: checking in practice
 

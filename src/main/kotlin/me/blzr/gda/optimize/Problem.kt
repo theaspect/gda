@@ -145,6 +145,18 @@ data class Labels(
  *
  * [atoms] maps each atom to its starting group, which must be at level 1.
  */
+/**
+ * A team's repositories read together (D087): the target's and others, one importing some of the target's modules as
+ * published artifacts. [home] holds each atom's repository (absent: the target's, ""), [groupRepository] each
+ * module's at [level] (absent: the target's). A module a move creates belongs to the repository of the atoms moved in
+ * first. A class moved into another repository's module costs a release and a version bump.
+ */
+data class Repositories(
+    val level: Int,
+    val home: Map<String, String>,
+    val groupRepository: Map<String, String>,
+)
+
 data class Problem(
     val levels: List<Level>,
     val groups: List<Group>,
@@ -160,6 +172,7 @@ data class Problem(
     val teams: Teams? = null,
     val coChanges: CoChanges? = null,
     val features: Features? = null,
+    val repositories: Repositories? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 
@@ -184,6 +197,7 @@ data class Problem(
         }
         labels?.let { require(it.level in 1 until topLevel) { "No labeled level ${it.level} below the root" } }
         libraries?.let { require(it.level in 1 until topLevel) { "No library level ${it.level} below the root" } }
+        repositories?.let { require(it.level in 1 until topLevel) { "No repository level ${it.level} below the root" } }
         for (constraint in constraints) {
             when (constraint) {
                 is Constraint.Pinned -> {

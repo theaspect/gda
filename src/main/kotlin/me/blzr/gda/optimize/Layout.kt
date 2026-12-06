@@ -55,6 +55,30 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val createdLabels = mutableMapOf<String, Set<String>>()
     private var misplacedAtoms = 0
     private var foreignVendorAtoms = 0
+
+    private val repositories = problem.repositories?.takeIf { cost.repositoryMove() != 0.0 }
+
+    /** Modules moves created, by their repository: that of the atoms moved in first (D087). */
+    private val createdRepository = HashMap<String, String>()
+    private var foreignRepositoryAtoms = 0
+
+    private fun repositoryOf(group: String): String =
+        repositories?.groupRepository?.get(group) ?: createdRepository[group].orEmpty()
+
+    /** Whether [atom] sits in a module of another repository than its own. */
+    private fun isForeignRepository(atom: String): Boolean {
+        val repositories = repositories ?: return false
+        return repositories.home[atom].orEmpty() != repositoryOf(chain(atomGroup.getValue(atom))[repositories.level - 1])
+    }
+
+    /** New modules belong to the repository of the first atom moved in. */
+    private fun repositoryCreated(created: List<String>, move: Relocate) {
+        val repositories = repositories ?: return
+        if (created.isEmpty()) return
+        val first = move.nodes.firstNotNullOfOrNull { atomsUnder(it, move.level).firstOrNull() } ?: return
+        val home = repositories.home[first].orEmpty()
+        created.filter { level[it] == repositories.level }.forEach { createdRepository[it] = home }
+    }
     private var badWeight = 0L
 
     /**
@@ -155,9 +179,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 foreign += counts[to] ?: 0
                 dragged += size.getOrDefault(to, 0)
                 beans += beanCount[app]?.get(to) ?: 0
-                if (app !in apps.consumers) continue
-                if (to in apps.groups) reached++
+                // Another repository's application is a consumer of what it may take (D087).
                 val allowed = apps.consumerModules[app]
+                if (app !in apps.consumers && allowed == null) continue
+                if (to in apps.groups && (allowed == null || to !in allowed)) reached++
                 if (allowed != null && to !in allowed && to in originalGroups) outside += size.getOrDefault(to, 0)
                 forbidden += forbiddenSum[app]?.get(to) ?: 0
             }
@@ -348,7 +373,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The global terms: those not owned by one group. */
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
-        cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules()
+        cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
+        cost.repositoryMove() * foreignRepositoryAtoms
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -382,6 +408,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         problem.externalUses.indices.forEach { countUse(it, +1) }
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
         foreignVendorAtoms = atomGroup.keys.count(::isForeignVendor)
+        foreignRepositoryAtoms = atomGroup.keys.count(::isForeignRepository)
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
@@ -454,6 +481,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "co-change" to cost.coChange() * coChangeSplit,
             "tasks" to cost.featureScatter() * scatter,
             "new modules" to cost.newModule() * newModules(),
+            "repositories" to cost.repositoryMove() * foreignRepositoryAtoms,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -467,6 +495,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
         provideCreated(created, move)
+        repositoryCreated(created, move)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         val removed = removeEmptied(from.values.toSet())
         return ScoredMove(move, move.nodes, move.level, from, to, created, removed, delta)
@@ -536,7 +565,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return inside.entries.single { (group, atoms) -> level[group] == groupLevel && atom in atoms }.value.size
         }
 
-        var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract) + cost.newModule() * newModules()
+        var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract) + cost.newModule() * newModules() +
+            cost.repositoryMove() * atomGroup.keys.count(::isForeignRepository)
         /** Every arc at [arcLevel], from edges and from external uses. */
         fun arcsAt(arcLevel: Int): Set<Pair<String, String>> {
             val fromEdges = edges.map { chain(atomGroup.getValue(it.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(it.to.atom))[arcLevel - 1] }
@@ -599,9 +629,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                     foreign += counts[to] ?: 0
                     dragged += inside.getValue(to).size
                     beans += inside.getValue(to).count { it in apps.beans && it !in usedBy[app].orEmpty() }
-                    if (app !in apps.consumers) continue
-                    if (to in apps.groups) reached++
                     val allowed = apps.consumerModules[app]
+                    if (app !in apps.consumers && allowed == null) continue
+                    if (to in apps.groups && (allowed == null || to !in allowed)) reached++
                     if (allowed != null && to !in allowed && to in problem.groups.map { it.id }) outside += inside.getValue(to).size
                     val cannot = apps.consumerForbidden[app].orEmpty()
                     forbidden += inside.getValue(to).count { it in cannot }
@@ -670,6 +700,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
         provideCreated(created, move)
+        repositoryCreated(created, move)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         try {
             return inspect(delta)
@@ -705,6 +736,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         val misplacedBefore = moved.count(::isMisplaced)
         val foreignBefore = moved.count(::isForeignVendor)
+        val repositoryBefore = moved.count(::isForeignRepository)
         val contractsBefore = moved.count(::isMisplacedContract)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
@@ -736,6 +768,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         touchedUses.forEach { countUse(it, +1) }
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
+        foreignRepositoryAtoms += moved.count(::isForeignRepository) - repositoryBefore
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
