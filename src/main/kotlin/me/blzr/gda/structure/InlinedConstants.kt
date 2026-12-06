@@ -24,11 +24,13 @@ object InlinedConstants {
      * each source path under its root (`com/x/Foo.kt`) to its text; [classesOf] maps it to its top-level classes.
      */
     fun find(sources: Map<String, String>, classesOf: Map<String, List<String>>): Map<Pair<String, String>, Int> {
-        val parsed = sources.map { (key, text) ->
+        val parsed = sources.map { (key, raw) ->
+            // A companion object's constant is its class's: `Holder.Companion.CONST` is `Holder.CONST` (R036, Q16).
+            val text = raw.replace(".Companion.", ".")
             val imports = IMPORT.findAll(text).toList()
             Source(
                 key, PACKAGE.find(text)?.groupValues?.get(1).orEmpty(),
-                imports.filter { it.groupValues[2].isEmpty() }.map { it.groupValues[1] }.toSet(),
+                imports.filter { it.groupValues[2].isEmpty() }.map { it.groupValues[1].removeSuffix(".Companion") }.toSet(),
                 imports.filter { it.groupValues[2].isNotEmpty() }.map { it.groupValues[1] }.toSet(), text,
             )
         }
