@@ -47,6 +47,28 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R041: packages named after a vendor (2026-12-06)
+
+**Setup.** R039's configuration (40 moves) on gda labelling a class whose package segment starts with a vendor
+keyword (Q21).
+
+**Facts.**
+
+- Start cost 309 973 (318 073 in R039: more classes now sit where their label says). The run gains 96 672 (R039:
+  62 547).
+- 38 of 40 judged before. **Agree kept 24 of 36, Disagree dropped 13 of 14**: the best so far at 40 moves. The one
+  Disagree left is the same chain into a module a move created.
+- The cycle that blocked five agreed moves is gone: three of them are now "done already" (other moves reached the
+  same layout), the others are past the budget (deltas −42 to −279), one is fought by +13.
+- The two new moves: a vendor's client-structure package (9 classes) into its module, and one result class of the
+  vendor's policy parser.
+
+**Conclusions.**
+
+- Q21 (expected S / high): actual S / high. Packages named after a vendor were the vendor term's largest blind spot.
+- Left: the chain into a created module (a modularity or new-module price question), then assessing the two new
+  moves.
+
 ## R039, R040: the bridge class marked core; 60 moves (2026-12-06)
 
 **Setup.** R039: R038 plus `vendor.class.<bridge> = core` for the class named after one vendor that enriches another

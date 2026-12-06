@@ -23,7 +23,9 @@ data class Vendors(
         val name = cls.substringAfterLast('.')
         val simple = name.lowercase()
         val words = name.split(Regex("(?<=[a-z0-9])(?=[A-Z])|_")).map { it.lowercase() }
-        return matching { keyword -> keyword in segments || keyword in words || simple.startsWith(keyword) }
+        // A package segment starting with the keyword counts too (`acmeactivity`): its classes are that vendor's even
+        // without the word in their names (R040, Q21).
+        return matching { keyword -> segments.any { it.startsWith(keyword) } || keyword in words || simple.startsWith(keyword) }
     }
 
     fun ofModule(path: String): Set<String> {
