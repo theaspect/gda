@@ -18,6 +18,7 @@ come last, unnumbered.
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
 | — | Build the client extension in a worktree | done: build passes, tests 1 143 → 1 145, one unrelated clock tie; a patch and six behaviour differences to review (private finding) | journal P2 |
+| — | Own tests by prefix don't always work: a fat service may have specs per method group, named after the group | yes (the user) | D102: else by content, the class most of a test's references go to |
 | — | Minimize a split's scope, counting the tests it makes change; specs split by size (several specs for one class) are acceptable | yes (the user's direction) | D102 |
 | — | Move a method to another class and make the callee private; constants merged and split; copy a method rather than drag dependencies | ideas (the user) | plan Q35, Q36, Q37 |
 | — | Do the plan's M1/M2 when nothing else is queued | yes (the user's direction) | M1 built (D101); M2 next |

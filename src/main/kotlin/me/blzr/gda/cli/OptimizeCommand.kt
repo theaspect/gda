@@ -338,7 +338,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val testUses = projects.associate { project ->
             val read = BytecodeReader.read(project.testClassesDirs)
             val outside = read.references.filter { it.toClass !in read.classes }
-            val ownOf = outside.groupBy { it.fromClass }.mapValues { (test, refs) -> ownClass(test, refs.mapTo(HashSet()) { it.toClass }) }
+            val ownOf = outside.groupBy { it.fromClass }.mapValues { (test, refs) ->
+                me.blzr.gda.structure.SplitScope.ownClass(test, refs.filter { it.toClass in buildClasses }.groupingBy { it.toClass }.fold(0) { sum, r -> sum + r.count })
+            }
             testReferences[project.path] = outside.filter { it.toClass in buildClasses }
                 .map { me.blzr.gda.structure.SplitScope.TestReference(it.fromClass, it.toClass, it.toMember, it.count) }
             project.path to outside.filter { ownOf[it.fromClass] != it.toClass }
@@ -368,20 +370,6 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     }
 
     /** Whether [test] is [cls]'s own unit test: the same name with a test suffix. */
-    /**
-     * The class [test] is the own test of among the classes it refers to: its name is the class's name, maybe with
-     * more words, and a test suffix (`PipelineSpec`, `PipelineExportSpec`: a large spec split by size is still the
-     * class's own, the owner); the longest such name wins. Null when none.
-     */
-    private fun ownClass(test: String, referenced: Set<String>): String? {
-        val name = test.substringAfterLast('.')
-        if (listOf("Test", "Tests", "Spec", "Specs", "IT").none { name.endsWith(it) }) return null
-        return referenced.filter { cls ->
-            val target = cls.substringAfterLast('.')
-            name.startsWith(target) && (name.length == target.length || name[target.length].isUpperCase())
-        }.maxByOrNull { it.substringAfterLast('.').length }
-    }
-
     private fun externalId(component: me.blzr.gda.model.Component): String {
         val external = component as me.blzr.gda.model.Component.External
         return "module:${external.group}:${external.name}:${external.version}"
