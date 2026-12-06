@@ -47,6 +47,31 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R034, R035: R031's assessment applied; a vendor's class in another vendor's module (2026-12-06)
+
+**Setup.** The private build. R034: R031 plus its assessment's configuration (two pins, `fixPattern` without review
+fix-ups), on gda with vendor modules as move targets (Q10), enum names as inlined constants and a file's main class
+credited (Q11), and the split terms line (Q13). R035: R034 plus `foreignVendorWeight` 300 (D086) and
+`draggedBeanWeight` 20 (foreign beans only).
+
+**Facts** (against the 51 judged moves of R016, R021, R031).
+
+| Run | Agree kept | Partly kept | Disagree dropped | New moves |
+| --- | --- | --- | --- | --- |
+| R034 | 19 of 28 | 5 of 16 | 6 of 7 | 15 |
+| R035 | 19 of 28 | 5 of 16 | **7 of 7** | — |
+
+- The first R034 attempt crashed: a vendor module a move emptied was still offered as a target (fixed, with a test).
+- Six dropped agreed moves are done already by moves carrying their constants (delta 0); three are past the budget.
+- R034 still sends one vendor package to a new module: its vendor's module wasn't offered, because a few of its
+  classes carry no vendor label (fixed after R035: the vendor of the labelled classes decides).
+- R035: the chain that put core code and four vendors' classes into a fifth vendor's module is gone. Each vendor's
+  enrichers move separately into their own vendor's module, the variant R031's assessment called defensible.
+  Vendor misplacements end at 595 (690 before), module dependencies at 137.
+
+**Conclusions.** The assessment's configuration and the four gda fixes removed every disagreed move while keeping
+every agreed one the budget allows. The foreign-vendor price did what R031's assessment asked.
+
 ## R031 assessed: 24 Agree, 11 Partly, 5 Disagree of 40 (2026-12-06)
 
 **Setup.** An agent with the target's context judged the 23 moves the triage file didn't know; the other 17 kept
