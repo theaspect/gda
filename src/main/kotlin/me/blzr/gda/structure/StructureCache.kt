@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 23
+    const val VERSION = 24
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -106,6 +106,7 @@ object StructureCache {
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
                 for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
                 if (project.deployable) out.appendLine("W\t$path")
+                for ((id, file) in project.runtimeArtifacts) out.appendLine("RA\t$path\t$id\t${file.path}")
                 if (path in testProjects) out.appendLine("Z\t$path")
                 for ((cls, count) in testUses[path].orEmpty()) out.appendLine("U\t$path\t$cls\t$count")
                 for (i in testIdioms[path].orEmpty()) out.appendLine("TI\t$path\t${encode(i)}")
@@ -144,6 +145,7 @@ object StructureCache {
         val processors = mutableMapOf<String, MutableSet<String>>()
         val classpaths = mutableMapOf<String, MutableSet<String>>()
         val deployables = mutableSetOf<String>()
+        val runtimeArtifacts = mutableMapOf<String, MutableMap<String, File>>()
         val testUses = mutableMapOf<String, MutableMap<String, Int>>()
         val testReferences = mutableMapOf<String, MutableList<SplitScope.TestReference>>()
         val testIdioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
@@ -186,6 +188,7 @@ object StructureCache {
                     "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "W" -> deployables += f[1]
+                    "RA" -> runtimeArtifacts.getOrPut(f[1]) { mutableMapOf() }[f[2]] = File(f[3])
                     "U" -> testUses.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3].toInt()
                     "TI" -> testIdioms.getOrPut(f[1]) { mutableListOf() } += decode(f)
                     "CA" -> catalogue.getOrPut(f[1]) { mutableListOf() } += Catalogue.Read(
@@ -217,6 +220,8 @@ object StructureCache {
                 deployable = project.path in deployables,
                 // Only the ids matter after reading; the files are not kept.
                 artifacts = classpaths[project.path].orEmpty().associateWith { File("") },
+                // Kept with their files: the report weighs them (L1).
+                runtimeArtifacts = runtimeArtifacts[project.path].orEmpty(),
             )
         }
         return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects, testReferences, testIdioms)

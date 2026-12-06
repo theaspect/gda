@@ -27,6 +27,8 @@ data class ProjectInfo(
     val processors: Set<String> = emptySet(),
     /** Whether the project applies the application or war plugin, or Grails: an application that ships. */
     val deployable: Boolean = false,
+    /** A deployable project's runtimeClasspath external jars by component id, when asked for (L1). */
+    val runtimeArtifacts: Map<String, File> = emptyMap(),
 )
 
 /**

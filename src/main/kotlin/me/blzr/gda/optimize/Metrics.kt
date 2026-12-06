@@ -26,6 +26,8 @@ object Metrics {
         "teamForeignShare" to "% of commits to a module by a team other than its main one",
         "coChangeSplitShare" to "% of class pairs' joint commits that span two modules (hidden coupling)",
         "taskModules" to "modules an average task's commits touch (features cut by module bounds)",
+        "appLibraryMB" to "external libraries on the applications' runtime classpaths, MB extracted, summed (L1)",
+        "appUnneededLibraryMB" to "of them, libraries some class of the build uses but the application's code doesn't (L1)",
     )
 
     fun compute(layout: Layout, moduleLevel: Int, modulePackages: Map<String, String> = emptyMap(), packageDepth: Int = 0, vendorWords: Set<String> = emptySet()): Map<String, Double> {

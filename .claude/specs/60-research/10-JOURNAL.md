@@ -22,6 +22,32 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R071–R072: external libraries per application (2026-12-07)
+
+**Setup.** R058's configuration, no moves; the read with each deployable's runtime jars (D120). R072 fixed what R071
+showed.
+
+**Facts.**
+
+- 8 deployables, 221 to 264 runtime libraries each, 334 to 396 MB extracted.
+- R071: libraries no class refers to (a database driver, a logging backend, a web-services runtime, framework
+  integrations) were proposed for removal, and a dependency shared by several unneeded libraries counted under each
+  (one application "saved" 93 MB on a 0.8 MB integration).
+- R072: code libraries an application doesn't need: 4.7 MB for the main service and its function packaging, 60 to
+  155 MB for the others. The largest proposals: a 49.5 MB native library the cloud SDK's transfer client uses, needed by
+  two controllers of the main service and carried by six applications; the machine-learning SDK (47.8 MB) in five
+  (before the private finding's move); a chat SDK (13.4 MB) in two; the storage, key and secrets clients in the two
+  API applications.
+- Slimming: the machine-learning SDK's needed part 3.6 MB of 47.8 (its operations' closures); a spreadsheet schema jar
+  0.5 of 15.3 MB; a scripting runtime 10.8 of 18.5 MB.
+
+**Conclusions.**
+
+- The convention plugin that gives every module the whole cloud SDK set is the root of most weight: libraries belong in
+  the modules whose classes use them.
+- Runtime-only libraries can't be judged from bytecode; they are listed to check, not proposed.
+- The weight should become a cost term (L2), so the optimizer proposes the moves itself.
+
 ## R070: a library moved out of the common module, verified (2026-12-07)
 
 **Setup.** A private finding verified in a detached worktree (the owner's yes): the cloud SDK's machine-learning

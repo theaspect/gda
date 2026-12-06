@@ -8,8 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| Q83 | A Gradle plugin in the target that slims the SDK's service jar on every classpath (dev runs included), not only in the package? | asked by the owner; proposed: an artifact transform with a keep-list gda writes, compile-time safety from the slim jar itself | a private finding; answer pending |
-| Q82 | Build the SDK in Docker: which image, what it may reach | the owner asked whether Docker works; proposed: an official JDK image, the repository mounted, no credentials, a volume for the Maven cache | pending the owner's yes on the image |
+| — | Add external libraries' weight and proposals to split them, now that jars can be split | yes (the owner's direction) | D120, R071–R072; plan L2 (a cost term) |
+| Q83 | A Gradle plugin in the target that slims the SDK's service jar on every classpath (dev runs included), not only in the package? | start with level A (keep every request, response and marshaller; drop the rest) and record the further options | F039: level A prototyped in a worktree; levels B, C and more recorded |
+| Q82 | Build the SDK in Docker: which image, what it may reach | yes: `eclipse-temurin:17.0.21_9-jdk-noble` by digest, the repository mounted, no credentials, a volume for the Maven cache | both ALLOWLISTs |
 | Q81 | Build the SDK locally with `./mvnw` (downloads Maven and plugins, runs a third-party build)? | in Docker instead (Q82) | — |
 | Q80 | How deep a split in the SDK: a packaging proof of concept, a code generator feature, or the analysis only? | the packaging proof of concept | the fork's pull request |
 | Q79 | Where to open the SDK split's pull request: inside the owner's fork, or a draft upstream? | inside the fork, referencing the owner's issue #5687 | fork created under the owner's account |

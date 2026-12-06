@@ -130,6 +130,8 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
   inline, data clumps, message chains, duplicated methods, abstractions with one implementation.
 - **Types:** what string ids hold (value flow along call chains), type aliases (raw uses, new candidates, value-class
   pairs, duplicates across repositories), alike classes and role interfaces.
+- **External libraries per application:** extracted MB on each application's runtime classpath, the libraries its
+  code doesn't need with proposals, and slimming candidates for large ones.
 - **DSL candidates:** libraries driven by hand (idioms, wrappers) and mirrored export/import stacks; **repeated test
   setup**; **vendor module trees**.
 

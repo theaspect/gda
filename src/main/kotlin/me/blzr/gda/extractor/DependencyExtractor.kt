@@ -118,7 +118,9 @@ private fun parseProject(path: String, raw: Map<String, Any?>): ProjectInfo {
         .associate { (id, file) -> id as String to File(file as String) }
     val processors = (raw["processors"] as List<*>? ?: emptyList<Any>()).map { it as String }.toSet()
     val deployable = raw["deployable"] as Boolean? ?: false
-    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, testClassesDirs, artifacts, processors, deployable)
+    val runtimeArtifacts = (raw["runtimeArtifacts"] as Map<*, *>? ?: emptyMap<Any, Any>()).entries
+        .associate { (id, file) -> id as String to File(file as String) }
+    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, testClassesDirs, artifacts, processors, deployable, runtimeArtifacts)
 }
 
 private fun parseGraph(name: String, raw: Map<String, Any?>): ConfigurationGraph {

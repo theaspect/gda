@@ -198,7 +198,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
         if (metrics) {
             val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
-            val values = Metrics.compute(me.blzr.gda.optimize.Layout(problem, run.cost), moduleLevel, run.modulePackages, run.packageDepth, run.vendors.keywords.values.flatten().toSet())
+            val values = Metrics.compute(me.blzr.gda.optimize.Layout(problem, run.cost), moduleLevel, run.modulePackages, run.packageDepth, run.vendors.keywords.values.flatten().toSet()) +
+                me.blzr.gda.structure.LibraryWeight.metrics(libraryWeight(read, run.entry))
             val before = baseline?.let { file ->
                 java.util.Properties().apply { file.reader().use(::load) }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it).trim().toDouble() } }
             }
@@ -335,12 +336,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val catalogueSection = me.blzr.gda.structure.Catalogue.section(
                 read.bytecode, generatedOrFrozen, read.bytecode.filterKeys { it in apiModules }.values.flatMapTo(HashSet()) { it.classes },
             )
+            val weight = libraryWeight(read, run.entry)
+            val librarySection = me.blzr.gda.structure.LibraryWeight.section(weight, me.blzr.gda.structure.LibraryWeight.slims(weight, read.bytecode, read.libraries.classArtifact))
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
@@ -421,6 +424,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }.map { it.path }.toSet()
         return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects, testReferences.filterValues { it.isNotEmpty() }, testIdioms)
     }
+
+    /** External libraries' weight per application (L1), from the read. */
+    private fun libraryWeight(read: StructureCache.Read, entry: me.blzr.gda.structure.EntryPoints) = me.blzr.gda.structure.LibraryWeight.analyze(
+        read.projects, read.bytecode, read.dependsOn, read.libraries.classArtifact, read.libraries.dependsOn, entry,
+    )
 
     /** Whether [test] is [cls]'s own unit test: the same name with a test suffix. */
     private fun externalId(component: me.blzr.gda.model.Component): String {
