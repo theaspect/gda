@@ -189,7 +189,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
-            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors,
+            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors, run.extractContracts,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }

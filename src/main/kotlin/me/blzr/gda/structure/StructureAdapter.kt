@@ -126,6 +126,8 @@ object StructureAdapter {
         splitScopes: Map<String, SplitScope.Scope> = emptyMap(),
         /** Per class split by vendor (M1b): each group's vendor, the core's null; a vendor's part carries its label. */
         splitVendors: Map<String, List<String?>> = emptyMap(),
+        /** Extract contracts (M2, D106): the core's calls to a vendor part or a vendor class go to a contract part. */
+        contracts: Boolean = false,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -224,6 +226,26 @@ object StructureAdapter {
         }
         fun part(atom: String, member: String) = partOf[atom to member] ?: atom
 
+        // M2 (D106): a contract part `X^` beside a vendor part or a vendor class the core calls. The core's calls go to
+        // the contract, the implementation refers to it; once the implementation moves to its vendor's module and the
+        // contract stays with the core, the core depends on its own contract only: the dependency inverted.
+        val frozenModules = frozen
+        val contractOf = HashMap<String, String>()
+        val contractCallers = HashMap<String, MutableSet<String>>()
+        fun isCoreCaller(atom: String) = atom !in partVendor && vendors.ofClass(classOf(atom)).isEmpty()
+        fun contractTarget(atom: String): Boolean {
+            if (!contracts || atom.endsWith("^")) return false
+            if (frozenModules.any { atoms.getValue(atom).let { g -> g == it || g.startsWith("$it/") } }) return false
+            return atom in partVendor || vendors.ofClass(classOf(atom)).isNotEmpty()
+        }
+        fun contract(atom: String): String = contractOf.getOrPut(atom) {
+            val name = "$atom^"
+            atoms[name] = atoms.getValue(atom)
+            val cls = classOf(atom)
+            splitParts[cls] = (splitParts[cls] ?: listOf(cls)) + name
+            name
+        }
+
         val weights = mutableMapOf<Pair<Member, Member>, Int>()
         for ((project, read) in bytecode) for (reference in read.references) {
             if (skipGenerated && reference.generated) continue
@@ -237,11 +259,22 @@ object StructureAdapter {
             val fromMember = folded(reference.fromClass, fromClass, reference.fromMember)
             val toMember = folded(reference.toClass, toClass, reference.toMember)
             val from = part(fromClass, fromMember)
-            val to = part(toClass, toMember)
-            if (from == to) continue
+            val implementation = part(toClass, toMember)
+            if (from == implementation) continue
+            // A core caller from another class, or the core part of the class calling its vendor part.
+            val inverted = contractTarget(implementation) && isCoreCaller(from) &&
+                (classOf(from) != classOf(implementation) || implementation in partVendor)
+            val to = if (inverted)
+                contract(implementation).also { c ->
+                    contractCallers.getOrPut(classOf(implementation)) { HashSet() } += classOf(from)
+                    partMembers[c] = (partMembers[c].orEmpty() + toMember).distinct().sorted()
+                }
+            else implementation
             val key = Member(from, fromMember) to Member(to, toMember)
             weights.merge(key, reference.count, Int::plus)
         }
+        // Each implementation refers to its contract (it implements it).
+        for ((implementation, contract) in contractOf) weights.merge(Member(implementation) to Member(contract), 1, Int::plus)
         // A bean injected by its interface: whoever uses the interface needs its only implementation at runtime, though
         // no class reference shows it (R035, Q18: moved to an application, another module's tests lost the bean).
         val beanAtoms = bytecode.flatMap { (project, read) ->
@@ -498,7 +531,7 @@ object StructureAdapter {
             splitParts.takeIf { it.isNotEmpty() }?.let { parts ->
                 ClassSplits(
                     moduleLevel, parts, partMembers,
-                    scope = parts.keys.associateWith { splitScopes[it]?.total ?: 0 },
+                    scope = parts.keys.associateWith { (splitScopes[it]?.total ?: 0) + contractCallers[it].orEmpty().size },
                     scopeText = parts.keys.mapNotNull { cls -> splitScopes[cls]?.let { s -> cls to "${s.callers} callers, ${s.testsToChange} test classes to change (${s.testsToSplit} touching both parts)" } }.toMap(),
                 )
             },
