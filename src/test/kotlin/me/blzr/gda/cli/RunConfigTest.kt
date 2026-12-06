@@ -53,6 +53,7 @@ class RunConfigTest {
         repositoryGroups = mapOf("sibling" to "com.example"),
         repositoryForbid = mapOf("sibling" to listOf("io.framework")),
         verifyTests = "all",
+        modulePackages = mapOf(":shared" to "com.example.shared", ":app:web" to "com.example.web"),
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
             edgeWeight = 0.5, modularityWeight = 1.5, modularityBase = 1.2, resolution = 2.5, resolutionBase = 0.3,
@@ -82,7 +83,7 @@ class RunConfigTest {
         val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta" - "consumers" + "consumer.other" -
             "consumerModules" - "consumerForbid" - "consumerCopies" + "consumer.other.modules" + "consumer.other.forbid" +
             "consumer.other.copies" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
-            "repository.sibling.group" + "repository.sibling.forbid"
+            "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

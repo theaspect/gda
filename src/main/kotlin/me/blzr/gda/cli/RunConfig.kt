@@ -73,6 +73,8 @@ data class RunConfig(
      * those depending on them, or `all`. gda itself doesn't read it.
      */
     val verifyTests: String = "dependents",
+    /** Modules' own packages (Q23): `package.<module>` (the path without its first colon, `a/b` for `:a:b`); others inferred. */
+    val modulePackages: Map<String, String> = emptyMap(),
     /** Threads evaluating candidate moves; 0: one per processor. */
     val threads: Int = 0,
     val cost: StructureCost = StructureCost(),
@@ -115,6 +117,7 @@ data class RunConfig(
         repositoryGroups.forEach { (name, group) -> add("repository.$name.group = $group") }
         repositoryForbid.forEach { (name, prefixes) -> add("repository.$name.forbid = ${prefixes.joinToString(",")}") }
         add("verifyTests = $verifyTests")
+        modulePackages.forEach { (module, pkg) -> add("package.${module.removePrefix(":").replace(':', '/')} = $pkg") }
         add("cost.levelBase = ${cost.levelBase}")
         add("cost.sizeBase = ${cost.sizeBase}")
         add("cost.lambda = ${cost.lambda}")
@@ -181,7 +184,7 @@ data class RunConfig(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") }.toSet() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
@@ -238,6 +241,8 @@ data class RunConfig(
                 verifyTests = (text("verifyTests") ?: "dependents").also {
                     require(it in setOf("dependents", "all")) { "verifyTests is dependents or all, not $it" }
                 },
+                modulePackages = properties.stringPropertyNames().filter { it.startsWith("package.") }.sorted()
+                    .associate { ":" + it.removePrefix("package.").replace('/', ':') to properties.getProperty(it).trim() },
                 checkpointEvery = text("checkpointEvery")?.toInt() ?: 1,
                 verifyEvery = text("verifyEvery")?.toInt() ?: 10,
                 vendors = vendorsOf(properties),

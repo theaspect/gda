@@ -119,6 +119,11 @@ Copies at the same path are compared as for `consumer.<name>.copies`; an identic
 module holding the copy, so the original stays where that repository can take it. Moving a class into another
 repository's module costs `repositoryMoveWeight`.
 
+`package.<module> = com.example.lib` (the module's path without its first colon, `a/b` for `:a:b`): the package
+every class of that module should live under (Q23). Optional: without it, a module's package is the deepest prefix
+60% of its classes share. The report lists each package a module holds outside its own, with a rename, one pull
+request each; a move that leaves one says so; `adoptedPackages` counts them.
+
 `verifyTests = dependents` (or `all`): which tests the skill runs in a worktree before and after applying a finding
 (Q55): the changed modules and those depending on them, or every module. gda itself doesn't read it.
 

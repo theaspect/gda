@@ -5,6 +5,7 @@ import kotlin.math.abs
 import me.blzr.gda.optimize.CostFunction
 import me.blzr.gda.optimize.Layout
 import me.blzr.gda.optimize.Metrics
+import me.blzr.gda.optimize.ModulePackages
 import me.blzr.gda.optimize.Problem
 import me.blzr.gda.optimize.Relocate
 import me.blzr.gda.optimize.Result
@@ -38,6 +39,8 @@ object MoveReport {
         fixesOf: (String) -> Int = { 0 },
         /** Classes that look classes or beans up at runtime (D079): links the static graph can't see. */
         reflective: Set<String> = emptySet(),
+        /** Modules' own packages from the run (`package.<module>`, Q23); the others are inferred. */
+        modulePackages: Map<String, String> = emptyMap(),
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -60,8 +63,11 @@ object MoveReport {
         val currentKeys = mutableSetOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
         val startModules = problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) }
-        val metricsBefore = Metrics.compute(layout, moduleLevel)
+        val metricsBefore = Metrics.compute(layout, moduleLevel, modulePackages)
         val breakdownBefore = layout.breakdown()
+        val classesBefore = startModules.entries.groupBy({ it.value }, { it.key })
+        val ownPackages = ModulePackages.own(classesBefore, modulePackages)
+        val adoptedSection = ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages))
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -75,6 +81,11 @@ object MoveReport {
             val arcsAfter = moduleArcs(layout, problem, moduleLevel)
             val changed = changes(termsBefore, layout.breakdown())
             val breakdownLine = if (changed.isEmpty()) emptyList() else listOf("", "Breakdown: $changed.")
+            // A package moved whole into a module whose own package it isn't: a rename to follow, its own pull request.
+            val landing = atoms.groupBy { layout.ancestorOf(it, moduleLevel) }
+            val packageLines = ModulePackages.adopted(landing, ownPackages).map { a ->
+                "Package (Q23): `${a.pkg}` lands in ${a.module} (its package `${ownPackages[a.module]}`); rename it to `${a.rename}` in a pull request of its own."
+            }.flatMap { listOf("", it) }
 
             appendLine("| ${i + 1} | ${what(move, atoms)} | ${source(move)} | ${target(move)} | ${number(move.delta)} |")
             val key = Assessments.key(atoms, move.from.values, if (move.created.isEmpty()) move.to else "new")
@@ -87,7 +98,7 @@ object MoveReport {
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
                 (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + alternatives)
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + packageLines + alternatives)
         }
         appendLine()
         appendLine(
@@ -104,11 +115,12 @@ object MoveReport {
             ),
         )
         append(breakdownSection(breakdownBefore, layout.breakdown()))
+        append(adoptedSection)
         appendLine("## Metrics")
         appendLine()
         appendLine("Plain counts, no weights (D070), before and after all the moves above.")
         appendLine()
-        append(Metrics.table(metricsBefore, Metrics.compute(layout, moduleLevel)))
+        append(Metrics.table(metricsBefore, Metrics.compute(layout, moduleLevel, modulePackages)))
         appendLine()
         append(consumerSection(problem, reachedBefore, consumerReach(layout, problem, moduleLevel)))
         append(vendorSection)
