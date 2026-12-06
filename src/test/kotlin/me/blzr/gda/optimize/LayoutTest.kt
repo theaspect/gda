@@ -523,6 +523,22 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a split class per extra module its parts sit in`() {
+        val problem = problem {
+            group("a") { group("pa") { atoms("B", "B#2") } }
+            group("v") { group("pv") { atoms("V") } }
+            edge("B#2", "V")
+        }.copy(splits = ClassSplits(2, mapOf("B" to listOf("B", "B#2"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, classSplitWeight = 500.0))
+
+        assertEquals(0.0, layout.total)
+        assertEquals(500.0, layout.delta(Relocate.atom("B#2", "pv")))
+        layout.apply(Relocate.atom("B#2", "pv"))
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(-500.0, layout.delta(Relocate.atom("B", "pv")))
+    }
+
+    @Test
     fun `leaves a module's test uses out of what its applications drag`() {
         // The application app depends on lib; lib's tests use V in the big module v. At runtime app gets lib only.
         val problem = problem {

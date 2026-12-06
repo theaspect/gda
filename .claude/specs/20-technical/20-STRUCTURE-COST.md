@@ -333,6 +333,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `repositoryMoveWeight` | each class in a module of another repository than its own; repositories as `repository.<name>` (D087) |
   | `copyTieWeight` | each identical copy another repository keeps of a class not in a module it imports (D093) |
   | `missingLibraryWeight` | each library a module needs directly and lacks in any version (D099) |
+  | `classSplitWeight` | each extra module a split class's parts sit in; classes split with `splitClasses` (D101) |
 
   Run settings beside them: `pinEntryPoints`, `applications`, `wraps` (D056), `threads` (D057); tests are read as
   external uses (D058). `consumer.<name> = classes` models a planned extraction for another service (D065): a frozen,

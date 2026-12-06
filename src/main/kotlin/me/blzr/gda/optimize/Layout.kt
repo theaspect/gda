@@ -257,6 +257,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["newModule"] = cost.newModule() * newModules()
         result["repositoryMove"] = cost.repositoryMove() * foreignRepositoryAtoms
         result["copyTie"] = cost.copyTie() * unsatisfiedTies
+        result["classSplit"] = cost.classSplit() * splitScatter
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -335,6 +336,28 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val coChangedWith: Map<String, List<Pair<String, Double>>> = coChanges?.pairs.orEmpty().entries
         .flatMap { (pair, commits) -> listOf(pair.first to (pair.second to commits), pair.second to (pair.first to commits)) }
         .groupBy({ it.first }, { it.second })
+
+    private val splits = problem.splits?.takeIf { cost.classSplit() != 0.0 }
+
+    /** Per part: its class (M1). */
+    private val classOfPart: Map<String, String> = splits?.parts.orEmpty().flatMap { (cls, parts) -> parts.map { it to cls } }.toMap()
+
+    /** Per split class: its parts per group at the splits' level. */
+    private val splitGroups = HashMap<String, HashMap<String, Int>>()
+
+    /** Σ over split classes of the groups their parts sit in beyond the first. */
+    private var splitScatter = 0L
+
+    private fun countSplit(atom: String, sign: Int) {
+        val splits = splits ?: return
+        val cls = classOfPart[atom] ?: return
+        val groups = splitGroups.getOrPut(cls) { HashMap() }
+        splitScatter -= maxOf(0, groups.size - 1)
+        val group = chain(atomGroup.getValue(atom))[splits.level - 1]
+        val count = (groups[group] ?: 0) + sign
+        if (count == 0) groups.remove(group) else groups[group] = count
+        splitScatter += maxOf(0, groups.size - 1)
+    }
 
     private val features = problem.features?.takeIf { cost.featureScatter() != 0.0 }
 
@@ -457,7 +480,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
-        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies
+        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -497,6 +520,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
         atomGroup.keys.forEach { countFeatures(it, +1) }
+        atomGroup.keys.forEach { countSplit(it, +1) }
         if (coChanges != null) coChangeSplit = coChanges.pairs.entries.sumOf { (pair, commits) ->
             if (pair.first !in atomGroup || pair.second !in atomGroup) 0.0
             else if (chain(atomGroup.getValue(pair.first))[coChanges.level - 1] != chain(atomGroup.getValue(pair.second))[coChanges.level - 1]) commits
@@ -567,6 +591,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "new modules" to cost.newModule() * newModules(),
             "repositories" to cost.repositoryMove() * foreignRepositoryAtoms,
             "copy ties" to cost.copyTie() * unsatisfiedTies,
+            "class splits" to cost.classSplit() * splitScatter,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -684,6 +709,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return (fromEdges + fromUses).filter { (from, to) -> from != to }.toSet()
         }
         for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
+        splits?.let { sp ->
+            result += cost.classSplit() * sp.parts.values.sumOf { parts ->
+                maxOf(0, parts.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[sp.level - 1] }.toSet().size - 1).toLong()
+            }
+        }
         features?.let { f ->
             result += cost.featureScatter() * f.tasks.values.sumOf { atoms ->
                 maxOf(0, atoms.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[f.level - 1] }.toSet().size - 1).toLong()
@@ -848,6 +878,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
         moved.forEach { countFeatures(it, -1) }
+        moved.forEach { countSplit(it, -1) }
         countCoChanges(moved, -1)
         moved.forEach { countForbidden(it, -1) }
         moved.forEach { countBeans(it, -1) }
@@ -881,6 +912,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
         moved.forEach { countFeatures(it, +1) }
+        moved.forEach { countSplit(it, +1) }
         countCoChanges(moved, +1)
         moved.forEach { countForbidden(it, +1) }
         moved.forEach { countBeans(it, +1) }

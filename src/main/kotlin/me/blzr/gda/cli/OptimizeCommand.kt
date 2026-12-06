@@ -155,6 +155,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
         }
         val repositoryOf = otherReads.flatMap { (name, other) -> other.projects.map { it.path to name } }.toMap()
+        // M1 (D101): classes doing unrelated things, split into one atom per method group; entry points and frozen code aside.
+        val splits = if (!run.splitClasses) emptyMap() else me.blzr.gda.structure.Cohesion.find(bytecode)
+            .filter { split -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
+            .associate { split -> split.cls to split.groups.map { it.methods.toSet() } }
+            .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -163,7 +168,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
-            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(),
+            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
@@ -246,7 +251,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val sourceOfClass = bytecode.values.flatMap { read -> read.sources.entries }.associate { it.key to it.value }
             val repositorySources = repositoryDirs.mapValues { (_, dir) -> lazy { me.blzr.gda.structure.Copies.sources(dir) } }
             val sourceOf = { atom: String ->
-                sourceOfClass[atom.substringBefore('@')]?.let { key ->
+                sourceOfClass[StructureAdapter.classOf(atom)]?.let { key ->
                     // Another repository's source file is named `<repository>:<path>` (D087).
                     val repository = key.substringBefore(':', "")
                     val files = if (repository.isEmpty()) sourceFiles[key] else repositorySources[repository]?.value?.get(key.substringAfter(':'))
@@ -257,7 +262,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val frozenAtoms = problem.atoms.filterValues { group -> run.freeze.any { group == it || group.startsWith("$it/") } }.keys
             val moduleLocalSection = me.blzr.gda.structure.ModuleLocal.let { k ->
                 k.section(k.find(problem, moduleOf, problem.applications?.entryPoints.orEmpty() + problem.applications?.beans.orEmpty() + frozenAtoms) { atom ->
-                    sourceOfClass[atom.substringBefore('@')]?.let { key ->
+                    sourceOfClass[StructureAdapter.classOf(atom)]?.let { key ->
                         val repository = key.substringBefore(':', "")
                         val files = if (repository.isEmpty()) sourceFiles[key] else repositorySources[repository]?.value?.get(key.substringAfter(':'))
                         files?.firstOrNull()?.let { it.readText() to key.endsWith(".java") }
@@ -282,7 +287,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             reportFile.writeText(
                 MoveReport.build(
                     title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection,
-                    sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
+                    sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
             )

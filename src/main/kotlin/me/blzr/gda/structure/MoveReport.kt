@@ -90,6 +90,16 @@ object MoveReport {
             val breakdownLine = if (changed.isEmpty()) emptyList() else listOf("", "Breakdown: $changed.")
             // A package moved whole into a module whose own package it isn't: a rename to follow, its own pull request.
             val landing = atoms.groupBy { layout.ancestorOf(it, moduleLevel) }.filterKeys { it !in frozenModules && it !in otherRepositories }
+            // A part of a split class (M1): what it takes, and where the rest stays.
+            val splitLines = problem.splits?.let { sp ->
+                atoms.filter { it in sp.members }.mapNotNull { part ->
+                    val cls = StructureAdapter.classOf(part)
+                    val others = sp.parts[cls].orEmpty().filter { it != part && it !in atoms }
+                    if (others.isEmpty()) null
+                    else "Split (M1): `${part.substringAfterLast('.')}` takes ${sp.members[part].orEmpty().joinToString()} of `${cls.substringAfterLast('.')}`; " +
+                        "the rest stays in ${others.map { layout.ancestorOf(it, moduleLevel) }.distinct().joinToString()}: a new class, a pull request of its own."
+                }
+            }.orEmpty().flatMap { listOf("", it) }
             val packageLines = ModulePackages.adopted(landing, ownPackages, vendorWords).map { a ->
                 "Package (Q23): `${a.pkg}` lands in ${a.module} (its package `${ownPackages[a.module]}`); rename it to `${a.rename}` in a pull request of its own."
             }.flatMap { listOf("", it) }
@@ -101,11 +111,11 @@ object MoveReport {
             currentKeys += key
             if (known == null || known.sources != sources) toAssess += i + 1
             val fixes = atoms.sumOf(fixesOf)
-            val lookups = atoms.filter { it.substringBefore('@') in reflective }.sorted()
+            val lookups = atoms.filter { StructureAdapter.classOf(it) in reflective }.sorted()
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
                 (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + packageLines + alternatives)
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + splitLines + packageLines + alternatives)
         }
         appendLine()
         appendLine(

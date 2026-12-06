@@ -58,6 +58,7 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | `entry.annotations`, `entry.supertypes`, `entry.classes` | common framework annotations and handler interfaces | What counts as an entry point. Add your framework's annotations, and your own entry classes by name. |
 | `pinUnplaceable` | true | Pin what bytecode can't place: classes holding only constants (their uses are inlined, so they look unused) and beans nothing refers to directly (injected by interface) (D060). |
 | `pinAnnotations` | none | Classes carrying one of these annotations stay put: a convention the cost can't see, such as entities and repositories living in the domain module (`io.micronaut.data.annotation.MappedEntity`). One line holds a whole kind (Q31). |
+| `splitClasses` | false | Split each class whose methods fall into groups sharing no field and calling each other not at all (the report's *Classes doing unrelated things*) into one atom per group, so a move can take part of a class: "these methods to the vendor's module" (M1, D101). Price it with `classSplitWeight`; entry points and frozen code are never split. |
 
 ## 3. Applications
 
@@ -217,6 +218,7 @@ A8 in the journal).
 | `repositoryMoveWeight` | a class in a module of another repository than its own: a release and a version bump of the published module (D087) | unchecked guess, 1000: ten module dependencies |
 | `copyTieWeight` | each identical copy another repository keeps of a class not in a module it imports (D093): the copy should be deleted and the original published | unchecked guess, 300: three module dependencies |
 | `missingLibraryWeight` | each library a module's classes need directly that its classpath lacks in any version (D099): a dependency to add to its build file, whatever the jar's size (`libraryWeight` prices the size) | unchecked guess, 200: two module dependencies |
+| `classSplitWeight` | each extra module a split class's parts sit in (`splitClasses`, D101): a new class, a pull request of its own | unchecked guess, 600: six module dependencies |
 | `crossingWeight` | each reference crossing a vendor bound | 5: a class core uses heavily stays (it needs an extension point); one barely used moves |
 | `crossingArcWeight` | each (module, vendor) dependency that shouldn't be (D059) | 1500: more than five misplaced classes |
 | `applicationArcWeight` | each dependency on an application | 2000: more than any single move gains |

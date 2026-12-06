@@ -5,6 +5,7 @@ import me.blzr.gda.model.Component
 import me.blzr.gda.model.ProjectInfo
 import me.blzr.gda.optimize.Applications
 import me.blzr.gda.optimize.Changes
+import me.blzr.gda.optimize.ClassSplits
 import me.blzr.gda.optimize.Constraint
 import me.blzr.gda.optimize.Contracts
 import me.blzr.gda.optimize.Edge
@@ -119,6 +120,8 @@ object StructureAdapter {
         copyUses: List<Pair<String, String>> = emptyList(),
         /** Classes carrying one of these annotations stay put (Q31). */
         pinAnnotations: Set<String> = emptySet(),
+        /** Classes to split (M1, D101): each with its method groups, the largest first; one atom per group. */
+        splits: Map<String, List<Set<String>>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -196,18 +199,40 @@ object StructureAdapter {
         val consumerGroups = consumers.keys.associateWith { "$CONSUMER$it" }
         for (id in consumerGroups.values) groups += Group(id, moduleLevel, ROOT)
 
+        // A class split into parts (M1, D101): one atom per method group; its own fields go with the group using them.
+        val partOf = HashMap<Pair<String, String>, String>()
+        val splitParts = HashMap<String, List<String>>()
+        val partMembers = HashMap<String, List<String>>()
+        for ((cls, methodGroups) in splits) {
+            if (cls !in atoms || methodGroups.size < 2) continue
+            val names = methodGroups.indices.map { if (it == 0) cls else "$cls#${it + 1}" }
+            names.drop(1).forEach { atoms[it] = atoms.getValue(cls) }
+            methodGroups.forEachIndexed { i, members -> members.forEach { partOf[cls to it] = names[i] } }
+            for (read in bytecode.values) for (r in read.references) {
+                if (r.fromClass != cls || r.toClass != cls || r.toMember.isEmpty()) continue
+                val part = partOf[cls to r.fromMember] ?: continue
+                partOf.putIfAbsent(cls to r.toMember, part)
+            }
+            splitParts[cls] = names
+            names.forEachIndexed { i, name -> partMembers[name] = methodGroups[i].sorted() }
+        }
+        fun part(atom: String, member: String) = partOf[atom to member] ?: atom
+
         val weights = mutableMapOf<Pair<Member, Member>, Int>()
         for ((project, read) in bytecode) for (reference in read.references) {
             if (skipGenerated && reference.generated) continue
-            val from = resolve(reference.fromClass, project) ?: continue
-            val to = resolve(reference.toClass, project) ?: continue
-            if (from == to || from !in atoms || to !in atoms) continue
+            val fromClass = resolve(reference.fromClass, project) ?: continue
+            val toClass = resolve(reference.toClass, project) ?: continue
+            if (fromClass !in atoms || toClass !in atoms) continue
             // A folded class's members keep its name: `FooKt.helper` becomes `Foo` member `Kt.helper`, `Result.x` in
             // `Service`'s file `Result.x`.
             fun folded(cls: String, atom: String, member: String) =
                 if (cls == atom.substringBefore('@')) member else "${if (cls.endsWith("Kt")) "Kt" else cls.substringAfterLast('.')}.$member"
-            val fromMember = folded(reference.fromClass, from, reference.fromMember)
-            val toMember = folded(reference.toClass, to, reference.toMember)
+            val fromMember = folded(reference.fromClass, fromClass, reference.fromMember)
+            val toMember = folded(reference.toClass, toClass, reference.toMember)
+            val from = part(fromClass, fromMember)
+            val to = part(toClass, toMember)
+            if (from == to) continue
             val key = Member(from, fromMember) to Member(to, toMember)
             weights.merge(key, reference.count, Int::plus)
         }
@@ -278,7 +303,9 @@ object StructureAdapter {
         val annotated = if (pinAnnotations.isEmpty()) emptyList() else bytecode.flatMap { (project, read) ->
             read.annotations.filterValues { names -> names.any { it in pinAnnotations } }.keys.mapNotNull { resolve(it, project) }
         }.filter { it in atoms }
-        val allPinned = pinned.flatMap { atomsByClass[it].orEmpty() }.toSet() + neededByFrozen + entryPinned + unplaceable + annotated
+        val pinnedAtoms = pinned.flatMap { atomsByClass[it].orEmpty() }.toSet() + neededByFrozen + entryPinned + unplaceable + annotated
+        // A pinned class's parts stay with it.
+        val allPinned = pinnedAtoms + pinnedAtoms.flatMap { splitParts[it].orEmpty() }
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.
@@ -290,7 +317,7 @@ object StructureAdapter {
         val labels = if (vendors.isEmpty) null else Labels(
             level = moduleLevel,
             atomLabels = atoms.keys.filter { atoms.getValue(it).substringBefore('/') !in repositoryOf }
-                .associateWith { vendors.ofClass(it.substringBefore('@')) }.filterValues { it.isNotEmpty() },
+                .associateWith { vendors.ofClass(classOf(it)) }.filterValues { it.isNotEmpty() },
             groupLabels = groups.filter { it.level == moduleLevel && it.id !in repositoryOf }.associate { it.id to vendors.ofModule(it.id) },
             allowed = vendors.allowed,
         )
@@ -300,7 +327,7 @@ object StructureAdapter {
             if (skipGenerated && reference.generated) continue
             if (reference.toClass in definedIn) continue
             val library = libraries.classArtifact[reference.toClass] ?: continue
-            val from = resolve(reference.fromClass, project) ?: continue
+            val from = resolve(reference.fromClass, project)?.let { part(it, reference.fromMember) } ?: continue
             atomArtifacts.getOrPut(from) { mutableSetOf() } += library
         }
         // A framework used only through its annotations (`@Command`) is needed all the same (Q30, R044: command-line
@@ -462,6 +489,7 @@ object StructureAdapter {
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
             changeModel, teamModel, coChangeModel, featureModel, repositoryModel,
+            splitParts.takeIf { it.isNotEmpty() }?.let { ClassSplits(moduleLevel, it, partMembers) },
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
@@ -496,6 +524,9 @@ object StructureAdapter {
         "jakarta.inject.Singleton", "javax.inject.Singleton", "io.micronaut.context.annotation.Prototype",
         "io.micronaut.context.annotation.Bean", "io.micronaut.context.annotation.Context", "jakarta.inject.Named",
     )
+
+    /** The class an atom stands for: without its project (`@:p`) or its part (`#2`). */
+    fun classOf(atom: String) = atom.substringBefore('@').substringBefore('#')
 
     /** The package group of [cls] in [project]: the same package name in two projects is two groups. */
     fun packageGroup(project: String, cls: String) = "$project/${cls.substringBeforeLast('.', "<default>")}"
