@@ -15,6 +15,18 @@ claude mcp add gda -- <gda>/build/install/gda/bin/gda.bat mcp --allow <gda>/.cla
 
 On Linux or macOS use `build/install/gda/bin/gda`. `--allow` is required and repeatable.
 
+## Launch options
+
+Three ways to run it (Q78), from the least to the most shared:
+
+| Option | How | Trade-off |
+| --- | --- | --- |
+| (a) Registered by each user | `claude mcp add gda -- <gda>/build/install/gda/bin/gda.bat mcp --allow <runs dir>` (above). Stored in the user's own Claude Code settings. | Nothing private in the repository; each user registers it once, with their own run directories. The default. |
+| (b) In the project's `.mcp.json` | A `gda` entry with the same command, committed, so Claude Code offers it in this repository by itself. | Shared, but the `--allow` path names a private run directory in a public repository; only with a placeholder or an environment variable. |
+| (c) Tools that run no build | Jar analysis (`gda analyze jar`) and the survey as tools too: they read bytecode, sources and git, never a target's build, so they need no `--allow` for a build. | Not built yet: the plan's next step for the server. |
+
+The owner's choice is open; (a) works today.
+
 ## Safety
 
 Analyzing a project runs its build scripts in a Gradle daemon. Every path a tool takes (a configuration, a report,

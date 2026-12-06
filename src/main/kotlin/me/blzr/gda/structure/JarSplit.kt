@@ -164,6 +164,23 @@ object JarSplit {
         return Split(jar, client - async, families.sortedByDescending { f -> size(f.exclusive) }, jar.keys - exclusive - async, closures, async)
     }
 
+    /**
+     * The split as files, one per jar: `core.txt`, `async.txt`, `family-<name>.txt`, each a class file path per line
+     * (`a/b/C.class`), and `families.tsv` (family, operations, the families it depends on): what a packaging step
+     * includes in each jar.
+     */
+    fun writeLists(split: Split, dir: File) {
+        dir.mkdirs()
+        fun write(name: String, classes: Collection<String>) =
+            File(dir, name).writeText(classes.sorted().joinToString("\n", postfix = "\n") { "$it.class" })
+        write("core.txt", split.core)
+        write("async.txt", split.async)
+        for (f in split.families) write("family-${f.name.lowercase()}.txt", f.exclusive)
+        File(dir, "families.tsv").writeText(split.families.joinToString("\n", postfix = "\n") { f ->
+            "${f.name.lowercase()}\t${f.operations.joinToString(",")}\t${f.dependsOn.joinToString(",") { it.lowercase() }}"
+        })
+    }
+
     private fun mb(bytes: Long) = "%.1f MB".format(java.util.Locale.ROOT, bytes / 1_000_000.0)
 
     /**
