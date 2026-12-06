@@ -12,7 +12,7 @@ come last, unnumbered.
 | Q77 | Should the enrichment handler for one vendor's line-of-business list set visibility too, as the handler rule says? It sets priority only | open | the private finding |
 | Q76 | One vendor module has no package of its own (its classes sit in the application's packages): should its moved handlers take a new vendor package? | open | the private finding |
 | — | Alike classes implemented each its own way (statistics classes): find them and propose a standard interface | yes (the owner's direction) | plan F11 |
-| Q75 | Value flow for call chains: an own light interpreter over ASM's core visitor (no new dependency, approximate), or ASM's analysis package (exact, a new dependency)? | the analysis package, done fully; the trust analysis presented, waiting for the yes on the artifacts | plan F10 |
+| Q75 | Value flow for call chains: an own light interpreter over ASM's core visitor (no new dependency, approximate), or ASM's analysis package (exact, a new dependency)? | the analysis package, done fully; approved after the trust analysis (asm-analysis 9.10.1, ALLOWLIST) | D109, plan F10 |
 | — | Telling what a string id holds needs call-chain analysis | yes (the owner's direction) | plan F10 |
 | — | Recommend merging duplicated aliases, carefully: a policy id can be a UUID, a string holding a UUID, or a human-readable code | yes (the owner's direction) | plan F9 (d): one name and one type merge; one name with several types is several concepts, never merged |
 | — | For Kotlin, propose type aliases or value classes for primitives such as strings, which at least visually guard against mixing them up | yes (the owner's direction) | plan F9 |
