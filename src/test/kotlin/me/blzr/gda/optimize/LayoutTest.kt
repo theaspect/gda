@@ -413,6 +413,32 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each application the megabytes of the libraries its closure needs`() {
+        // app1 → shared, app2 → shared. In shared, S uses the 40 MB library big (which needs the 2 MB core), U uses
+        // nothing. app1's own A uses core. Each application carries big and core: 42 MB each, 84 MB in all.
+        // S moved into app1: app2 no longer carries big nor core (42 MB less); app1 keeps both (core through A anyway).
+        val problem = problem {
+            group("app1") { group("p1") { atoms("A") } }
+            group("app2") { group("p2") { atoms("B") } }
+            group("shared") { group("ps") { atoms("S", "U") } }
+            edge("A", "U")
+            edge("B", "U")
+        }.copy(
+            applications = Applications(2, setOf("app1", "app2"), libraryBytes = mapOf("g:big" to 40_000_000L, "g:core" to 2_000_000L)),
+            libraries = Libraries(2, atomArtifacts = mapOf("S" to setOf("g:big"), "A" to setOf("g:core")), size = emptyMap(), dependsOn = mapOf("g:big" to setOf("g:core"))),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            libraryMBWeight = 1.0))
+
+        assertEquals(84.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+        assertEquals(-42.0, layout.delta(Relocate.atom("S", "p1")), 1e-9)
+        layout.apply(Relocate.atom("S", "p1"))
+        assertEquals(42.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+    }
+
+    @Test
     fun `offers a vendor package its vendor's module as a target, ties or not`() {
         // core module m1 holds vendor-labelled x.v.A, x.v.B (one package) used by core's C; the vendor's module v
         // holds nothing they touch.

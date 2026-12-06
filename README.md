@@ -132,6 +132,7 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
   pairs, duplicates across repositories), alike classes and role interfaces.
 - **External libraries per application:** extracted MB on each application's runtime classpath, the libraries its
   code doesn't need with proposals, and slimming candidates for large ones.
+- **Thin module dependencies:** declared dependencies held by one or two members of one class, cheap to cut.
 - **Classpath clashes:** classes two jars of an application's runtime classpath hold, differing copies first.
 - **DSL candidates:** libraries driven by hand (idioms, wrappers) and mirrored export/import stacks; **repeated test
   setup**; **vendor module trees**.

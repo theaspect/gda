@@ -126,6 +126,12 @@ data class Applications(
      * context for nothing (D085). One the application's own code reaches is its own business.
      */
     val beans: Set<String> = emptySet(),
+    /**
+     * Each external library's extracted bytes, by the library ids of [Problem.libraries] (L2): an application carries
+     * every library some atom of its closure needs, and pays for its megabytes, so moving a library's one user out of a
+     * shared module saves them on every application that didn't need it (R070).
+     */
+    val libraryBytes: Map<String, Long> = emptyMap(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }

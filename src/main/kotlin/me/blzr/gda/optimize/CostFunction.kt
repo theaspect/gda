@@ -61,6 +61,9 @@ interface CostFunction {
     /** Per bean an application drags onto its classpath, on top of [dragged] ([Applications.beans]). */
     fun draggedBean(): Double = 0.0
 
+    /** Per megabyte of external libraries on an application's classpath, each library once per application (L2). */
+    fun libraryMB(): Double = 0.0
+
     /** Per vendor atom in a group labelled with another vendor, on top of [misplaced]. */
     fun foreignVendor(): Double = 0.0
 
@@ -168,6 +171,8 @@ data class StructureCost(
     val splitScopeWeight: Double = 0.0,
     /** Per bean an application drags in, on top of `draggedWeight`: it joins the application's context (D085). */
     val draggedBeanWeight: Double = 0.0,
+    /** Per megabyte (extracted) of external libraries an application's closure needs, each library once (L2). */
+    val libraryMBWeight: Double = 0.0,
     /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
     val consumerApplicationWeight: Double = 0.0,
     /** Per class a planned consumer reaches in an existing module it doesn't take (D068). */
@@ -228,6 +233,8 @@ data class StructureCost(
     override fun splitScope() = splitScopeWeight
 
     override fun draggedBean() = draggedBeanWeight
+
+    override fun libraryMB() = libraryMBWeight
 
     override fun consumerApplication() = consumerApplicationWeight
 
