@@ -59,6 +59,7 @@ class RunConfigTest {
         splitVendors = true,
         splitInterfaces = true,
         extractContracts = true,
+        guarded = listOf("*WriteApi"),
         modulePackages = mapOf(":shared" to "com.example.shared", ":app:web" to "com.example.web"),
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,

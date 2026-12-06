@@ -4,7 +4,8 @@ package me.blzr.gda.structure
  * Depending on an interface instead of a class (Q65, the owner): a class referring to a concrete class whose members
  * it uses are all declared by one of that class's interfaces (Kotlin's hierarchies of small interfaces, its stand-in
  * for sum types) could take the interface instead, a small change. When every reference of one module to another
- * can be narrowed so, to interfaces outside that module, the module dependency goes: a cascade.
+ * can be narrowed so, to interfaces outside that module, the module dependency goes: a cascade. A sub-interface
+ * narrows to an ancestor the same way.
  */
 object NarrowTypes {
     /** [user] could refer to [iface] instead of [concrete]: it uses [used] only. */
@@ -26,7 +27,9 @@ object NarrowTypes {
             while (queue.isNotEmpty()) { val next = queue.removeFirst(); if (seen.add(next)) queue += supers[next].orEmpty() }
             return seen
         }
-        return references.filter { it.kind != ReferenceKind.INHERIT && it.fromClass != it.toClass && it.toClass in build && it.toClass !in interfaces }
+        // The referenced type may be an interface too: a sub-interface narrows to the ancestor declaring what is used
+        // (a writing API used only to read, D107).
+        return references.filter { it.kind != ReferenceKind.INHERIT && it.fromClass != it.toClass && it.toClass in build }
             .groupBy({ it.fromClass to it.toClass }, { it.toMember })
             .mapNotNull { (pair, names) ->
                 val (user, concrete) = pair
@@ -61,7 +64,7 @@ object NarrowTypes {
         appendLine("## Depend on an interface")
         appendLine()
         appendLine(
-            "Classes referring to a concrete class whose members they use are all declared by one of its interfaces (Q65): " +
+            "Classes referring to a class (or a sub-interface) whose members they use are all declared by one of its interfaces (Q65): " +
                 "take the interface instead. ${narrowings.size} such references; ${removals.size} module dependencies go when " +
                 "all of one module's references to another are narrowed so (fewest changes first).",
         )
@@ -74,7 +77,7 @@ object NarrowTypes {
             }
             appendLine()
         }
-        appendLine("| User | Concrete class | Interface | Members used |")
+        appendLine("| User | Refers to | Interface | Members used |")
         appendLine("| --- | --- | --- | --- |")
         for (n in narrowings.sortedBy { it.used.size }.take(limit)) {
             appendLine("| `${n.user.substringAfterLast('.')}` | `${n.concrete.substringAfterLast('.')}` | `${n.iface.substringAfterLast('.')}` | ${n.used.sorted().joinToString()} |")

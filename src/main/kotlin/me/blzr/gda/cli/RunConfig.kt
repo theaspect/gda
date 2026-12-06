@@ -48,6 +48,8 @@ data class RunConfig(
     val splitInterfaces: Boolean = false,
     /** Extract contracts so a vendor part or class can leave the core with the dependency inverted (M2, D106). */
     val extractContracts: Boolean = false,
+    /** Types split apart for security, such as a writing API beside its read API (D107): never split; holders reported. */
+    val guarded: List<String> = emptyList(),
     /** API modules (Q43); empty: those whose path ends with `-api`. */
     val apiModules: List<String> = emptyList(),
     /** How many days of git history weigh how often classes change (D044); 0: no history. */
@@ -118,6 +120,7 @@ data class RunConfig(
         add("splitVendors = $splitVendors")
         add("splitInterfaces = $splitInterfaces")
         add("extractContracts = $extractContracts")
+        add("guarded = ${guarded.joinToString(",")}")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
@@ -204,7 +207,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -246,6 +249,7 @@ data class RunConfig(
                 splitVendors = text("splitVendors")?.toBooleanStrict() ?: false,
                 splitInterfaces = text("splitInterfaces")?.toBooleanStrict() ?: false,
                 extractContracts = text("extractContracts")?.toBooleanStrict() ?: false,
+                guarded = list(text("guarded")),
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
