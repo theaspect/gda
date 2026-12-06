@@ -139,7 +139,7 @@ object MoveReport {
                 after.parts.keys.joinToString("") { part ->
                     ((after.parts[part] ?: 0.0) - (before.parts[part] ?: 0.0)).let { if (kotlin.math.abs(it) < 0.05) "" else ", $part ${signed(it)}" }
                 } +
-                (after.labels - before.labels).let { if (it == 0.0) "" else ", vendor bounds ${signed(it)}" } +
+                (after.labels - before.labels).let { if (it == 0.0) "" else ", vendor and contract bounds ${signed(it)}" } +
                 (after.libraries - before.libraries).let { if (it == 0.0) "" else ", libraries ${signed(it)}" } +
                 (after.edge - before.edge).let { if (it == 0.0) "" else ", edges ${signed(it)}" } + ".",
         )

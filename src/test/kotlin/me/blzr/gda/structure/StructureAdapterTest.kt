@@ -204,6 +204,8 @@ class StructureAdapterTest {
         ).problem.labels!!
         assertFalse("o.Api" in labelled.atomLabels)
         assertFalse("other:api" in labelled.groupLabels)
+        // Nor is its `-api` module a contract module: the default is the target's naming.
+        assertEquals(null, problem.contracts)
     }
 
     @Test
