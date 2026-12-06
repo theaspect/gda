@@ -9,8 +9,8 @@ come last, unnumbered.
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
 | — | Job parameter classes, many, repeat alike parameters, though an interface exists | yes (the owner's direction) | plan F11 widened: role interfaces from the shared members, derivable serialization |
-| Q77 | Should the enrichment handler for one vendor's line-of-business list set visibility too, as the handler rule says? It sets priority only | open | the private finding |
-| Q76 | One vendor module has no package of its own (its classes sit in the application's packages): should its moved handlers take a new vendor package? | open | the private finding |
+| Q77 | Should the enrichment handler for one vendor's line-of-business list set visibility too, as the handler rule says? It sets priority only | probably a gap, or the file is a partial one where visibility means nothing; analyze deeper. Analyzed: the list it writes is a standalone record source shown to users (only the report it reads from is partial), and the same flow hides companies missing from that report, so a gap | a private finding (follow-up) |
+| Q76 | One vendor module has no package of its own (its classes sit in the application's packages): should its moved handlers take a new vendor package? | yes; the owner's idea: one large vendor module with a nested module per function | the private finding; plan F12 |
 | — | Alike classes implemented each its own way (statistics classes): find them and propose a standard interface | yes (the owner's direction) | plan F11 |
 | Q75 | Value flow for call chains: an own light interpreter over ASM's core visitor (no new dependency, approximate), or ASM's analysis package (exact, a new dependency)? | the analysis package, done fully; approved after the trust analysis (asm-analysis 9.10.1, ALLOWLIST) | D109, plan F10 |
 | — | Telling what a string id holds needs call-chain analysis | yes (the owner's direction) | plan F10 |
@@ -104,20 +104,20 @@ come last, unnumbered.
 | — | Applications as leaves nothing depends on; do they cover the api modules? | yes for applications; api modules merging with other libraries is open (Q42) | D053 |
 | — | Weigh libraries by how many a module would have to add? | yes, by size; "half of Spring is not a small dependency" | D046, D052 |
 | — | The repository will be published: keep the target project out of it | rewrite the history, anonymize the journal | CLAUDE.md "Public Repository" |
-| Q42 | Should api modules hold only contracts (interfaces, DTOs), priced when anything else enters or a contract leaves? | only if API modules are detected reliably (name, share of interfaces and DTOs, consumers being other applications) | open |
+| Q42 | Should api modules hold only contracts (interfaces, DTOs), priced when anything else enters or a contract leaves? | only if API modules are detected reliably (name, share of interfaces and DTOs, consumers being other applications); closed 2026-12-06: built by name (`-api`) or list | D061, `apiModules`; contracts D106 |
 | Q41 | Is `:svc-lambda` the Lambda packaging of `:svc`, so its depending on all of `:svc` is intended? | yes: the same service in another runtime (an agent confirmed from the target's history: one runtime per Gradle project) | D056 |
 | Q40 | Can the search run in parallel, to be faster? | yes, later; done when the search reached 10–15 s a step | D057 |
 | Q39 | Model build capabilities: a class needing a kapt processor only where the module has it? | yes, priced by how many libraries the module would need, weighted by their size | D046 |
 | — | Vendor bounds: a ban or a weight? (asked again by my mistake: I had built a ban) | a large weight, no bans | `misplacedWeight`, `crossingWeight` |
 | — | Renames (nearly a whole module to a new one)? | most should stay; once most moved, swap if dependencies allow | the swap in `ClusterMoves` |
 | — | Analyze only svc's closure? | add the other modules: there aren't many | R006: the whole build |
-| Q38 | Dead code: list unreachable classes in the report for review first, then a rewarded `Delete` move? | open | 20-STRUCTURE-COST "Ideas" |
-| Q37 | Entry points: by annotations (`@Controller`, `@Scheduled`, `@EventListener`, Lambda handlers, `main`) plus an explicit list? | open (the user: "top-level classes that are entry points are needed") | 20-STRUCTURE-COST "Ideas" |
+| Q38 | Dead code: list unreachable classes in the report for review first, then a rewarded `Delete` move? | the list first (closed 2026-12-06): built; no `Delete` move, deletions go to findings after review | `DeadCode`, the dead-code report section |
+| Q37 | Entry points: by annotations (`@Controller`, `@Scheduled`, `@EventListener`, Lambda handlers, `main`) plus an explicit list? | yes (the user: "top-level classes that are entry points are needed"; closed 2026-12-06) | D053, `EntryPoints`, the `entry.*` keys |
 | Q36 | Vendor ↔ vendor: a ban or a large penalty? | a penalty | 20-STRUCTURE-COST "Ideas" |
 | Q35 | VendorD, VendorE, VendorF, VendorC, CompanyB: vendors or core? | vendors (stubs or future extensions); VendorC is CompanyA, VendorA → VendorC allowed; CompanyB develops VendorB and VendorE | `runs/R003` |
 | Q34 | Mark vendors by keywords in the run configuration? | yes, with explicit per-class overrides | `Vendors`, `vendor.*` keys |
 | Q33 | How to mark vendor (VendorA, VendorB) modules and classes, and penalize vendor code in core and core depending on vendors? | to design | 20-STRUCTURE-COST "Ideas" |
-| Q32 | Run R002 (R001 with the sibling project's classes in the shared library pinned) next? | open | |
+| Q32 | Run R002 (R001 with the sibling project's classes in the shared library pinned) next? | superseded (closed 2026-12-06, the owner left it to me): its configuration was written; later runs model the sibling as a consumer and a repository instead | R003 onwards, D065, D087 |
 | Q31 | A `Duplicate` move (copy a class where the dependency is incidental, as DTOs)? | yes | D045 |
 | Q30 | A rebuild-cost term (git change frequency × dependent modules)? | yes, from a separate history analyzer giving weights | D044 |
 | Q29 | How to treat `*-api` modules: freeze, or only forbid moving classes out? | partly covered by applications (no contract moved into an application), but unfrozen api modules were hollowed into other libraries in R011–R014: frozen again until they can be detected and priced (Q42) | runs freeze them |
