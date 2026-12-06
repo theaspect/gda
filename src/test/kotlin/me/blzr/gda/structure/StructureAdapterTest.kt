@@ -216,11 +216,16 @@ class StructureAdapterTest {
             ":app" to Bytecode(setOf("b.Provider"), listOf(ref("b.Provider", "a.Greeter"), ref("b.Provider", "a.Store"))),
         )
         val projects = listOf(me.blzr.gda.model.ProjectInfo(":lib", emptyList(), emptyMap()), me.blzr.gda.model.ProjectInfo(":app", emptyList(), emptyMap()))
-        val problem = StructureAdapter.problem(projects, code, Depth.MODULE, emptySet()).problem
+        val problem = StructureAdapter.problem(projects, code, Depth.MODULE, emptySet(), dependsOn = mapOf(":app" to setOf(":lib"))).problem
+        // An implementation outside the injecting module's dependencies is inversion of control: no tie.
+        val inverted = StructureAdapter.problem(projects, code, Depth.MODULE, emptySet()).problem
+        assertFalse(inverted.externalUses.any { it.atom == "a.EnglishGreeter" })
 
-        assertTrue(Edge(Member("b.Provider"), Member("a.EnglishGreeter")) in problem.edges)
+        // A use from the injecting module, not an edge: no module cycle at runtime ties.
+        assertTrue(ExternalUse(":app", "a.EnglishGreeter") in problem.externalUses)
+        assertFalse(problem.edges.any { it.to.atom == "a.EnglishGreeter" && it.from.atom == "b.Provider" })
         // Two implementations: the container picks one by configuration, so neither is tied.
-        assertFalse(problem.edges.any { it.from.atom == "b.Provider" && it.to.atom in setOf("a.Disk", "a.Memory") })
+        assertFalse(problem.externalUses.any { it.atom in setOf("a.Disk", "a.Memory") })
     }
 
     private fun structure(depth: Depth, frozen: Set<String> = emptySet()): Structure {
