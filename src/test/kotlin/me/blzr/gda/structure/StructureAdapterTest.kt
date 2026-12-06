@@ -197,6 +197,13 @@ class StructureAdapterTest {
         assertEquals(setOf(":app", "other:api"), apps.groups)
         assertEquals(setOf(":lib", "other:api", "other:dom"), apps.consumerModules["other:api"])
         assertEquals(mapOf("o.Api" to "other", "a.Same@other:dom" to "other"), problem.repositories!!.home)
+        // Vendor rules are the target's own: the other repository's classes and modules get no labels.
+        val labelled = StructureAdapter.problem(
+            projects, code, Depth.MODULE, emptySet(), vendors = Vendors(sortedMapOf("acme" to listOf("api"))),
+            repositoryOf = mapOf("other:api" to "other", "other:dom" to "other"),
+        ).problem.labels!!
+        assertFalse("o.Api" in labelled.atomLabels)
+        assertFalse("other:api" in labelled.groupLabels)
     }
 
     @Test

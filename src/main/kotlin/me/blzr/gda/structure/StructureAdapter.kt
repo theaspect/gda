@@ -167,9 +167,12 @@ object StructureAdapter {
             if (owners.size == 1) return cls
             // A copy in the referring project's own repository wins over the other repository's original (D087).
             val near = dependsOn[project].orEmpty()
+            // Another repository's copy only through the project's dependencies (its imports): R043 resolved a sibling's
+            // class to the target's copy in a module the sibling doesn't import.
             val owner = owners.firstOrNull { it == project }
                 ?: owners.firstOrNull { it in near && repositoryOf[it] == repositoryOf[project] }
-                ?: owners.firstOrNull { it in near } ?: owners.first()
+                ?: owners.firstOrNull { it in near }
+                ?: owners.firstOrNull { repositoryOf[it] == repositoryOf[project] } ?: owners.first()
             return "$cls@$owner"
         }
 
@@ -272,10 +275,13 @@ object StructureAdapter {
             if (frozen.isNotEmpty() || consumerGroups.isNotEmpty()) add(Constraint.Frozen(frozen + consumerGroups.values))
             if (allPinned.isNotEmpty()) add(Constraint.Pinned(allPinned))
         }
+        // Vendor rules are the target's: another repository's classes and modules carry no labels (R043: the sibling has
+        // no vendor modules, so its vendor classes were all misplaced and pushed into new modules).
         val labels = if (vendors.isEmpty) null else Labels(
             level = moduleLevel,
-            atomLabels = atoms.keys.associateWith { vendors.ofClass(it.substringBefore('@')) }.filterValues { it.isNotEmpty() },
-            groupLabels = groups.filter { it.level == moduleLevel }.associate { it.id to vendors.ofModule(it.id) },
+            atomLabels = atoms.keys.filter { atoms.getValue(it).substringBefore('/') !in repositoryOf }
+                .associateWith { vendors.ofClass(it.substringBefore('@')) }.filterValues { it.isNotEmpty() },
+            groupLabels = groups.filter { it.level == moduleLevel && it.id !in repositoryOf }.associate { it.id to vendors.ofModule(it.id) },
             allowed = vendors.allowed,
         )
         // The libraries each class needs: the jars holding the external classes it refers to (D046).
