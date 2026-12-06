@@ -65,6 +65,7 @@ object MoveReport {
         val currentKeys = mutableSetOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
         val startModules = problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) }
+        val startArcs = moduleArcs(layout, problem, moduleLevel)
         val vendorWords = vendors.keywords.values.flatten().toSet()
         val metricsBefore = Metrics.compute(layout, moduleLevel, modulePackages, packageDepth, vendorWords)
         val breakdownBefore = layout.breakdown()
@@ -111,7 +112,9 @@ object MoveReport {
                 "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(assessments, currentKeys)}",
         )
         appendLine()
-        append(netSection(netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })))
+        val net = netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })
+        append(netSection(net))
+        append(graphSection(net, startArcs, problem.repositories?.groupRepository.orEmpty()))
         append(
             Assessments.droppedSection(
                 assessments, currentKeys,
@@ -328,6 +331,39 @@ object MoveReport {
             .groupBy({ it.value to end.getValue(it.key) }, { it.key })
             .map { (pair, atoms) -> Triple(pair.first, pair.second, atoms.sorted()) }
             .sortedWith(compareBy({ -it.third.size }, { it.first }, { it.second }))
+
+    /**
+     * The net moves drawn on the module graph (Q26): the modules they touch, grouped by repository, their dependencies
+     * at the start (solid, with the reference count), and each net move as a dashed arrow with its class count.
+     */
+    fun graphSection(net: List<Triple<String, String, List<String>>>, arcs: Map<Pair<String, String>, Int>, repositoryOf: Map<String, String>): String = buildString {
+        if (net.isEmpty()) return ""
+        val modules = net.flatMap { listOf(it.first, it.second) }.distinct().sorted()
+        val id = modules.withIndex().associate { (i, m) -> m to "m$i" }
+        appendLine("## Moves on the module graph")
+        appendLine()
+        appendLine("The modules the net moves touch: solid arrows are their dependencies at the start (references), dashed ones the moves (classes).")
+        appendLine()
+        appendLine("```mermaid")
+        appendLine("flowchart TB")
+        for ((repository, members) in modules.groupBy { repositoryOf[it].orEmpty() }.toSortedMap()) {
+            val nodes = members.map { "${id.getValue(it)}[\"$it\"]" }
+            if (repository.isEmpty()) nodes.forEach { appendLine("  $it") }
+            else {
+                appendLine("  subgraph ${repository.filter { it.isLetterOrDigit() }}_repo[\"repository $repository\"]")
+                nodes.forEach { appendLine("    $it") }
+                appendLine("  end")
+            }
+        }
+        for ((pair, weight) in arcs.entries.sortedBy { "${it.key.first} ${it.key.second}" }) {
+            val from = id[pair.first] ?: continue
+            val to = id[pair.second] ?: continue
+            appendLine("  $from -->|$weight| $to")
+        }
+        for ((from, to, atoms) in net) appendLine("  ${id.getValue(from)} -.->|\"${atoms.size} classes\"| ${id.getValue(to)}")
+        appendLine("```")
+        appendLine()
+    }
 
     private fun netSection(net: List<Triple<String, String, List<String>>>): String = buildString {
         if (net.isEmpty()) return ""
