@@ -47,6 +47,32 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## P3, S010: the second generated client; the survey finds both (2026-12-06)
+
+**Setup.** P3: the same audit move as P2 on the target's second generated client, by an agent in the target's
+context, in its own detached worktree (a pull request of its own). S010: the survey's new section on hand-edited
+generated code (Q24, expected M / high) on the target's main checkout.
+
+**Facts.**
+
+- P3: 14 files changed (+97 / −189) plus 3 new; the build of the module and its 20 dependents passes; tests of the
+  16 with tests 2 087 → 2 089 (two new), failures 0 → 0. No generated file imports the audit loggers any more. No
+  code shared with the first client: the only modules both use lack the HTTP library (a small registry could move
+  to a shared module once both are merged). Two writing methods were already broken before (a field the guard
+  needs never set), unchanged. Behaviour differences to review: the same as P2, plus the call log now written
+  before the change log.
+- S010: the survey finds exactly the two clients: the first with 10 regenerations, 66 small commits editing 173
+  generated files, the audit's three packages imported into 28, 27 and 21 generated files; the second with 3
+  regenerations, 24 small commits, the same three packages in 9, 8 and 8 files. Two other generated modules show
+  a few hand edits and no imports. The hand count for the private finding was 65 commits and 181 files (a
+  different day's window and file set).
+
+**Conclusions.**
+
+- Q24 actual M / high: the survey surfaces the owner's idea on its own; the two clients it points at are the two the
+  agents fixed. The structure metrics can't see this improvement; the survey's section can (rerun on the patched
+  worktrees: the imports column empties).
+
 ## R044 assessed: 23 Agree, 12 Partly, 5 Disagree of 40 (2026-12-06)
 
 **Setup.** An agent with both repositories' context judged R044's three new moves.
