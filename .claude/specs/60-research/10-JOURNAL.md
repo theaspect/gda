@@ -22,6 +22,23 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R068–R069: mirrored export and import classes (2026-12-06)
+
+**Setup.** R058's configuration, no moves; F8 counting the library's wrappers toward mirrored pairs (R068), then
+pairing export and import classes by name across the target (R069).
+
+**Facts.**
+
+- R068: with wrapper calls counted, 31 more classes work with the spreadsheet library; only one export/import pair
+  reaches 20 calls on both sides.
+- R069: 19 stems pair export and import classes by name, 120 classes; 11 stems have all four roles (API, controller,
+  job parameters, service) on both sides.
+
+**Conclusions.**
+
+- The mirrored code is a stack per report, not a pair of services: the DSL candidate is a report declaration that
+  drives both sides (a private finding), which the library's call counts alone didn't show.
+
 ## J001: splitting an SDK's service jar (2026-12-06)
 
 **Setup.** `gda analyze jar` (D119) on a public cloud SDK's machine-learning service jar, version 2.44.10, the one the
