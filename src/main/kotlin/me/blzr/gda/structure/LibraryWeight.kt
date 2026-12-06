@@ -46,7 +46,11 @@ object LibraryWeight {
     }
 
     /** A library some applications carry without needing it, the classes using it, and the bytes each would save. */
-    data class Proposal(val library: String, val bytes: Long, val apps: Map<String, Long>, val users: Map<String, Set<String>>)
+    data class Proposal(
+        val library: String, val bytes: Long, val apps: Map<String, Long>, val users: Map<String, Set<String>>,
+        /** A needed library whose own bytecode refers to this one (an optional dependency it loads on some path). */
+        val referredBy: String? = null,
+    )
 
     data class Result(val apps: List<App>, val proposals: List<Proposal>, val files: Map<String, File>)
 
@@ -124,7 +128,57 @@ object LibraryWeight {
             Proposal(lib, apps.firstNotNullOfOrNull { it.runtime[lib] } ?: 0L, perApp, users)
         }.filter { it.apps.values.sum() > 0 }
             .sortedWith(compareByDescending<Proposal> { it.apps.values.sum() }.thenBy { it.library })
-        return Result(apps, list, files)
+        // R072: the storage client builds its native-library variant on one path, so that library is needed wherever the
+        // path runs, though no class of the build names it. The bytecode of needed libraries is searched for the top ones.
+        // Among what the applications carrying it unneeded do need: another application's needs are no reason.
+        val checked = list.take(REFERRED_CHECKS).map { p ->
+            val needed = apps.filter { it.path in p.apps }.flatMapTo(HashSet()) { it.needs }
+            p.copy(referredBy = referredBy(p.library, needed - p.library, files))
+        }
+        return Result(apps, checked + list.drop(REFERRED_CHECKS), files)
+    }
+
+    const val REFERRED_CHECKS = 15
+
+    /** A library among [candidates] whose class files name [library]'s root package (its classes' common first segments). */
+    fun referredBy(library: String, candidates: Set<String>, files: Map<String, File>): String? {
+        val file = files[library] ?: return null
+        val root = rootPackage(file) ?: return null
+        val pattern = root.toByteArray()
+        for (other in candidates.sorted()) {
+            val jar = files[other] ?: continue
+            if (contains(jar, pattern)) return other
+        }
+        return null
+    }
+
+    /** The package all of a jar's classes share, at least three segments deep (`software/amazon/awssdk/crt/`). */
+    private fun rootPackage(file: File): String? = try {
+        ZipFile(file).use { zip ->
+            val packages = zip.entries().asSequence().filter { it.name.endsWith(".class") && !it.name.startsWith("META-INF") }
+                .map { it.name.substringBeforeLast('/', "") }.filter { it.count { c -> c == '/' } >= 2 }.toSet()
+            if (packages.isEmpty()) return null
+            // Segment by segment: a string prefix would cut `sagemaker` and `sagemakerruntime` to `sagemaker` (R073).
+            val segments = packages.map { it.split('/') }.reduce { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }
+            if (segments.size < 3) null else segments.joinToString("/") + "/"
+        }
+    } catch (_: Exception) { null }
+
+    private fun contains(jar: File, pattern: ByteArray): Boolean = try {
+        ZipFile(jar).use { zip ->
+            zip.entries().asSequence().filter { it.name.endsWith(".class") }.any { e ->
+                val bytes = zip.getInputStream(e).use { it.readBytes() }
+                indexOf(bytes, pattern) >= 0
+            }
+        }
+    } catch (_: Exception) { false }
+
+    private fun indexOf(data: ByteArray, pattern: ByteArray): Int {
+        outer@ for (i in 0..data.size - pattern.size) {
+            for (j in pattern.indices) if (data[i + j] != pattern[j]) continue@outer
+            return i
+        }
+        return -1
     }
 
     /** The modules an application packages: itself and every project it depends on, transitively. */
@@ -214,6 +268,7 @@ object LibraryWeight {
                     "$m: " + cs.take(3).joinToString { "`${it.substringAfterLast('.')}`" } + if (cs.size > 3) ", ${cs.size - 3} more" else ""
                 }
                 val proposal = when {
+                    p.referredBy != null -> "`${p.referredBy}`, which the applications need, refers to it: needed where that library loads it (an optional dependency); check the code path before moving anything"
                     p.users.isEmpty() -> "no class refers to it: check whether it is runtime-only (a driver, a backend, a service provider); if not, remove the declaration"
                     else -> "move its users into a module only their applications take ([Move Class](https://refactoring.com/catalog/moveFunction.html))"
                 }
