@@ -297,6 +297,12 @@ object StructureAdapter {
             val from = resolve(reference.fromClass, project) ?: continue
             atomArtifacts.getOrPut(from) { mutableSetOf() } += library
         }
+        // A framework used only through its annotations (`@Command`) is needed all the same (Q30, R044: command-line
+        // subcommands moved into a library without the framework, the library term saying nothing).
+        for ((project, read) in bytecode) for ((cls, names) in read.annotations) {
+            val from = resolve(cls, project) ?: continue
+            for (name in names) libraries.classArtifact[name]?.let { atomArtifacts.getOrPut(from) { mutableSetOf() } += it }
+        }
         val atomProcessors = bytecode.flatMap { (project, read) ->
             read.annotations.mapNotNull { (cls, names) ->
                 val atom = resolve(cls, project) ?: return@mapNotNull null
