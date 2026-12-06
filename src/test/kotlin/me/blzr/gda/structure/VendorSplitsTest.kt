@@ -63,6 +63,27 @@ class VendorSplitsTest {
     }
 
     @Test
+    fun `gives an interface no contract, and labels no contract with a vendor`() {
+        val withCaller = mapOf(
+            ":core" to Bytecode(
+                setOf("c.Export", "c.Pipeline", "acme.Api"),
+                code.getValue(":core").references + Reference("c.Pipeline", "run", "c.Export", "acmeRows", ReferenceKind.CALL) +
+                    Reference("c.Pipeline", "run", "acme.Api", "fetch", ReferenceKind.CALL),
+                shapes = mapOf("acme.Api" to setOf("interface")),
+            ),
+        )
+        val split = VendorSplits.find(withCaller, vendorOf).getValue("c.Export")
+        val problem = StructureAdapter.problem(
+            listOf(me.blzr.gda.model.ProjectInfo(":core", emptyList(), emptyMap())), withCaller, Depth.MODULE, emptySet(),
+            vendors = Vendors(sortedMapOf("acme" to listOf("acme"), "zeta" to listOf("zeta"))),
+            splits = mapOf("c.Export" to split.groups), splitVendors = mapOf("c.Export" to split.vendors), contracts = true,
+        ).problem
+
+        assertTrue(problem.edges.none { it.to.atom == "acme.Api^" })
+        assertTrue(problem.labels!!.atomLabels.keys.none { it.endsWith("^") })
+    }
+
+    @Test
     fun `labels a vendor's part with its vendor`() {
         val split = VendorSplits.find(code, vendorOf).getValue("c.Export")
         val problem = StructureAdapter.problem(

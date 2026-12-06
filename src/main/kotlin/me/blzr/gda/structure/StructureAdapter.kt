@@ -233,9 +233,17 @@ object StructureAdapter {
         val contractOf = HashMap<String, String>()
         val contractCallers = HashMap<String, MutableSet<String>>()
         fun isCoreCaller(atom: String) = atom !in partVendor && vendors.ofClass(classOf(atom)).isEmpty()
+        // R057: an interface, an enum or a data class is a contract already, and an API module holds contracts only;
+        // giving those a contract moved bare contracts of HTTP interfaces around.
+        val apiModuleIds = apiModules ?: projects.map { it.path }.filter { it.endsWith("-api") && it !in repositoryOf }.toSet()
+        val contractShaped = bytecode.values.flatMapTo(HashSet()) { read ->
+            read.shapes.filterValues { it.any { kind -> kind in CONTRACT_SHAPES } }.keys +
+                read.annotations.filterValues { names -> names.any { it in CONTRACT_ANNOTATIONS } }.keys
+        }
+        fun inModules(atom: String, modules: Collection<String>) = atoms.getValue(atom).let { g -> modules.any { g == it || g.startsWith("$it/") } }
         fun contractTarget(atom: String): Boolean {
             if (!contracts || atom.endsWith("^")) return false
-            if (frozenModules.any { atoms.getValue(atom).let { g -> g == it || g.startsWith("$it/") } }) return false
+            if (classOf(atom) in contractShaped || inModules(atom, frozenModules) || inModules(atom, apiModuleIds)) return false
             return atom in partVendor || vendors.ofClass(classOf(atom)).isNotEmpty()
         }
         fun contract(atom: String): String = contractOf.getOrPut(atom) {
@@ -356,7 +364,9 @@ object StructureAdapter {
         val labels = if (vendors.isEmpty) null else Labels(
             level = moduleLevel,
             atomLabels = atoms.keys.filter { atoms.getValue(it).substringBefore('/') !in repositoryOf }
-                .associateWith { atom -> partVendor[atom]?.let { setOf(it) } ?: vendors.ofClass(classOf(atom)) }.filterValues { it.isNotEmpty() },
+                // A contract part is the core's (R057: labelled with its class's vendor, it was misplaced in the core).
+                .associateWith { atom -> if (atom.endsWith("^")) emptySet() else partVendor[atom]?.let { setOf(it) } ?: vendors.ofClass(classOf(atom)) }
+                .filterValues { it.isNotEmpty() },
             groupLabels = groups.filter { it.level == moduleLevel && it.id !in repositoryOf }.associate { it.id to vendors.ofModule(it.id) },
             allowed = vendors.allowed,
         )

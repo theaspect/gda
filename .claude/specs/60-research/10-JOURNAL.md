@@ -47,6 +47,27 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R057: contracts extracted (2026-12-06)
+
+**Setup.** R056 with `extractContracts = true` (M2, D106).
+
+**Facts.**
+
+- Start 312 370 against R056's 188 301; end 200 731 in 40 moves, 9 minutes. Of the start's terms, *misplaced* rose
+  from 193 200 to 255 600 and *contract* from 22 000 to 78 000.
+- One real split move: a cohesion part of an administration service leaves a shared library for the application.
+- Contract parts ride along with their classes in whole-class moves, inverting nothing.
+- 21 moves (20 to 40) each carry the bare contract part of an HTTP API interface from the API module to the domain
+  module, each worth the same 1 366.
+
+**Conclusions.**
+
+- Two bugs, both fixed:
+  - a contract part took its class's vendor label, so every contract counted as a vendor class misplaced in the core;
+  - interfaces, enums, data classes and API modules' classes got contracts, and in an API module a contract part is
+    not shaped as a contract, hence the *contract* term and the moves.
+- A contract part is now the core's, and contract-shaped classes and API modules get none. Rerun as R058.
+
 ## R056: interfaces split by their clients (2026-12-06)
 
 **Setup.** R055 with `splitInterfaces = true` (D104), and the read re-done for cache version 13, which keeps each
