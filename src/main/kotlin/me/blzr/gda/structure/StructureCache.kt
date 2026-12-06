@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 12
+    const val VERSION = 13
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -82,6 +82,7 @@ object StructureCache {
                 for (cls in read.constantHolders) out.appendLine("K\t$path\t$cls")
                 for ((cls, shape) in read.shapes) for (kind in shape) out.appendLine("S\t$path\t$cls\t$kind")
                 for ((cls, source) in read.sources) out.appendLine("O\t$path\t$cls\t$source")
+                for ((cls, names) in read.members) for (name in names) out.appendLine("N\t$path\t$cls\t$name")
                 for (project in dependsOn[path].orEmpty()) out.appendLine("D\t$path\t$project")
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
                 for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
@@ -106,6 +107,7 @@ object StructureCache {
         val holders = mutableMapOf<String, MutableSet<String>>()
         val shapes = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
         val sources = mutableMapOf<String, MutableMap<String, String>>()
+        val members = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
         val testProjects = mutableSetOf<String>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
         val processors = mutableMapOf<String, MutableSet<String>>()
@@ -131,6 +133,7 @@ object StructureCache {
                     "K" -> holders.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "S" -> shapes.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "O" -> sources.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3]
+                    "N" -> members.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "Z" -> testProjects += f[1]
                     "D" -> dependsOn.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "Q" -> processors.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -149,7 +152,7 @@ object StructureCache {
             val path = project.path
             path to Bytecode(
                 classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
-                holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(),
+                holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(), members[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->

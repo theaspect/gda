@@ -133,6 +133,8 @@ target (CLAUDE.md, Safety).
 | Q35 | Move-method candidates: a method only one other class calls (and working on that class's data) moves into it, what it called becoming private | The user: moving a method to its one caller and making the callee private narrows both | S / medium |
 | Q36 | Constants: merge equal constants held in several places, split a constants holder by its users | The user: constants too, merged and split | S / medium |
 | Q37 | A copy instead of a dependency: a small method that is the only reason for a module dependency may be cheaper copied (priced by size) than depended on | The user: copying a method can beat dragging its dependencies | M / medium |
+| Q65 | Depend on an interface: references a class's interface would serve, and the module dependencies narrowing removes | The owner: small hierarchical domain interfaces; narrowing parameters to them can cascade into removed module dependencies | S / high → built (D105); to measure |
+| Q66 | A narrowing move: replace a class by an interface in a user's references, priced per user, so the search weighs it against moves | Reward the narrowing in the search, not only report it (the owner) | M / high |
 | Q20 | Alternatives show the vendor module's own delta and terms, not only the best three | R036: the expected target was outbid, invisibly | S / medium → done: the vendor's modules are always listed, cycles and freezes apart |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 
