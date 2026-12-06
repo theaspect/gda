@@ -38,6 +38,24 @@ fun interface MoveGenerator {
     fun candidates(layout: Layout): List<Relocate>
 }
 
+/**
+ * The existing groups labelled exactly as [atoms] all are (their vendor's modules), as targets other than [current]
+ * (Q10: R031 sent a vendor package to a new module because package moves offered only modules it was tied to).
+ */
+internal fun vendorHomes(layout: Layout, atoms: Collection<String>, current: String): List<Target> {
+    val labels = layout.problem.labels ?: return emptyList()
+    val shared = atoms.map { labels.atomLabels[it].orEmpty() }.toSet().singleOrNull()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+    val homes = labels.groupLabels.filter { (group, groupLabels) -> groupLabels == shared && layout.isOpen(group) }.keys
+        .filter { it in layout.groupsAt(labels.level) }
+    return homes.mapNotNull { home ->
+        when (labels.level) {
+            1 -> if (home == current) null else Target.Existing(home)
+            2 -> if (layout.parentOfGroup(current) == home) null else Target.New(Target.Existing(home))
+            else -> null
+        }
+    }
+}
+
 /** Each movable atom into each other open level-1 group. */
 object AtomMoves : MoveGenerator {
     override fun candidates(layout: Layout): List<Relocate> {
@@ -85,7 +103,7 @@ object PackageMoves : MoveGenerator {
                     val parent = layout.parentOfGroup(group)
                     val new = if (parent != null && layout.isOpen(parent) && pkg.size * 5 <= inside.size * 4)
                         listOf(Target.New(Target.Existing(parent))) else emptyList()
-                    (existing + new).map { Relocate(pkg.toSet(), 0, it) }
+                    (existing + new + vendorHomes(layout, pkg, group)).distinct().map { Relocate(pkg.toSet(), 0, it) }
                 }
         }
     }
@@ -148,7 +166,7 @@ object ClusterMoves : MoveGenerator {
         }
         val parent = layout.parentOfGroup(group)
         val split = if (wholeGroup || parent == null) emptyList() else listOf(Target.New(Target.Existing(parent)))
-        return (nextToUsers + split).distinct()
+        return (nextToUsers + split + vendorHomes(layout, cluster, group)).distinct()
     }
 
     private fun components(layout: Layout, atoms: Set<String>): List<Set<String>> {
