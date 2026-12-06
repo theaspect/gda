@@ -64,6 +64,7 @@ object MoveReport {
         val toAssess = mutableListOf<Int>()
         val currentKeys = mutableSetOf<String>()
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
+        val repositoryReach = repositoryReachSection(layout, problem, moduleLevel)
         val startModules = problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) }
         val startArcs = moduleArcs(layout, problem, moduleLevel)
         val vendorWords = vendors.keywords.values.flatten().toSet()
@@ -131,6 +132,7 @@ object MoveReport {
         append(Metrics.table(metricsBefore, Metrics.compute(layout, moduleLevel, modulePackages, packageDepth, vendorWords)))
         appendLine()
         append(consumerSection(problem, reachedBefore, consumerReach(layout, problem, moduleLevel)))
+        append(repositoryReach)
         append(vendorSection)
         extra.forEach(::append)
         sections.forEach(::append)
@@ -246,6 +248,47 @@ object MoveReport {
                 Triple(atoms.size, atoms.count { it in entryPoints }, atoms.count { it in forbidden })
             }, problem.applications?.consumerModules?.get(consumer))
         }
+    }
+
+    /**
+     * At the start, each other repository's application's reach outside what it may take (D087): every module it gets
+     * to that isn't its own repository's nor published to it, with the dependency that brings it in and a class edge
+     * behind that (R044: a reach nobody could explain from the build files).
+     */
+    private fun repositoryReachSection(layout: Layout, problem: Problem, moduleLevel: Int): String = buildString {
+        val apps = problem.applications ?: return ""
+        val repositoryApps = apps.consumerModules.filterKeys { it !in apps.consumers }
+        if (repositoryApps.isEmpty()) return ""
+        val edgeArcs = problem.edges.groupBy { layout.ancestorOf(it.from.atom, moduleLevel) to layout.ancestorOf(it.to.atom, moduleLevel) }
+            .filterKeys { it.first != it.second }
+        val useArcs = problem.externalUses.filter { it.group in layout.groupsAt(moduleLevel) }
+            .groupBy { it.group to layout.ancestorOf(it.atom, moduleLevel) }.filterKeys { it.first != it.second }
+        val next = (edgeArcs.keys + useArcs.keys).groupBy({ it.first }, { it.second })
+        val rows = mutableListOf<String>()
+        for ((app, allowed) in repositoryApps.toSortedMap()) {
+            val parent = HashMap<String, String>()
+            val seen = hashSetOf(app)
+            val queue = ArrayDeque(listOf(app))
+            while (queue.isNotEmpty()) {
+                val from = queue.removeFirst()
+                for (to in next[from].orEmpty()) if (seen.add(to)) { parent[to] = from; queue += to }
+            }
+            for (module in seen.filter { it !in allowed && it != app }.sorted()) {
+                val via = parent.getValue(module)
+                val why = edgeArcs[via to module]?.first()?.let { "`${it.from.atom}` → `${it.to.atom}`" }
+                    ?: useArcs[via to module]?.first()?.let { "use of `${it.atom}`" } ?: ""
+                rows += "| $app | $module | ${layout.atomsIn(module, moduleLevel).size} | $via | $why |"
+            }
+        }
+        if (rows.isEmpty()) return ""
+        appendLine("## Other repositories' reach")
+        appendLine()
+        appendLine("At the start, the modules another repository's applications reach outside their own repository and the modules published to them (priced `consumerOutsideWeight` per class), with the dependency that brings each in.")
+        appendLine()
+        appendLine("| Application | Module | Classes | Reached from | Through |")
+        appendLine("| --- | --- | ---: | --- | --- |")
+        rows.forEach(::appendLine)
+        appendLine()
     }
 
     /**
