@@ -40,6 +40,8 @@ data class RunConfig(
     val pinUnplaceable: Boolean = true,
     /** Classes carrying one of these annotations stay put (Q31): a convention, such as entities in the domain module. */
     val pinAnnotations: List<String> = emptyList(),
+    /** Split classes whose methods fall into unrelated groups into one atom per group (M1, D101); price with `classSplitWeight`. */
+    val splitClasses: Boolean = false,
     /** API modules (Q43); empty: those whose path ends with `-api`. */
     val apiModules: List<String> = emptyList(),
     /** How many days of git history weigh how often classes change (D044); 0: no history. */
@@ -106,6 +108,7 @@ data class RunConfig(
         add("threads = $threads")
         add("pinUnplaceable = $pinUnplaceable")
         add("pinAnnotations = ${pinAnnotations.joinToString(",")}")
+        add("splitClasses = $splitClasses")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
@@ -147,6 +150,7 @@ data class RunConfig(
         add("cost.repositoryMoveWeight = ${cost.repositoryMoveWeight}")
         add("cost.copyTieWeight = ${cost.copyTieWeight}")
         add("cost.missingLibraryWeight = ${cost.missingLibraryWeight}")
+        add("cost.classSplitWeight = ${cost.classSplitWeight}")
         add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
         add("cost.consumerOutsideWeight = ${cost.consumerOutsideWeight}")
         add("cost.consumerForbiddenWeight = ${cost.consumerForbiddenWeight}")
@@ -162,7 +166,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -190,7 +194,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "splitClasses", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -228,6 +232,7 @@ data class RunConfig(
                 threads = text("threads")?.toInt() ?: 0,
                 pinUnplaceable = text("pinUnplaceable")?.toBooleanStrict() ?: true,
                 pinAnnotations = list(text("pinAnnotations")),
+                splitClasses = text("splitClasses")?.toBooleanStrict() ?: false,
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
@@ -286,6 +291,7 @@ data class RunConfig(
                     repositoryMoveWeight = number("cost.repositoryMoveWeight", defaults.repositoryMoveWeight),
                     copyTieWeight = number("cost.copyTieWeight", defaults.copyTieWeight),
                     missingLibraryWeight = number("cost.missingLibraryWeight", defaults.missingLibraryWeight),
+                    classSplitWeight = number("cost.classSplitWeight", defaults.classSplitWeight),
                     consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
                     consumerOutsideWeight = number("cost.consumerOutsideWeight", defaults.consumerOutsideWeight),
                     consumerForbiddenWeight = number("cost.consumerForbiddenWeight", defaults.consumerForbiddenWeight),

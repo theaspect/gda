@@ -246,6 +246,26 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `splits a class into one atom per method group, its fields going with the group using them`() {
+        fun ref(from: String, fromMember: String, to: String, toMember: String) = Reference(from, fromMember, to, toMember, ReferenceKind.CALL)
+        val code = mapOf(
+            ":p" to Bytecode(
+                setOf("a.Big", "a.X", "a.Y"),
+                listOf(ref("a.X", "run", "a.Big", "m1"), ref("a.Y", "run", "a.Big", "m3"), ref("a.Big", "m3", "a.Big", "f2"), ref("a.Big", "m1", "a.Big", "f1")),
+            ),
+        )
+        val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":p", emptyList(), emptyMap())), code, Depth.MODULE, emptySet(),
+            splits = mapOf("a.Big" to listOf(setOf("m1", "m2"), setOf("m3", "m4")))).problem
+
+        assertEquals(listOf("a.Big", "a.Big#2"), problem.splits!!.parts["a.Big"])
+        assertTrue(Edge(Member("a.X", "run"), Member("a.Big", "m1")) in problem.edges)
+        assertTrue(Edge(Member("a.Y", "run"), Member("a.Big#2", "m3")) in problem.edges)
+        // The field m3 uses is in its part: no edge between the parts.
+        assertFalse(problem.edges.any { it.from.atom.startsWith("a.Big") && it.to.atom.startsWith("a.Big") })
+        assertEquals("a.Big", StructureAdapter.classOf("a.Big#2@:p"))
+    }
+
+    @Test
     fun `pins classes carrying a convention's annotation`() {
         val code = mapOf(":dom" to Bytecode(setOf("d.Row", "d.Helper"), emptyList(), annotations = mapOf("d.Row" to setOf("orm.Entity"))))
         val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":dom", emptyList(), emptyMap())), code, Depth.MODULE, emptySet(),

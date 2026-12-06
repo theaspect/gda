@@ -181,6 +181,18 @@ data class Repositories(
     val copyOf: Map<String, String> = emptyMap(),
 )
 
+/**
+ * Classes split into parts (M1, D101): a class whose methods fall into groups sharing no field and calling each other
+ * not at all is one atom per group (`a.B` keeps the largest group and everything else, `a.B#2`, `a.B#3` the others).
+ * Parts in different groups at [level] cost `classSplitWeight` per extra group: a split is a refactoring, priced, not
+ * banned. [members] lists each part's methods, for the report.
+ */
+data class ClassSplits(
+    val level: Int,
+    val parts: Map<String, List<String>>,
+    val members: Map<String, List<String>> = emptyMap(),
+)
+
 data class Problem(
     val levels: List<Level>,
     val groups: List<Group>,
@@ -197,6 +209,7 @@ data class Problem(
     val coChanges: CoChanges? = null,
     val features: Features? = null,
     val repositories: Repositories? = null,
+    val splits: ClassSplits? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

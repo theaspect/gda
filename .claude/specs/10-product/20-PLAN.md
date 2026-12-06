@@ -137,7 +137,7 @@ target (CLAUDE.md, Safety).
 
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
-| M1 | Methods as atoms: split a class | A god class blocks every extraction it sits in (R018) | L / high |
+| M1 | Methods as atoms: split a class | A god class blocks every extraction it sits in (R018) | L / high → built as parts decided beforehand (D101): actual M; to measure |
 | M2 | Extract, inline and split interface moves (D035, D041) | Dependency inversion where a move alone can't cut an arc | L / high |
 | M3 | A lookahead search (two moves) | Joint gains greedy single moves miss, without a generator per case | M / medium: slower search |
 | M4 | Calibrate weights on the assessments | Agree/Disagree verdicts are labels: fit the weights that agree most | M / high, once enough runs are assessed |

@@ -73,6 +73,9 @@ interface CostFunction {
     /** Per library a group's atoms need directly that its classpath lacks in any version (D099). */
     fun missingLibrary(): Double = 0.0
 
+    /** Per extra group a split class's parts sit in (M1, D101). */
+    fun classSplit(): Double = 0.0
+
     /** Per module (a group one level under the root) a move created. */
     fun newModule(): Double = 0.0
 
@@ -156,6 +159,8 @@ data class StructureCost(
     val copyTieWeight: Double = 0.0,
     /** Per library a group needs directly and lacks: a dependency to add to its build file (D099). */
     val missingLibraryWeight: Double = 0.0,
+    /** Per extra module a split class's parts sit in: the refactoring a split is (M1, D101). */
+    val classSplitWeight: Double = 0.0,
     /** Per bean an application drags in, on top of `draggedWeight`: it joins the application's context (D085). */
     val draggedBeanWeight: Double = 0.0,
     /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
@@ -212,6 +217,8 @@ data class StructureCost(
     override fun copyTie() = copyTieWeight
 
     override fun missingLibrary() = missingLibraryWeight
+
+    override fun classSplit() = classSplitWeight
 
     override fun draggedBean() = draggedBeanWeight
 
