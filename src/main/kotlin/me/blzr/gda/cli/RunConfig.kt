@@ -142,6 +142,7 @@ data class RunConfig(
         add("cost.draggedBeanWeight = ${cost.draggedBeanWeight}")
         add("cost.foreignVendorWeight = ${cost.foreignVendorWeight}")
         add("cost.repositoryMoveWeight = ${cost.repositoryMoveWeight}")
+        add("cost.copyTieWeight = ${cost.copyTieWeight}")
         add("cost.consumerApplicationWeight = ${cost.consumerApplicationWeight}")
         add("cost.consumerOutsideWeight = ${cost.consumerOutsideWeight}")
         add("cost.consumerForbiddenWeight = ${cost.consumerForbiddenWeight}")
@@ -157,7 +158,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -278,6 +279,7 @@ data class RunConfig(
                     draggedBeanWeight = number("cost.draggedBeanWeight", defaults.draggedBeanWeight),
                     foreignVendorWeight = number("cost.foreignVendorWeight", defaults.foreignVendorWeight),
                     repositoryMoveWeight = number("cost.repositoryMoveWeight", defaults.repositoryMoveWeight),
+                    copyTieWeight = number("cost.copyTieWeight", defaults.copyTieWeight),
                     consumerApplicationWeight = number("cost.consumerApplicationWeight", defaults.consumerApplicationWeight),
                     consumerOutsideWeight = number("cost.consumerOutsideWeight", defaults.consumerOutsideWeight),
                     consumerForbiddenWeight = number("cost.consumerForbiddenWeight", defaults.consumerForbiddenWeight),

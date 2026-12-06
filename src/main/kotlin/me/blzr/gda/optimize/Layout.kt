@@ -68,10 +68,25 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun repositoryOf(group: String): String =
         repositoryModel?.groupRepository?.get(group) ?: createdRepository[group].orEmpty()
 
-    /** Whether [atom] sits in a module of another repository than its own. */
+    /** Whether [atom] sits in a module of another repository than its own; a copy leaving is a deletion (Q29). */
     private fun isForeignRepository(atom: String): Boolean {
         val repositories = repositories ?: return false
+        if (atom in repositories.copies) return false
         return repositories.home[atom].orEmpty() != repositoryOf(chain(atomGroup.getValue(atom))[repositories.level - 1])
+    }
+
+    /** Per original: the repositories keeping a copy of it (D093). */
+    private val tiesOf: Map<String, List<String>> =
+        if (cost.copyTie() == 0.0) emptyMap() else repositoryModel?.ties.orEmpty().groupBy({ it.second }, { it.first })
+    private var unsatisfiedTies = 0
+
+    /** The copies of [atom] whose repository can't take it where it sits: not in a module it imports, nor a new one. */
+    private fun unsatisfiedTies(atom: String): Int {
+        val repositories = tiesOf[atom] ?: return 0
+        val model = repositoryModel ?: return 0
+        val module = chain(atomGroup.getValue(atom))[model.level - 1]
+        if (module !in originalGroups) return 0
+        return repositories.count { module !in model.published[it].orEmpty() }
     }
 
     /** New modules belong to the repository of the first atom moved in. */
@@ -230,6 +245,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["featureScatter"] = cost.featureScatter() * scatter
         result["newModule"] = cost.newModule() * newModules()
         result["repositoryMove"] = cost.repositoryMove() * foreignRepositoryAtoms
+        result["copyTie"] = cost.copyTie() * unsatisfiedTies
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -427,7 +443,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
-        cost.repositoryMove() * foreignRepositoryAtoms
+        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -462,6 +478,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedAtoms = atomGroup.keys.count(::isMisplaced)
         foreignVendorAtoms = atomGroup.keys.count(::isForeignVendor)
         foreignRepositoryAtoms = atomGroup.keys.count(::isForeignRepository)
+        unsatisfiedTies = tiesOf.keys.filter { it in atomGroup }.sumOf(::unsatisfiedTies)
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
@@ -535,6 +552,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "tasks" to cost.featureScatter() * scatter,
             "new modules" to cost.newModule() * newModules(),
             "repositories" to cost.repositoryMove() * foreignRepositoryAtoms,
+            "copy ties" to cost.copyTie() * unsatisfiedTies,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -632,7 +650,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
 
         var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract) + cost.newModule() * newModules() +
-            cost.repositoryMove() * atomGroup.keys.count(::isForeignRepository)
+            cost.repositoryMove() * atomGroup.keys.count(::isForeignRepository) +
+            cost.copyTie() * tiesOf.keys.filter { it in atomGroup }.sumOf(::unsatisfiedTies)
         /** Every arc at [arcLevel], from edges and from external uses. */
         fun arcsAt(arcLevel: Int): Set<Pair<String, String>> {
             val fromEdges = edges.map { chain(atomGroup.getValue(it.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(it.to.atom))[arcLevel - 1] }
@@ -803,6 +822,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val misplacedBefore = moved.count(::isMisplaced)
         val foreignBefore = moved.count(::isForeignVendor)
         val repositoryBefore = moved.count(::isForeignRepository)
+        val tiesBefore = moved.sumOf(::unsatisfiedTies)
         val contractsBefore = moved.count(::isMisplacedContract)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
@@ -835,6 +855,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
         foreignRepositoryAtoms += moved.count(::isForeignRepository) - repositoryBefore
+        unsatisfiedTies += moved.sumOf(::unsatisfiedTies) - tiesBefore
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }

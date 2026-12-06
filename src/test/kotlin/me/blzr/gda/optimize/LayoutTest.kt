@@ -482,12 +482,20 @@ class LayoutTest {
             edge("O", "X")
         }.copy(
             applications = Applications(2, setOf("o"), consumerModules = mapOf("o" to setOf("pub", "x", "o"))),
-            externalUses = listOf(ExternalUse("x", "S")),
-            repositories = Repositories(2, home = mapOf("X" to "other", "O" to "other"), groupRepository = mapOf("x" to "other", "o" to "other")),
+            repositories = Repositories(
+                2, home = mapOf("X" to "other", "O" to "other"), groupRepository = mapOf("x" to "other", "o" to "other"),
+                ties = listOf("other" to "S"), published = mapOf("other" to setOf("pub")),
+            ),
         )
-        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, consumerOutsideWeight = 10.0))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, copyTieWeight = 300.0))
 
         assertTrue(Relocate(setOf("S"), 0, Target.New(Target.Existing("pub"))) in ConsumerMoves.candidates(layout))
+        // The tie costs until the original sits where the repository can take it: priced once, not per class reached.
+        assertEquals(300.0, layout.total)
+        assertEquals(-300.0, layout.delta(Relocate.atom("S", "pp")))
+        assertEquals(0.0, layout.delta(Relocate.atom("Q", "pp")))
+        layout.apply(Relocate.atom("S", "pp"))
+        assertEquals(layout.costFromScratch(), layout.total)
     }
 
     @Test

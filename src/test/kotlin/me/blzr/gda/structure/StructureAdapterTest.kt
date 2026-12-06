@@ -180,16 +180,18 @@ class StructureAdapterTest {
         ).problem
 
         assertTrue(Edge(Member("o.Api", "run"), Member("a.Lib", "x")) in problem.edges)
-        // Its own copy, not the target's original, is what it uses; the identical copy ties the original to it (Q58).
+        // Its own copy, not the target's original, is what it uses; the identical copy ties the original to it (Q58, D093).
         assertTrue(Edge(Member("o.Api", "run"), Member("a.Same@other:dom", "x")) in problem.edges)
-        assertTrue(ExternalUse("other:dom", "a.Same@:lib") in problem.externalUses)
+        assertEquals(listOf("other" to "a.Same@:lib"), problem.repositories!!.ties)
+        assertEquals(setOf("a.Same@other:dom"), problem.repositories!!.copies)
+        assertEquals(mapOf("other" to setOf(":lib")), problem.repositories!!.published)
         // No tie to an original the other repository can never take: pinned here (Q27).
         val pinned = StructureAdapter.problem(
             projects, code, Depth.MODULE, emptySet(), pinned = setOf("a.Same"),
             dependsOn = mapOf(":app" to setOf(":lib"), "other:api" to setOf("other:dom", ":lib")),
             repositoryOf = mapOf("other:api" to "other", "other:dom" to "other"), copyUses = listOf("other:dom" to "a.Same"),
         )
-        assertFalse(pinned.problem.externalUses.any { it.group == "other:dom" })
+        assertEquals(emptyList<Pair<String, String>>(), pinned.problem.repositories!!.ties)
         assertTrue(problem.edges.any { it.from.atom == "o.Api" && it.to.atom == "a.Kind" })
         // A copy using a constant only its own repository holds: the use is the copy's, not the original's.
         val copyUse = StructureAdapter.problem(

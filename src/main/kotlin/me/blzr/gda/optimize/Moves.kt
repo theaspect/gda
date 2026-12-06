@@ -139,13 +139,11 @@ object ConsumerMoves : MoveGenerator {
      */
     private fun repositoryCandidates(layout: Layout, apps: Applications): List<Relocate> {
         val repositories = layout.problem.repositories ?: return emptyList()
-        if (apps.level > 2) return emptyList()
-        return apps.consumerModules.filterKeys { it !in apps.consumers }.entries.groupBy { repositories.groupRepository[it.key] }.flatMap { (repository, entries) ->
-            if (repository == null) return@flatMap emptyList()
-            val allowed = entries.flatMap { it.value }.toSet()
-            val published = allowed.filter { repositories.groupRepository[it] != repository && it in layout.groupsAt(apps.level) && layout.isOpen(it) }
-            val tied = layout.problem.externalUses.filter { repositories.groupRepository[it.group] == repository && repositories.home[it.atom] != repository }
-                .map { it.atom }.filter { it in layout.atoms && layout.ancestorOf(it, apps.level) !in allowed && layout.isMovable(it, 0) }.toSet()
+        if (apps.level > 2 || repositories.level != apps.level) return emptyList()
+        return repositories.ties.groupBy({ it.first }, { it.second }).flatMap { (repository, originals) ->
+            val allowed = repositories.published[repository].orEmpty()
+            val published = allowed.filter { it in layout.groupsAt(apps.level) && layout.isOpen(it) }
+            val tied = originals.filter { it in layout.atoms && layout.ancestorOf(it, apps.level) !in allowed && layout.isMovable(it, 0) }.toSet()
             if (tied.isEmpty()) return@flatMap emptyList()
             val groups = (tied.map { setOf(it) } + listOf(tied).filter { it.size > 1 }).distinct()
             groups.flatMap { atoms ->
