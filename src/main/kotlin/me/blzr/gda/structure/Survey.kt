@@ -11,7 +11,7 @@ import java.io.File
  * draft configuration to confirm.
  */
 object Survey {
-    data class Author(val name: String, val emails: Set<String>, val commits: Int, val modules: Map<String, Int>)
+    data class Author(val name: String, val emails: Set<String>, val commits: Int, val modules: Map<String, Int>, val packages: Map<String, Int> = emptyMap())
     data class Team(val authors: List<Author>, val modules: List<String>)
     data class Vendor(val word: String, val home: List<String>, val elsewhere: Map<String, Int>)
     data class Result(
@@ -26,15 +26,21 @@ object Survey {
         val packageDepth: Int,
     )
 
-    private val INCLUDE = Regex("""\binclude\s*\(?([^)\n]*)""")
+    // `include(":a", ":b")` over several lines, or Groovy's `include ':a', ':b'`; not `includeGroupByRegex(...)` (R045).
+    private val INCLUDE = Regex("""\binclude\b\s*\(([^)]*)\)|\binclude\b[ \t]+((?:["'][^"']+["'][ \t]*,?[ \t]*)+)""")
     private val QUOTED = Regex("""["']([^"']+)["']""")
-    private val APPLICATION = Regex("""\bapplication\b|\bid\s*\(?\s*["'](war|application|io\.micronaut\.application|org\.springframework\.boot|org\.grails\.grails-web)["']|\bapply\s+plugin:\s*["'](war|application)["']""")
-    private val GENERIC = setOf("lib", "app", "api", "core", "common", "shared", "util", "utils", "domain", "test", "testing", "web", "service", "client", "model", "impl", "dal", "dsl", "user", "auth")
+    // The plugin (`application` alone on a line of `plugins { }`, `id("…")`, `apply plugin:`) or an `application { }`
+    // block; not the word anywhere (R045: a library mentioning "application" was taken for one).
+    private val APPLICATION = Regex("""(?m)^\s*(application|war)\s*$|\bplugins\s*\{[^}]*\b(application|war)\b[^}]*}|\bapplication\s*\{|\bid\s*\(?\s*["'](war|application|io\.micronaut\.application|org\.springframework\.boot|org\.grails\.grails-web)["']|\bapply\s+plugin:\s*["'](war|application)["']""")
+    private val GENERIC = setOf(
+        "lib", "app", "api", "core", "common", "shared", "util", "utils", "domain", "test", "testing", "web", "service",
+        "client", "model", "impl", "dal", "dsl", "user", "auth", "cli", "rest", "sdk", "server", "data", "db",
+    )
 
     /** The projects `settings.gradle(.kts)` includes, as paths (`:a:b`). */
     fun projects(projectDir: File): List<String> {
         val text = listOf("settings.gradle.kts", "settings.gradle").map { File(projectDir, it) }.filter { it.isFile }.joinToString("\n") { it.readText() }
-        return INCLUDE.findAll(text).flatMap { QUOTED.findAll(it.groupValues[1]) }.map { it.groupValues[1] }
+        return INCLUDE.findAll(text).flatMap { QUOTED.findAll(it.groupValues[1] + it.groupValues[2]) }.map { it.groupValues[1] }
             .map { if (it.startsWith(":")) it else ":$it" }.distinct().toList()
     }
 
@@ -62,32 +68,51 @@ object Survey {
         }
         return commits.groupBy { find("e:${it.second}") }.values.map { group ->
             val modules = HashMap<String, Int>()
-            for ((_, _, files) in group) files.mapNotNull(moduleOf).toSet().forEach { modules.merge(it, 1, Int::plus) }
+            val packages = HashMap<String, Int>()
+            for ((_, _, files) in group) {
+                files.mapNotNull(moduleOf).toSet().forEach { modules.merge(it, 1, Int::plus) }
+                files.map { it.substringBeforeLast('/', "") }.forEach { packages.merge(it, 1, Int::plus) }
+            }
             Author(
                 group.groupingBy { it.first }.eachCount().maxBy { it.value }.key,
-                group.map { it.second }.filter { it.isNotEmpty() }.toSortedSet(), group.size, modules,
+                group.map { it.second }.filter { it.isNotEmpty() }.toSortedSet(), group.size, modules, packages,
             )
         }.sortedByDescending { it.commits }
     }
 
-    /** Authors grouped by the modules they change: one joins the closest team (cosine at least [similarity]) or starts one. */
-    fun teams(authors: List<Author>, minCommits: Int = 5, similarity: Double = 0.5): List<Team> {
+    /**
+     * Authors grouped by where they work (R045): each author a vector over the packages (directories) they change,
+     * weighted by how rare a package is among authors (TF-IDF: a module everyone touches says nothing); clusters merged
+     * by their average cosine while it is at least [similarity]. On a real build, modules gave one team of everybody.
+     */
+    fun teams(authors: List<Author>, minCommits: Int = 5, similarity: Double = 0.3): List<Team> {
+        val active = authors.filter { it.commits >= minCommits && it.packages.isNotEmpty() }
+        val df = active.flatMap { it.packages.keys }.groupingBy { it }.eachCount()
+        val vectors = active.associateWith { a ->
+            val total = a.packages.values.sum().toDouble()
+            a.packages.mapValues { (pkg, n) -> n / total * Math.log(1.0 + active.size.toDouble() / df.getValue(pkg)) }
+        }
         fun cosine(a: Map<String, Double>, b: Map<String, Double>): Double {
             val dot = a.entries.sumOf { (k, v) -> v * (b[k] ?: 0.0) }
             val norm = Math.sqrt(a.values.sumOf { it * it }) * Math.sqrt(b.values.sumOf { it * it })
             return if (norm == 0.0) 0.0 else dot / norm
         }
-        val clusters = mutableListOf<Pair<MutableList<Author>, HashMap<String, Double>>>()
-        for (author in authors.filter { it.commits >= minCommits && it.modules.isNotEmpty() }) {
-            val vector = author.modules.mapValues { it.value.toDouble() / author.commits }
-            val best = clusters.maxByOrNull { cosine(it.second, vector) }?.takeIf { cosine(it.second, vector) >= similarity }
-            if (best == null) clusters += mutableListOf(author) to HashMap(vector)
-            else {
-                best.first += author
-                for ((k, v) in vector) best.second.merge(k, v, Double::plus)
+        val clusters = active.map { mutableListOf(it) }.toMutableList()
+        while (true) {
+            var best: Pair<Int, Int>? = null
+            var bestScore = similarity
+            for (i in clusters.indices) for (j in i + 1 until clusters.size) {
+                val score = clusters[i].flatMap { a -> clusters[j].map { b -> cosine(vectors.getValue(a), vectors.getValue(b)) } }.average()
+                if (score >= bestScore) { bestScore = score; best = i to j }
             }
+            val (i, j) = best ?: break
+            clusters[i] += clusters[j]
+            clusters.removeAt(j)
         }
-        return clusters.map { (members, centroid) -> Team(members, centroid.entries.sortedByDescending { it.value }.take(5).map { it.key }) }
+        return clusters.sortedByDescending { c -> c.sumOf { it.commits } }.map { members ->
+            val modules = members.flatMap { it.modules.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+            Team(members, modules.entries.sortedByDescending { it.value }.take(5).map { it.key })
+        }
     }
 
     /** Each project's layer: 1 for one depending on no other, else one more than its highest dependency. */
@@ -161,7 +186,7 @@ object Survey {
         appendLine()
         appendLine("## Proposed teams")
         appendLine()
-        appendLine("Authors with five commits or more, grouped by the modules they change (cosine at least 0.5). Rename, merge, and leave out who isn't a developer.")
+        appendLine("Authors with five commits or more, grouped by the packages they change, a package weighted by how few authors touch it (TF-IDF; clusters merged at an average cosine of 0.3 or more). Rename, merge, and leave out who isn't a developer; people working mostly in another repository show up weakly here.")
         appendLine()
         result.teams.forEachIndexed { i, team -> appendLine("- **team${i + 1}**: ${team.authors.joinToString { it.name }}; mostly ${team.modules.joinToString()}") }
         appendLine()
