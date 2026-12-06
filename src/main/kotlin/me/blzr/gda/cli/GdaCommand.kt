@@ -8,7 +8,7 @@ import com.github.ajalt.clikt.parameters.options.versionOption
 class GdaCommand : CoreCliktCommand(name = "gda") {
     init {
         versionOption("0.1.0")
-        subcommands(AnalyzeCommand())
+        subcommands(AnalyzeCommand(), McpCommand())
     }
 
     override fun help(context: Context) =
