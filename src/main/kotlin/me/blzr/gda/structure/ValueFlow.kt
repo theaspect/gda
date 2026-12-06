@@ -1,6 +1,7 @@
 package me.blzr.gda.structure
 
 import org.objectweb.asm.ClassReader
+import org.objectweb.asm.Handle
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
 import org.objectweb.asm.tree.AbstractInsnNode
@@ -62,26 +63,55 @@ object ValueFlow {
         val flows = mutableListOf<Flow>()
         val parameters = HashMap<String, List<String>>()
         for (method in node.methods) {
-            val member = BytecodeReader.memberOf(node.name, method.name)
+            // Members carry their descriptor here: overloads share a name but not their parameters (R059).
+            val member = BytecodeReader.memberOf(node.name, method.name) + method.desc
             val arguments = Type.getArgumentTypes(method.desc)
             parameters["$top#$member"] = arguments.mapIndexed { i, type -> "${parameterName(method, i, arguments)}:${type.className}" }
             if (method.instructions.size() == 0) continue
             val frames = try { Analyzer(SourceInterpreter()).analyze(node.name, method) } catch (_: AnalyzerException) { continue }
             for (insn in method.instructions) {
-                if (insn !is MethodInsnNode || insn.owner in SKIPPED_OWNERS || insn.owner.startsWith("[")) continue
                 val frame = frames[method.instructions.indexOf(insn)] ?: continue
-                val types = Type.getArgumentTypes(insn.desc)
+                // A call passes its arguments to the callee's parameters; a lambda's creation passes what it captures to
+                // the first parameters of the method holding its body (after the receiver, for an instance method).
+                val (owner, callee, shift) = when {
+                    insn is MethodInsnNode && insn.owner !in SKIPPED_OWNERS && !insn.owner.startsWith("[") ->
+                        Triple(insn.owner, insn.name + insn.desc, 0)
+                    insn is InvokeDynamicInsnNode && insn.bsm.owner == "java/lang/invoke/LambdaMetafactory" ->
+                        (insn.bsmArgs.getOrNull(1) as? Handle)?.let { body ->
+                            Triple(body.owner, body.name + body.desc, if (body.tag == Opcodes.H_INVOKESTATIC) 0 else -1)
+                        } ?: continue
+                    else -> continue
+                }
+                val types = Type.getArgumentTypes(insn.desc())
                 val base = frame.stackSize - types.size
                 for ((k, type) in types.withIndex()) {
-                    val value = frame.getStack(base + k)
-                    for (origin in origins(value, frames, method, depth = 0)) {
-                        if (type.className !in KEPT_TYPES && origin.kind != Kind.PARAMETER) continue
-                        flows += Flow(top, member, BytecodeReader.topLevel(insn.owner), BytecodeReader.memberOf(insn.owner, insn.name), k, type.className, origin)
+                    val argument = k + shift
+                    if (argument < 0) continue
+                    for (origin in origins(frame.getStack(base + k), frames, method, depth = 0)) {
+                        if (!keep(type.className, origin)) continue
+                        flows += Flow(top, member, BytecodeReader.topLevel(owner), BytecodeReader.memberOf(owner, callee), argument, type.className, origin)
                     }
                 }
             }
         }
         return ClassFlows(flows.distinct(), parameters)
+    }
+
+    private fun AbstractInsnNode.desc(): String = when (this) {
+        is MethodInsnNode -> desc
+        is InvokeDynamicInsnNode -> desc
+        else -> "()V"
+    }
+
+    /**
+     * Whether a flow is worth keeping: a parameter passed on, always; otherwise only into an id-like type, and a
+     * constant only into a string (numbers are mostly the masks of Kotlin's default-argument stubs: 175 000 in R059).
+     */
+    private fun keep(type: String, origin: Origin): Boolean = when {
+        origin.kind == Kind.PARAMETER -> true
+        type !in KEPT_TYPES -> false
+        origin.kind == Kind.CONSTANT -> type == "java.lang.String"
+        else -> true
     }
 
     /** A parameter's name from the local variable table, or `p<i>` without debug information. */
@@ -129,6 +159,9 @@ object ValueFlow {
             insn is LdcInsnNode -> setOf(Origin(Kind.CONSTANT, name = insn.cst.toString().take(40).replace(UNSAFE, " ")))
             insn.opcode in Opcodes.ACONST_NULL..Opcodes.SIPUSH -> setOf(Origin(Kind.CONSTANT))
             insn.opcode == Opcodes.DUP -> origins(top(), frames, method, depth + 1)
+            insn.opcode == Opcodes.AALOAD -> setOf(Origin(Kind.OTHER, name = "an array element"))
+            insn.opcode == Opcodes.ARRAYLENGTH -> setOf(Origin(Kind.OTHER, name = "an array's length"))
+            insn.opcode in Opcodes.IADD..Opcodes.I2S || insn.opcode in Opcodes.LCMP..Opcodes.DCMPG -> setOf(Origin(Kind.OTHER, name = "a computed number"))
             else -> setOf(Origin(Kind.OTHER, name = "op${insn.opcode}"))
         }
     }
@@ -163,24 +196,32 @@ object ValueFlow {
     private val ID_NAME = Regex("""(Id|Code|Number|No|Key)$""")
 
     /** How an origin reads in the report. */
-    fun describe(origin: Origin): String = when (origin.kind) {
-        Kind.CALL -> when {
-            origin.owner == "java.util.UUID" && origin.name == "toString" -> "a UUID as text"
-            origin.owner == "invokedynamic" -> "a concatenation"
-            else -> "`${origin.owner.substringAfterLast('.')}.${origin.name}`"
+    fun describe(origin: Origin): String {
+        val owner = origin.owner.substringAfterLast('.')
+        val name = origin.name.substringBefore('(')
+        return when (origin.kind) {
+            Kind.CALL -> when {
+                origin.owner == "java.util.UUID" && name == "toString" -> "a UUID as text"
+                origin.owner == "invokedynamic" -> "a concatenation"
+                origin.owner.startsWith("java.util.") && name in ELEMENT_ACCESS -> "an element of a collection"
+                else -> "`$owner.$name`"
+            }
+            Kind.FIELD -> if (COROUTINE_SPILL.matches(name)) "a suspended function's saved local" else "field `$owner.$name`"
+            Kind.CONSTANT -> if (name.isEmpty()) "a constant" else "constant \"$name\""
+            Kind.PARAMETER -> "input of `$owner.$name`"
+            Kind.NEW -> "a new `$owner`"
+            Kind.OTHER -> name.ifEmpty { "other" }
         }
-        Kind.FIELD -> "field `${origin.owner.substringAfterLast('.')}.${origin.name}`"
-        Kind.CONSTANT -> if (origin.name.isEmpty()) "a constant" else "constant \"${origin.name}\""
-        Kind.PARAMETER -> "input of `${origin.owner.substringAfterLast('.')}.${origin.name}`"
-        Kind.NEW -> "a new `${origin.owner.substringAfterLast('.')}`"
-        Kind.OTHER -> "other"
     }
+
+    private val ELEMENT_ACCESS = setOf("next", "get", "getKey", "getValue", "first", "last", "getOrNull", "firstOrNull", "single")
+    private val COROUTINE_SPILL = Regex("""[LIJZ]\$\d+""")
 
     /**
      * The report section: for each string parameter named like an id or a code, what its values come from, across all
      * methods declaring it. A name whose origins mix a UUID's text with codes read elsewhere is several concepts (F9 d).
      */
-    fun section(bytecode: Map<String, Bytecode>, limit: Int = 30): String = buildString {
+    fun section(bytecode: Map<String, Bytecode>, exclude: Set<String> = emptySet(), limit: Int = 30): String = buildString {
         val flows = bytecode.values.flatMap { it.flows }
         if (flows.isEmpty()) return ""
         val parameters = bytecode.values.flatMap { it.parameters.entries }.associate { it.key to it.value }
@@ -189,9 +230,11 @@ object ValueFlow {
         val methodsOf = HashMap<String, Int>()
         for ((key, params) in parameters) {
             val cls = key.substringBefore('#')
+            if (cls in exclude) continue
             val member = key.substringAfter('#')
             for ((i, param) in params.withIndex()) {
-                val (name, type) = param.split(':', limit = 2)
+                // A lambda's captured value is named `$name`: the same name.
+                val (name, type) = param.split(':', limit = 2).let { it[0].removePrefix("$") to it[1] }
                 if (type != "java.lang.String" || !ID_NAME.containsMatchIn(name)) continue
                 val found = origins(cls, member, i)
                 if (found.isEmpty()) continue
