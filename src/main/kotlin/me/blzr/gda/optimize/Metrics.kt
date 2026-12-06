@@ -12,6 +12,8 @@ object Metrics {
         "modules" to "modules holding classes",
         "moduleArcs" to "module dependencies the class references imply",
         "maxDepth" to "the longest chain of module dependencies",
+        "adoptedPackages" to "packages a module holds outside its own package (Q23)",
+        "adoptedClasses" to "classes in those packages",
         "repositoryArcs" to "module dependencies from one repository into another (D087)",
         "repositoryForeign" to "classes in a module of another repository than their own (D087)",
         "suitesPerChange" to "test suites an average change reruns (by the change history)",
@@ -26,7 +28,7 @@ object Metrics {
         "taskModules" to "modules an average task's commits touch (features cut by module bounds)",
     )
 
-    fun compute(layout: Layout, moduleLevel: Int): Map<String, Double> {
+    fun compute(layout: Layout, moduleLevel: Int, modulePackages: Map<String, String> = emptyMap()): Map<String, Double> {
         val problem = layout.problem
         val moduleOf = HashMap<String, String>().apply { for (atom in problem.atoms.keys) put(atom, layout.ancestorOf(atom, moduleLevel)) }
         val sizes = moduleOf.values.groupingBy { it }.eachCount()
@@ -41,6 +43,10 @@ object Metrics {
         result["modules"] = sizes.size.toDouble()
         result["moduleArcs"] = arcs.size.toDouble()
         result["maxDepth"] = maxDepth(next).toDouble()
+        val classesOf = moduleOf.entries.groupBy({ it.value }, { it.key })
+        val adopted = ModulePackages.adopted(classesOf, ModulePackages.own(classesOf, modulePackages))
+        result["adoptedPackages"] = adopted.size.toDouble()
+        result["adoptedClasses"] = adopted.sumOf { it.classes }.toDouble()
         problem.repositories?.let { repositories ->
             val repositoryOf = { module: String -> repositories.groupRepository[module].orEmpty() }
             result["repositoryArcs"] = arcs.count { repositoryOf(it.first) != repositoryOf(it.second) }.toDouble()

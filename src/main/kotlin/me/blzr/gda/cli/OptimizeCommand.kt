@@ -167,7 +167,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
         if (metrics) {
             val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
-            val values = Metrics.compute(me.blzr.gda.optimize.Layout(problem, run.cost), moduleLevel)
+            val values = Metrics.compute(me.blzr.gda.optimize.Layout(problem, run.cost), moduleLevel, run.modulePackages)
             val before = baseline?.let { file ->
                 java.util.Properties().apply { file.reader().use(::load) }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it).trim().toDouble() } }
             }
@@ -256,7 +256,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 MoveReport.build(
                     title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection,
                     sourceOf, known, { atom -> sourceOfClass[atom.substringBefore('@')]?.let { fixes[it] } ?: 0 },
-                    me.blzr.gda.structure.RuntimeLookups.find(bytecode),
+                    me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages,
                 ),
             )
             echo("Report: $reportFile")

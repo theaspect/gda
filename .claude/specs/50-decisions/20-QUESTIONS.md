@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Suggest renaming packages a module adopted, so each module holds only its own package; a rename per package is an acceptable pull request; a preferred package per module, optional | yes (the user's direction) | D091 |
+| — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
+| — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
 | Q59 | The sibling's main doesn't build against the local publish of the target (20 November); publish the target's main locally? | yes, safely; the sibling is read-only to the user | the target's main built in a detached worktree and its five published modules published to the local Maven repository, the old ones backed up privately; the sibling's main built in its own detached worktree, nothing changed in it |
 | — | Assess R041 | yes | 25 / 13 / 2 |
 | Q58 | "Keep the enum findings" with repositories as a level: the copies findings (the sibling's copies to merge into the published module), the enum `.name` inlined constants, or both? | both | D087; a test for each (copy ties, `.name` across repositories) |
