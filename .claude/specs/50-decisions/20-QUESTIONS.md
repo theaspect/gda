@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | A preliminary run: collect committers, propose teams, the module hierarchy, detect vendor packages | yes (the user's direction) | plan Q25: `gda analyze survey` |
+| — | Draw the hierarchy with what moves where | yes (the user's direction) | plan Q26 |
 | — | Build the HTTP client extension in a worktree; assess R043 | yes, both | an agent in the target's context implements and measures the private finding in a detached worktree; another assesses R043 |
 | — | Vendor packages carry much logic for audit, in heavily modified generated clients; can an HTTP client extension carry it instead? | measured: yes for the call log (an HTTP client interceptor through the generator's own client parameter), the change guard and change log in the hand-written writing wrapper; a private finding with the design and what is unverified | plan Q24 |
 | — | A module's own package stops at the third level here; other projects have other conventions | yes | `packageDepth` |

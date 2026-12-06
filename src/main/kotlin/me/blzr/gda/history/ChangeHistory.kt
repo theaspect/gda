@@ -203,7 +203,7 @@ object Authors {
     }
 }
 
-private object Git {
+internal object Git {
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 
     /** The path under its source root of a main source file, or null for anything else. */

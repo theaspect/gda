@@ -10,6 +10,7 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.file
+import com.github.ajalt.clikt.parameters.types.int
 import me.blzr.gda.extractor.DependencyExtractor
 import me.blzr.gda.render.Style
 import me.blzr.gda.render.TreeRenderer
@@ -33,7 +34,7 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
     ).split(",").default(emptyList())
 
     init {
-        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand(), TestTimesCommand())
+        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand(), TestTimesCommand(), SurveyCommand())
     }
 
     override fun help(context: Context) = "Analyze a Gradle project."
@@ -84,6 +85,24 @@ class ExportCommand : CoreCliktCommand(name = "export") {
 
     override fun run() {
         echo("Not yet implemented")
+    }
+}
+
+/** A survey before the first run (Q25): committers, teams, the module hierarchy, vendors, generated code; a draft run. */
+class SurveyCommand : CoreCliktCommand(name = "survey") {
+    private val options by requireObject<AnalyzeOptions>()
+
+    private val days by option("--days", help = "Days of git history to read (default 365).").int().default(365)
+
+    private val out by option("--out", help = "Write the survey here (Markdown) instead of printing it.").file(canBeDir = false)
+
+    override fun help(context: Context) =
+        "Propose a first run configuration from the sources and the git history, without running the build."
+
+    override fun run() {
+        val text = me.blzr.gda.structure.Survey.report(me.blzr.gda.structure.Survey.read(options.projectDir, days), days)
+        out?.writeText(text) ?: echo(text, trailingNewline = false)
+        out?.let { echo("Survey: $it") }
     }
 }
 

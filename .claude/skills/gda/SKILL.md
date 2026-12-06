@@ -44,7 +44,10 @@ owner gets a number unique across the conversation (Q1, Q2, …).
    that imports its modules (Q: "Which repositories are trusted and part of this build's world?").
 2. **An empty run**: a minimal configuration (`project = …`, `maxMoves = 0`), then
    `gda analyze optimize --config R001-<target>-start.properties --metrics`, and a report with `--max-moves 0`.
-3. **The people**: `git shortlog -sne --since=1.year` on each repository. Group addresses that belong to one person
+3. **The survey**: `gda analyze -p <target> survey --out runs/R001-<target>.survey.md` reads the sources and git only
+   and proposes the committers (one person's addresses merged), teams, module layers and applications, vendor
+   candidates, generated (freeze) candidates and a draft configuration. Each is a proposal for the questions below.
+   **The people**: check its committers against `git shortlog -sne --since=1.year` on each repository. Group addresses that belong to one person
    (same name, a noreply address). Propose teams from who changes which modules (`git log --format=… -- <module>`),
    and ask the owner to confirm, merge, or exclude (managers, non-programmers, bots).
 4. **The repositories**: for each other repository, the target's modules it imports (artifact coordinates in its
