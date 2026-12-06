@@ -180,6 +180,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             out?.let { echo("Metrics: $it") }
             return
         }
+        // What the starting cost is made of, so a jump between runs needs no investigation (R043).
+        me.blzr.gda.optimize.Layout(problem, run.cost).breakdown().filterValues { kotlin.math.abs(it) >= 0.5 }.forEach { (term, value) ->
+            progress("start cost $term = ${format(value)}")
+        }
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +
                 "(${structure.references} references); read in ${clock.elapsedNow()}",
