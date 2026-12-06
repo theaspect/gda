@@ -44,6 +44,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val arcWeight = HashMap<Triple<Int, String, String>, Long>()
     private val arcCount = IntArray(problem.topLevel + 1)
 
+    /** The part of each arc's weight that comes from tests' uses: no runtime dependency for the applications' reach. */
+    private val testArcWeight = HashMap<Triple<Int, String, String>, Long>()
+
     /** The dependency term: the price of every distinct arc at every level that has one. */
     private fun dependencyCost() = arcLevels.sumOf { cost.dependency(it) * arcCount[it] }
 
@@ -192,7 +195,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val counts = entryCounts ?: apps.entryPoints.filter { it in atomGroup }
             .groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount().also { entryCounts = it }
         val next = HashMap<String, MutableList<String>>()
-        for ((key, _) in arcWeight) if (key.first == apps.level) next.getOrPut(key.second) { mutableListOf() } += key.third
+        // Runtime arcs only: an arc held by tests' uses alone puts nothing on an application's classpath.
+        for ((key, weight) in arcWeight) if (key.first == apps.level && weight > testArcWeight.getOrDefault(key, 0L)) next.getOrPut(key.second) { mutableListOf() } += key.third
         val result = HashMap<String, Reach>()
         for (app in apps.groups) {
             if (app !in level) continue
@@ -579,6 +583,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return ScoredMove(move, move.nodes, move.level, from, to, created, removed, delta)
     }
 
+    /** The change in each [breakdown] term that [move] would make; the layout is left as it was. */
+    fun breakdownDelta(move: Relocate): Map<String, Double> {
+        val before = breakdown()
+        val after = trial(move) { breakdown() }
+        return (before.keys + after.keys).associateWith { (after[it] ?: 0.0) - (before[it] ?: 0.0) }.filterValues { kotlin.math.abs(it) >= 0.5 }
+    }
+
     /** The change in [total] that [move] would make; the layout is left as it was. */
     fun delta(move: Relocate): Double = trial(move) { it }
 
@@ -659,10 +670,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         var result = atomCost + cost.contract() * atomGroup.keys.count(::isMisplacedContract) + cost.newModule() * newModules() +
             cost.repositoryMove() * atomGroup.keys.count(::isForeignRepository) +
             cost.copyTie() * tiesOf.keys.filter { it in atomGroup }.sumOf(::unsatisfiedTies)
-        /** Every arc at [arcLevel], from edges and from external uses. */
-        fun arcsAt(arcLevel: Int): Set<Pair<String, String>> {
+        /** Every arc at [arcLevel], from edges and from external uses (tests' uses unless [runtime]). */
+        fun arcsAt(arcLevel: Int, runtime: Boolean = false): Set<Pair<String, String>> {
             val fromEdges = edges.map { chain(atomGroup.getValue(it.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(it.to.atom))[arcLevel - 1] }
-            val fromUses = problem.externalUses.mapNotNull { use ->
+            val fromUses = problem.externalUses.filter { !(runtime && it.test) }.mapNotNull { use ->
                 val groupLevel = level[use.group] ?: return@mapNotNull null
                 if (arcLevel < groupLevel) return@mapNotNull null
                 chain(use.group)[arcLevel - groupLevel] to chain(atomGroup.getValue(use.atom))[arcLevel - 1]
@@ -702,7 +713,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         applications?.let { apps ->
             val moduleArcs = edges.map { chain(atomGroup.getValue(it.from.atom))[apps.level - 1] to chain(atomGroup.getValue(it.to.atom))[apps.level - 1] }
                 .filter { (from, to) -> from != to }.toSet()
-            val allModuleArcs = if (apps.level in arcLevels) arcsAt(apps.level) else moduleArcs
+            val allModuleArcs = if (apps.level in arcLevels) arcsAt(apps.level, runtime = true) else moduleArcs
             result += cost.applicationArc() * moduleArcs.count { arc -> arc.second in apps.groups && arc !in apps.wraps }
             val counts = apps.entryPoints.filter { it in atomGroup }.groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount()
             val next = allModuleArcs.groupBy({ it.first }, { it.second })
@@ -961,6 +972,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             if (new == 0L) arcWeight.remove(key) else arcWeight[key] = new
             if (old == 0L && new != 0L) arcCount[arcLevel]++
             if (old != 0L && new == 0L) arcCount[arcLevel]--
+            if (use.test) {
+                val tests = testArcWeight.getOrDefault(key, 0L) + sign.toLong() * use.weight
+                if (tests == 0L) testArcWeight.remove(key) else testArcWeight[key] = tests
+            }
         }
     }
 

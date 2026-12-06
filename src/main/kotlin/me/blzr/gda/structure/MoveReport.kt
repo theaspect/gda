@@ -456,11 +456,17 @@ object MoveReport {
         val best = shown.joinToString(", ") { (group, delta) -> "$group ${signed(delta)}" + if (group in vendorGroups) " (its vendor's)" else "" }
         fun named(groups: List<String>) = if (groups.size <= 6) groups.sorted().joinToString() else "${groups.size} modules"
         val vendorBlocked = (cycles + frozen).filter { it in vendorGroups }.map { "$it (its vendor's)" }
+        // Why not the vendor's own module, term by term (R048: it cost +17 449 with no visible reason).
+        val vendorWhy = shown.filter { it.first in vendorGroups }.joinToString("; ") { (group, _) ->
+            val parts = layout.breakdownDelta(Relocate(move.move.nodes, move.level, Target.Existing(group))).filterKeys { ' ' !in it }
+                .entries.sortedByDescending { abs(it.value) }.take(5).joinToString(", ") { "${it.key} ${signed(it.value)}" }
+            "$group: $parts"
+        }
         val text = "Alternatives (Q14): " + best.ifEmpty { "none allowed" } +
             (if (cycles.isEmpty()) "" else "; a cycle forbids ${named(cycles)}") +
             (if (frozen.isEmpty()) "" else "; frozen or pinned: ${named(frozen)}") +
             (if (vendorBlocked.isEmpty() || (cycles + frozen).size <= 6) "" else ", among them ${vendorBlocked.joinToString()}")
-        return listOf("", "$text.")
+        return listOf("", "$text.") + (if (vendorWhy.isEmpty()) emptyList() else listOf("", "Vendor's module, by term: $vendorWhy."))
     }
 
     /** The terms a move changed, largest first: `crossing -58000, dragged other:api -120`. */

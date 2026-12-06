@@ -505,6 +505,27 @@ class LayoutTest {
     }
 
     @Test
+    fun `leaves a module's test uses out of what its applications drag`() {
+        // The application app depends on lib; lib's tests use V in the big module v. At runtime app gets lib only.
+        val problem = problem {
+            group("app") { group("pa") { atoms("A") } }
+            group("lib") { group("pl") { atoms("L") } }
+            group("v") { group("pv") { atoms("V", "W", "Z") } }
+            edge("A", "L")
+        }.copy(applications = Applications(2, setOf("app")), externalUses = listOf(ExternalUse("lib", "V", test = true)))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, draggedWeight = 1.0))
+
+        assertEquals(1.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // The same use by lib's main code would drag v in.
+        val runtime = Layout(problem.copy(externalUses = listOf(ExternalUse("lib", "V"))), StructureCost(levelBase = 10.0, lambda = 0.0,
+            nodeWeight = 0.0, modularityWeight = 0.0, draggedWeight = 1.0))
+        assertEquals(4.0, runtime.total)
+        layout.apply(Relocate.atom("W", "pl"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `breaks the total down by term, the applications' terms also per application`() {
         val problem = problem {
             group("pub") { group("pp") { atoms("P") } }

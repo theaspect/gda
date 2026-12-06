@@ -22,7 +22,17 @@ data class Edge(val from: Member, val to: Member, val weight: Int = 1)
  * counts only in the dependencies between groups: moving [atom] away from [group] makes the group depend on its new
  * place (a test in one module using a class moved to another).
  */
-data class ExternalUse(val group: String, val atom: String, val weight: Int = 1)
+data class ExternalUse(
+    val group: String,
+    val atom: String,
+    val weight: Int = 1,
+    /**
+     * A use by [group]'s tests: a dependency of the module's test classpath, so it counts for module dependencies and
+     * reruns, but puts nothing on an application's runtime classpath (R048: a library's test made every application
+     * "drag" a vendor module, +16 272 against the vendor's own module as a target).
+     */
+    val test: Boolean = false,
+)
 
 sealed interface Constraint {
     /** These atoms and groups stay where they are: neither they nor a group holding them moves. */
