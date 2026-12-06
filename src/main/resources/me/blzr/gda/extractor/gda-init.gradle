@@ -8,6 +8,7 @@
 //   testClassesDirs: [absolute path]  the test source set's, likewise
 //   artifacts:      { id: absolute path }   compileClasspath's external jars, only with -Pgda.artifacts=true
 //   processors:     ["group:name"]          declared kapt / annotationProcessor dependencies, likewise
+//   runtimeArtifacts: { id: absolute path } runtimeClasspath's external jars, for a deployable project, likewise (L1)
 //   deployable:     boolean                 applies the application or war plugin, or Grails: something that ships
 // An id is "module:<group>:<name>:<version>" or "project:<path>".
 // The project property gda.configurations (comma-separated) limits which configurations are resolved.
@@ -64,14 +65,18 @@ class GdaModelBuilder implements ToolingModelBuilder {
             testClassesDirs: classesDirsOf(project, 'test'),
             artifacts: wantArtifacts ? artifactsOf(project) : [:],
             processors: wantArtifacts ? processorsOf(project) : [],
-            deployable: ['application', 'war', 'org.grails.grails-web', 'org.grails.grails-core']
-                .any { project.plugins.hasPlugin(it) },
+            runtimeArtifacts: wantArtifacts && isDeployable(project) ? artifactsOf(project, 'runtimeClasspath') : [:],
+            deployable: isDeployable(project),
         ]
     }
 
-    // The external jars compileClasspath resolves to; lenient, so a missing file doesn't fail the model.
-    private static Map artifactsOf(Project project) {
-        def classpath = project.configurations.findByName('compileClasspath')
+    private static boolean isDeployable(Project project) {
+        ['application', 'war', 'org.grails.grails-web', 'org.grails.grails-core'].any { project.plugins.hasPlugin(it) }
+    }
+
+    // The external jars a classpath resolves to; lenient, so a missing file doesn't fail the model.
+    private static Map artifactsOf(Project project, String name = 'compileClasspath') {
+        def classpath = project.configurations.findByName(name)
         if (classpath == null || !classpath.canBeResolved) return [:]
         def result = [:]
         try {

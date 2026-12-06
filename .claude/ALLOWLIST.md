@@ -14,6 +14,7 @@ everything it resolves to.
 | [JUnit Jupiter](#junit-jupiter) (tests only) | `[6.1.3, 6.2)` | build | approved 2026-12-05 |
 | [ASM](#asm) | `[9.10.1, 9.11)` | build | approved 2026-12-06 |
 | [ASM analysis](#asm-analysis) (`asm-analysis`, `asm-tree`) | `[9.10.1, 9.11)` | build | approved 2026-12-06 (Q75) |
+| [Temurin JDK image](#temurin-jdk-image) (Docker, for third-party builds) | `17.0.21_9-jdk-noble` by digest | tool | approved 2026-12-07 (Q82) |
 
 ## Gradle
 
@@ -96,3 +97,16 @@ https://central.sonatype.com/artifact/org.ow2.asm/asm-tree. BSD-3-Clause. 9.10.1
 old). `asm-analysis` requires `asm-tree` 9.10.1, which requires `asm` 9.10.1; nothing else. OSV (queried 2026-12-06):
 none for any version of either. Downloads not published by Maven Central, not measured. Approved by the owner
 2026-12-06 (Q75).
+
+## Temurin JDK image
+
+`eclipse-temurin` 17 JDK, the Docker Official Image, to build third-party code (the SDK fork's proof of concept, Q80)
+in a container instead of on the host: only the repository is mounted, Maven's cache lives in a Docker volume, no
+credentials or home directory are mounted. `./mvnw` inside downloads Apache Maven from Maven Central.
+**Rejected:** building on the host (the build's plugins would see the host's credentials).
+
+**Trust analysis (2026-12-07):** Eclipse Adoptium (Eclipse Foundation), a Docker Official Image:
+https://github.com/adoptium/containers, https://hub.docker.com/_/eclipse-temurin. About 405 million pulls, 823 stars.
+GPLv2 with the Classpath Exception. Tag `17.0.21_9-jdk-noble` pushed 2026-11-20 (17 days old), pinned by digest
+`sha256:e7984fb69c35910b108a5070b30631c8d350142317b91a5f57313d753fd69987`. Advisories for the image not queried
+(OS packages of Ubuntu noble; OSV covers the JDK's own). Approved by the owner 2026-12-07 (Q82).
