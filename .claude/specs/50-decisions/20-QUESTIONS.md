@@ -17,6 +17,7 @@ come last, unnumbered.
 | — | Suggest renaming packages a module adopted, so each module holds only its own package; a rename per package is an acceptable pull request; a preferred package per module, optional | yes (the user's direction) | D091 |
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
+| — | Assess R043 | done: 9 / 1 / 4 of the 14, the run 24 / 11 / 5 | journal; plan Q27–Q29 |
 | Q61 | The sibling is read-only to the user: freeze its modules, or keep optimizing it? | keep it: read-only means the user doesn't commit to its main branches directly, but pull requests are fine; every recommendation inside it is for its team; analyze it too | its moves stay; findings for it carry its prefix and its team |
 | Q60 | The worktrees of the sibling's main and the target's main (for local publishing): remove or keep? | keep them for now | — |
 | Q59 | The sibling's main doesn't build against the local publish of the target (20 November); publish the target's main locally? | yes, safely; the sibling is read-only to the user | the target's main built in a detached worktree and its five published modules published to the local Maven repository, the old ones backed up privately; the sibling's main built in its own detached worktree, nothing changed in it |
