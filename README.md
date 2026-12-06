@@ -134,6 +134,7 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 | `gda analyze tree` | Each project's dependencies as one tree, every edge tagged with the configurations that hold it. |
 | `gda analyze optimize` | The structure optimizer: recommended moves, a report, and `--metrics`. |
 | `gda analyze assessments <report>` | Records an assessed report's verdicts in the triage file. |
+| `gda analyze survey` | Before a first run: committers (aliases merged), proposed teams, module layers and applications, vendor candidates, generated code, a draft configuration. Reads sources and git only. |
 | `gda analyze test-times` | Tests, failures and seconds per module from the JUnit reports; `--out`, `--baseline` compare a change. |
 | `gda analyze export` | Planned: JSON and Graphviz DOT. |
 | `gda analyze recommend` | Planned: unused and undeclared dependencies. |
