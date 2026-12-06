@@ -47,6 +47,25 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R046: entities pinned by annotation (2026-12-06)
+
+**Setup.** R045 plus `pinAnnotations` for the mapped-entity annotation (D097: 79 files in the target, 45 in the
+sibling carry it), on gda finding a nested annotation's jar by its top-level class.
+
+**Facts.**
+
+- 186 708 → 120 774; all 40 judged before. Agree kept 24 of 46, Partly 12 of 29, **Disagree dropped 17 of 21**: the
+  sibling's entity stays in its domain module.
+- The command-line subcommands still move into a library: their framework's jar is now counted, but its index size
+  is 2 (one top-level class holding the rest as nested ones), so the library term charges 0.1. By meaning the
+  commands are entry points: the framework calls them, like controllers.
+
+**Conclusions.**
+
+- The command-line framework's command annotation joins the default entry-point annotations (the next run). Library
+  sizes by top-level classes understate single-class frameworks: noted, not changed (it would recalibrate every
+  library weight).
+
 ## R045: the copy follows its original (2026-12-06)
 
 **Setup.** R044's configuration on gda freeing a copy's move only when it joins its original in an imported module
