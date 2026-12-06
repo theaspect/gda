@@ -8,6 +8,12 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Some splits are made for security, a read API and a writing API extending it | yes (the owner's direction) | D107: `guarded` |
+| Q71 | Implement the first two pull requests of the enrichment chain (the contract and the runner, then the gate's list) in a detached worktree, measured before and after? | open | |
+| Q70 | Do the handlers moved to vendor modules keep their package or take the module's own? | open | |
+| Q69 | When two handlers claim one upload: fail the job, or log and run none? | open | |
+| Q68 | Place each enrichment handler with the system it writes to? | open | |
+| Q67 | Are the "stages" the eleven enrichers, or the steps inside each? | open | |
 | — | A preliminary run: collect committers, propose teams, the module hierarchy, detect vendor packages | yes (the user's direction) | plan Q25: `gda analyze survey` |
 | — | Draw the hierarchy with what moves where | yes (the user's direction) | plan Q26 |
 | — | Build the HTTP client extension in a worktree; assess R043 | yes, both | an agent in the target's context implements and measures the private finding in a detached worktree; another assesses R043 |

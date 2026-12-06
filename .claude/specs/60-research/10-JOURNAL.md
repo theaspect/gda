@@ -47,6 +47,32 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R056: interfaces split by their clients (2026-12-06)
+
+**Setup.** R055 with `splitInterfaces = true` (D104), and the read re-done for cache version 13, which keeps each
+interface's declared methods for the *Depend on an interface* section (D105).
+
+**Facts.**
+
+- 20 interfaces split by their clients, beside 133 classes split by cohesion and 71 core classes split by vendor.
+  Start 188 301, end 116 869 in 40 moves, 9 minutes.
+- **No role interface and no single part moved.** Two moves carry a split class, and each takes all its parts at
+  once, which is the whole class.
+- *Depend on an interface*: 568 references could take an interface instead of a concrete class, and **no module
+  dependency goes** when they all do. The most common: controllers using only a request context's client id.
+- The enrichment package (a core service choosing one of eleven vendor enrichers) moves whole from a shared library
+  to the application, and three of its enrichers then move on to their vendors' modules. An agent's design for the
+  same service (a contract in the core, each enricher a handler in its vendor's module, a chain of responsibility)
+  needs the dependency inverted, which no move here makes.
+
+**Conclusions.**
+
+- Here ISP splits find no client that would leave its module with a role, the same answer as R053 for cohesion. Kept as an option, off by
+  default.
+- Narrowing to interfaces is a local clean-up here, not a structural lever: the interfaces sit in the same module
+  as their classes, so the dependency stays. Q66 (a narrowing move) drops in value for this target.
+- Next: R057 with contracts extracted (M2), to see whether a vendor part leaves with its contract left in the core.
+
 ## R055: vendor splits of services only (2026-12-06)
 
 **Setup.** R054 with interfaces, contract modules and generated members left out of vendor splits.

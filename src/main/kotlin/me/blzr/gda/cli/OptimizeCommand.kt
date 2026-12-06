@@ -158,8 +158,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // M1 (D101): classes doing unrelated things, split into one atom per method group; entry points and frozen code aside.
         // Groups of three methods or more, at most four parts a class: smaller groups stay in the class (R052: 2 369
         // parts from 306 classes slowed the search and split nothing worth it).
+        // D107: types split apart for security are never split again.
+        val guarded = me.blzr.gda.structure.Guarded(run.guarded)
         val splits: MutableMap<String, List<Set<String>>> = if (!run.splitClasses) mutableMapOf() else me.blzr.gda.structure.Cohesion.find(bytecode, minMethods = 3)
-            .filter { split -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
+            .filter { split -> !guarded.of(split.cls) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
             .associate { split -> split.cls to split.groups.take(4).map { it.methods.toSet() } }
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
             .toMutableMap()
@@ -167,13 +169,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // Classes of API (contract) modules aside: their methods are a contract.
         val apiModules = run.apiModules.toSet().ifEmpty { projects.map { it.path }.filter { it.endsWith("-api") }.toSet() }
         val vendorSplits = if (!run.splitVendors || run.vendors.isEmpty) emptyMap() else me.blzr.gda.structure.VendorSplits.find(bytecode, { run.vendors.ofClass(it) })
-            .filterKeys { cls -> (run.freeze + apiModules).none { module -> bytecode[module]?.classes?.contains(cls) == true } }
+            .filterKeys { cls -> !guarded.of(cls) && (run.freeze + apiModules).none { module -> bytecode[module]?.classes?.contains(cls) == true } }
             .also { progress("split ${it.size} core classes by vendor (M1b)") }
         for ((cls, split) in vendorSplits) splits[cls] = split.groups
         // Q64 (D104): interfaces split by their clients into role interfaces.
         if (run.splitInterfaces) {
             val roles = me.blzr.gda.structure.InterfaceSplits.find(bytecode)
-                .filterKeys { cls -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(cls) == true } }
+                .filterKeys { cls -> !guarded.of(cls) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(cls) == true } }
             progress("split ${roles.size} interfaces by their clients (Q64)")
             for ((iface, groups) in roles) splits.putIfAbsent(iface, groups)
         }
@@ -305,15 +307,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
             // Q65: references a class's interface would serve, and the module dependencies narrowing would remove.
             val classModule = bytecode.flatMap { (project, read) -> read.classes.map { it to project } }.toMap()
-            val narrowSection = me.blzr.gda.structure.NarrowTypes.let { n ->
-                val found = n.find(bytecode)
-                n.section(found, n.removals(bytecode, found, classModule::get))
-            }
+            val narrowings = me.blzr.gda.structure.NarrowTypes.find(bytecode)
+            val narrowSection = me.blzr.gda.structure.NarrowTypes.let { n -> n.section(narrowings, n.removals(bytecode, narrowings, classModule::get)) }
+            val guardedSection = guarded.section(bytecode, narrowings)
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + narrowSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
