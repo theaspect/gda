@@ -133,6 +133,10 @@ indexed by `findings/README.md` (ID, title, summary, status, team).
   - **Status**: ready, follow-up or idea;
   - **Source**: optimizer, agent, copies or owner;
   - then Why (evidence with paths), Change, What follows, Checks.
+- **Problems found on the way** go in too, not only moves (the owner): a *Problems found* section in the finding
+  that met them, each with path:line evidence, and a finding of its own when the fix is self-contained.
+- **Link the refactoring** in Fowler's catalogue where one applies (`https://refactoring.com/catalog/…`), so the
+  reader can look it up.
 - **Ready** means checked against the target's sources: imports, users per module, build-file dependencies, the
   version catalog. An agent's or the optimizer's claim alone is an idea.
 - **A blocker** says what it blocks, its verified facts, and the unverified ones apart.

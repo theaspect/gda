@@ -7,14 +7,12 @@ import org.junit.jupiter.api.Test
 
 /** Types split apart for security (D107). */
 class GuardedTest {
-    private fun call(from: String, to: String, member: String) = Reference(from, "run", to, member, ReferenceKind.CALL)
-    private fun inherit(from: String, to: String) = Reference(from, "", to, "", ReferenceKind.INHERIT)
 
     // c.StoreApi (read) ← c.StoreWriteApi (write); c.Report only reads through the writing API, c.Sync writes.
     private val code = mapOf(
         ":client" to Bytecode(
             setOf("c.StoreApi", "c.StoreWriteApi"), listOf(inherit("c.StoreWriteApi", "c.StoreApi")),
-            shapes = mapOf("c.StoreApi" to setOf("interface"), "c.StoreWriteApi" to setOf("interface")),
+            shapes = interfaces("c.StoreApi", "c.StoreWriteApi"),
             members = mapOf("c.StoreApi" to setOf("get"), "c.StoreWriteApi" to setOf("put")),
         ),
         ":app" to Bytecode(

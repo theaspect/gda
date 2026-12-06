@@ -60,6 +60,9 @@ class VendorSplitsTest {
         assertTrue(problem.edges.any { it.from.atom == "c.Export#2" && it.to.atom == "c.Export#2^" })
         assertTrue("c.Export#2^" in problem.splits!!.parts.getValue("c.Export"))
         assertEquals(1, problem.splits!!.scope["c.Export"])
+        // Reaching the contract reaches its implementation: not dead code.
+        val dead = DeadCode.find(problem, withCaller, EntryPoints(), pinned = setOf("c.Pipeline"))
+        assertTrue("c.Export#2" !in dead.unreachable, dead.unreachable.toString())
     }
 
     @Test

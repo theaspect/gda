@@ -88,6 +88,10 @@ object DeadCode {
             }
         }
 
+        // A contract part (D106) dispatches to its implementation the same way (R058: 106 implementations whose core
+        // callers call their contract instead showed as dead).
+        for (atom in atoms) if (atom.endsWith("^") && atom.removeSuffix("^") in atoms) next.getOrPut(atom) { mutableSetOf() } += atom.removeSuffix("^")
+
         val reached = roots.keys.toMutableSet()
         val queue = ArrayDeque(reached)
         while (queue.isNotEmpty()) {

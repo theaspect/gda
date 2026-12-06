@@ -83,7 +83,9 @@ One run at a time, one change per run.
    `api(...)` re-exports. Then `gda analyze assessments <report>` records the verdicts, so the next run skips them.
    Count the verdicts yourself (the first word of each line) before reporting them.
 3. **Findings**: an Agree move or chain that is a self-contained pull request becomes `runs/findings/F0NN-<what>.md`:
-   Summary, Team (commit counts per team), Status, Source, Why, Change, What follows, Checks.
+   Summary, Team (commit counts per team), Status, Source, Why, Change, What follows, Checks. Problems met on the
+   way (a drifted copy, a swallowed exception, an untested class) go in a *Problems found* section, and a finding of
+   their own when the fix is self-contained. Link the refactoring in Fowler's catalogue where one applies.
 4. **Tune**: sort each disagreement. A term decides every move: change its weight. Missing knowledge a setting
    holds (a pin, a freeze, an API module, a vendor override): add it. Change one thing, rerun. What no setting fixes
    is a gap in gda: note it for phase 4.
