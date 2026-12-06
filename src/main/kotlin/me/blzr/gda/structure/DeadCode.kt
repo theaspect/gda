@@ -14,6 +14,9 @@ data class EntryPoints(
 ) {
     companion object {
         val DEFAULT_ANNOTATIONS = setOf(
+            // A command-line framework's commands are called by it, like controllers (R045: subcommands moved into a
+            // library; their framework, one top-level class with nested ones, weighs nothing in the library term).
+            "picocli.CommandLine\$Command",
             "io.micronaut.http.annotation.Controller",
             "io.micronaut.scheduling.annotation.Scheduled",
             "io.micronaut.runtime.event.annotation.EventListener",
