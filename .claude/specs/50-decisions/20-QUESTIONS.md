@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q86 | Model applications' closures from declared project dependencies too (plan Q33)? The library weight's best move (R075) saves nothing until the declared but unused dependencies go (F031) | open | — |
+| Q85 | Offer the target the build-side slimming (F039 level B, 48 → 4.9 MB) and the native runtime's platforms (variant F, 49.5 → 9.2 MB) as pull requests, verified in worktrees already? | open | — |
+| Q84 | Open the SDK split upstream as a draft pull request (from the fork's PR #1), or keep it in the fork for now? | open | — |
 | — | Check every variant, then a pull request in the fork with the analysis and tools to reproduce; then work on what needs no owner | yes (the owner's directions, while away) | F039 levels A, B verified, C fails, F verified; the fork's PR #1; B2 (D121), G1 |
 | — | Add external libraries' weight and proposals to split them, now that jars can be split | yes (the owner's direction) | D120, R071–R072; plan L2 (a cost term) |
 | Q83 | A Gradle plugin in the target that slims the SDK's service jar on every classpath (dev runs included), not only in the package? | start with level A (keep every request, response and marshaller; drop the rest) and record the further options | F039: level A prototyped in a worktree; levels B, C and more recorded |
