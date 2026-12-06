@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Tests deserve a DSL too; the pipeline spec is one | yes (the owner's direction) | plan F5 widened |
+| — | Detect where extracting a DSL would cut complexity (much spreadsheet code); investigate how the model can find such places | yes (the owner's direction) | plan F8 |
 | — | Later: gda as an MCP or ACP server | noted | plan F7 |
 | Q74 | Take the catalogue's items in order: repeated switches, middle man, inline class; measure each first? | yes | plan F1–F3 |
 | Q73 | Which book: the catalogue of Fowler's *Refactoring*? | yes; link the catalogue in the analysis where it applies, so the reader can look it up | report and findings link refactoring.com |
