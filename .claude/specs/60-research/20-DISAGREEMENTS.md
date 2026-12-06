@@ -29,3 +29,5 @@ themselves are in the private triage file. Newest kinds last. A contribution fro
 | 20 | Moved a vendor package into a module a move created, then classes after it | Tests' uses counted as a runtime dependency: the vendor module seemed to drag into every application (+16 272) | Tests' uses out of the applications' reach (D098) | R049 |
 | 21 | Moved the core's own sync metadata to a vendor module | A label from the package name only | `vendor.class.<class> = core` (configuration) | R048 |
 | 22 | Moved classes inside the sibling into a module lacking libraries they need | Four libraries the target module lacks (checked: not even transitively), priced by size only (+51) | A price per missing library (D099) | R050 |
+| 23 | Took a repository a library's own test uses out of the library | A test use costs one dependency, never more, even pointing against the main direction | Open (Q32) | — |
+| 24 | Moved a helper for a stub application whose build file declares the library anyway | An application's closure from code references only; every foreign entry point counted as waste | Open (Q33) | — |

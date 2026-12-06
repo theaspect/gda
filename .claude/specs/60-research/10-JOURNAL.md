@@ -47,6 +47,31 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R050 assessed: 32 Agree, 7 Partly, 1 Disagree of 40 (2026-12-06)
+
+**Setup.** An agent judged R050's nine new moves.
+
+**Facts.**
+
+- The nine: 7 Agree, 1 Partly, 1 Disagree. The run: **32 / 7 / 1**, the best of the research (R044: 23 / 12 / 5;
+  R041: 25 / 13 / 2; R016: 13 / 6 / 1 of 20; R001: 1 / 6 / 13).
+- The vendor's structure package now goes to the vendor's module whole, with its result classes: an earlier finding
+  produced in the right module, though split over two moves and seven small ones.
+- Partly: a package move carried six extra classes, a multi-vendor export (whose home is an application, an earlier
+  finding) and a repository a library's own test uses. **Gap 1:** tests' uses never forbid a move that leaves a
+  test depending on a module that depends on its own module; they cost one dependency (+100) and no more.
+- Disagree: a helper file into the domain module for a three-class stub application's sake (−5 133 of dragged
+  classes and foreign entry points). The stub's build file declares the library anyway, so the move removes nothing
+  from its classpath; and part of what it would "drop" is a filter a public service wants. **Gap 2:** an
+  application's closure comes from its code's references, not its build file, and every foreign entry point it
+  reaches counts as waste. The missing-library term priced the helper's move into the domain module (+221),
+  rightly too small to decide it.
+
+**Conclusions.**
+
+- Configuration next: pin the repository the library's test uses. gda: price a test dependency against the main
+  direction (Q32); an application's closure from its build file's dependencies too (Q33).
+
 ## R050: a price per missing library; every judged Disagree gone (2026-12-06)
 
 **Setup.** R049 plus `missingLibraryWeight` 200 (D099, a guess: adding a dependency costs about two module
