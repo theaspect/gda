@@ -120,8 +120,11 @@ module holding the copy, so the original stays where that repository can take it
 repository's module costs `repositoryMoveWeight`.
 
 `package.<module> = com.example.lib` (the module's path without its first colon, `a/b` for `:a:b`): the package
-every class of that module should live under (Q23). Optional: without it, a module's package is the deepest prefix
-60% of its classes share. The report lists each package a module holds outside its own, with a rename, one pull
+every class of that module should live under (Q23). Optional: without it, a module's package is the package named
+after it (a segment, or consecutive segments, spelling its name: `appweb.api` for `:app-web-api`), else the prefix 90%
+of its classes share, unless several modules share that prefix or it names another module. `packageDepth = 3` sets
+the project's convention for that prefix (`com.example.app`); 0 takes the deepest. A vendor's package
+(`com.example.vendor.acme`) is never adopted, wherever it lives. Frozen modules and other repositories aside. The report lists each package a module holds outside its own, with a rename, one pull
 request each; a move that leaves one says so; `adoptedPackages` counts them.
 
 `verifyTests = dependents` (or `all`): which tests the skill runs in a worktree before and after applying a finding
