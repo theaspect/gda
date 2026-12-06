@@ -158,10 +158,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // M1 (D101): classes doing unrelated things, split into one atom per method group; entry points and frozen code aside.
         // Groups of three methods or more, at most four parts a class: smaller groups stay in the class (R052: 2 369
         // parts from 306 classes slowed the search and split nothing worth it).
-        val splits = if (!run.splitClasses) emptyMap() else me.blzr.gda.structure.Cohesion.find(bytecode, minMethods = 3)
+        val splits: MutableMap<String, List<Set<String>>> = if (!run.splitClasses) mutableMapOf() else me.blzr.gda.structure.Cohesion.find(bytecode, minMethods = 3)
             .filter { split -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
             .associate { split -> split.cls to split.groups.take(4).map { it.methods.toSet() } }
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
+            .toMutableMap()
+        // M1b (D103): core classes split by vendor; such a split wins over a cohesion one for its class.
+        val vendorSplits = if (!run.splitVendors || run.vendors.isEmpty) emptyMap() else me.blzr.gda.structure.VendorSplits.find(bytecode, { run.vendors.ofClass(it) })
+            .filterKeys { cls -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(cls) == true } }
+            .also { progress("split ${it.size} core classes by vendor (M1b)") }
+        for ((cls, split) in vendorSplits) splits[cls] = split.groups
+        val splitVendors = vendorSplits.mapValues { it.value.vendors }
         // What each split makes change: callers and tests (D102).
         val testReferences = merged.testReferences.values.flatten()
         val splitScopes = splits.mapValues { (cls, groups) -> me.blzr.gda.structure.SplitScope.of(cls, groups, bytecode, testReferences) }
@@ -173,7 +180,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
-            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes,
+            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }

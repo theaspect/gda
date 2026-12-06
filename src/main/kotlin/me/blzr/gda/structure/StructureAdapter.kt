@@ -124,6 +124,8 @@ object StructureAdapter {
         splits: Map<String, List<Set<String>>> = emptyMap(),
         /** Per split class: what a split makes change (D102). */
         splitScopes: Map<String, SplitScope.Scope> = emptyMap(),
+        /** Per class split by vendor (M1b): each group's vendor, the core's null; a vendor's part carries its label. */
+        splitVendors: Map<String, List<String?>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -205,6 +207,7 @@ object StructureAdapter {
         val partOf = HashMap<Pair<String, String>, String>()
         val splitParts = HashMap<String, List<String>>()
         val partMembers = HashMap<String, List<String>>()
+        val partVendor = HashMap<String, String>()
         for ((cls, methodGroups) in splits) {
             if (cls !in atoms || methodGroups.size < 2) continue
             val names = methodGroups.indices.map { if (it == 0) cls else "$cls#${it + 1}" }
@@ -217,6 +220,7 @@ object StructureAdapter {
             }
             splitParts[cls] = names
             names.forEachIndexed { i, name -> partMembers[name] = methodGroups[i].sorted() }
+            splitVendors[cls]?.forEachIndexed { i, vendor -> if (vendor != null && i < names.size) partVendor[names[i]] = vendor }
         }
         fun part(atom: String, member: String) = partOf[atom to member] ?: atom
 
@@ -319,7 +323,7 @@ object StructureAdapter {
         val labels = if (vendors.isEmpty) null else Labels(
             level = moduleLevel,
             atomLabels = atoms.keys.filter { atoms.getValue(it).substringBefore('/') !in repositoryOf }
-                .associateWith { vendors.ofClass(classOf(it)) }.filterValues { it.isNotEmpty() },
+                .associateWith { atom -> partVendor[atom]?.let { setOf(it) } ?: vendors.ofClass(classOf(atom)) }.filterValues { it.isNotEmpty() },
             groupLabels = groups.filter { it.level == moduleLevel && it.id !in repositoryOf }.associate { it.id to vendors.ofModule(it.id) },
             allowed = vendors.allowed,
         )
