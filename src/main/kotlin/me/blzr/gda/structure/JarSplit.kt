@@ -134,11 +134,12 @@ object JarSplit {
      * root package (`com/example/services/shop`), whose classes (the clients, their builders and
      * configuration) name every operation: the stop set.
      */
-    fun split(jar: Map<String, Entry>, root: String): Split {
+    fun split(jar: Map<String, Entry>, root: String, byResource: Boolean = false): Split {
         val client = jar.keys.filter { it.substringBeforeLast('/') == root }.toSet()
         val operations = operations(jar)
         val closures = operations.associateWith { closure(jar, seeds(jar, it), client) }
-        val familyOf = operations.associateWith { family(resource(it)) }
+        // By resource, finer jars (J3: a family of 38 operations where a user calls 3).
+        val familyOf = operations.associateWith { if (byResource) resource(it) else family(resource(it)) }
         val reachedBy = HashMap<String, MutableSet<String>>()
         for ((op, classes) in closures) for (c in classes) reachedBy.getOrPut(c) { HashSet() } += familyOf.getValue(op)
         // The asynchronous side is a jar of its own (J001: 1.9 MB of the client the owner's synchronous code never loads).
@@ -224,7 +225,7 @@ object JarSplit {
         if (uses.isNotEmpty()) {
             val known = uses.filter { it in split.closures }
             val used = split.families.filter { f -> f.operations.any { it in known } }
-            val families = used + split.families.filter { f -> used.any { u -> f.name in u.dependsOn } }
+            val families = (used + split.families.filter { f -> used.any { u -> f.name in u.dependsOn } }).distinctBy { it.name }
             val needed = core + families.flatMap { it.exclusive }
             val minimal = split.client + known.flatMap { split.closures.getValue(it) - split.async }
             appendLine("## One user")
