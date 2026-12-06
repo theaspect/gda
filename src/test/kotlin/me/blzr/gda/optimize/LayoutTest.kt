@@ -505,6 +505,24 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each library a module lacks for its classes, in no version`() {
+        // A needs json (one class: size 1); module a has it in another version, module b has nothing.
+        val problem = problem {
+            group("a") { group("pa") { atoms("A") } }
+            group("b") { group("pb") { atoms("B") } }
+        }.copy(libraries = Libraries(
+            2, atomArtifacts = mapOf("A" to setOf("module:g:json:2")), size = mapOf("module:g:json:2" to 1), dependsOn = emptyMap(),
+            groupProvides = mapOf("a" to setOf("module:g:json:1"), "b" to emptySet()),
+        ))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, missingLibraryWeight = 200.0))
+
+        assertEquals(0.0, layout.total)
+        assertEquals(200.0, layout.delta(Relocate.atom("A", "pb")))
+        layout.apply(Relocate.atom("A", "pb"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `leaves a module's test uses out of what its applications drag`() {
         // The application app depends on lib; lib's tests use V in the big module v. At runtime app gets lib only.
         val problem = problem {

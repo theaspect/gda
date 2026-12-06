@@ -37,6 +37,16 @@ data class Libraries(
     fun missingSize(direct: Collection<String>, provided: Set<String>): Long =
         direct.flatMapTo(HashSet()) { closure(it) }.filter { it !in provided }.sumOf { (size[it] ?: 0).toLong() }
 
+    /**
+     * The libraries in [direct] that [provided] has in no version (D099): each a dependency to add to the build file,
+     * however small its jar (R048: four missing libraries weighed less than a modularity gain at 0.05 a class).
+     */
+    fun missingCount(direct: Collection<String>, provided: Set<String>): Int {
+        fun module(id: String) = id.removePrefix("module:").split(':').take(2).joinToString(":")
+        val have = provided.mapTo(HashSet(), ::module)
+        return direct.map(::module).toSet().count { it !in have }
+    }
+
     /** The processors [needed] that the group, if it is an existing one, doesn't declare. */
     fun missing(group: String, needed: Collection<String>): Int {
         val declared = groupProcessors[group] ?: return 0

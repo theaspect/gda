@@ -400,7 +400,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         cost.misplaced() * misplacedAtoms + cost.foreignVendor() * foreignVendorAtoms + cost.crossing() * badWeight +
             cost.crossingArc() * badArcWeight.size
 
-    private val libraries = problem.libraries?.takeIf { cost.library() != 0.0 || cost.processor() != 0.0 }
+    private val libraries = problem.libraries?.takeIf { cost.library() != 0.0 || cost.processor() != 0.0 || cost.missingLibrary() != 0.0 }
 
     /** Per group at the library level: each library or processor → how many of its atoms need it. */
     private val libraryRefs = HashMap<String, HashMap<String, Int>>()
@@ -440,7 +440,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val libraries = libraries ?: return 0.0
         if (level[group] != libraries.level) return 0.0
         val size = librarySize.getOrPut(group) { libraries.missingSize(libraryRefs[group]?.keys.orEmpty(), provides(group)) }
-        return cost.library() * size + cost.processor() * libraries.missing(group, processorRefs[group]?.keys.orEmpty())
+        val direct = libraryRefs[group]?.keys.orEmpty()
+        val missing = if (cost.missingLibrary() == 0.0) 0 else libraries.missingCount(direct, provides(group))
+        return cost.library() * size + cost.processor() * libraries.missing(group, processorRefs[group]?.keys.orEmpty()) +
+            cost.missingLibrary() * missing
     }
 
     /** Modules (groups one level under the root) that moves created (D078). */
@@ -774,7 +777,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 val direct = atoms.flatMapTo(HashSet()) { libraries.atomArtifacts[it].orEmpty() }
                 val needed = atoms.flatMapTo(HashSet()) { libraries.atomProcessors[it].orEmpty() }
                 result += cost.library() * libraries.missingSize(direct, provides(group)) +
-                    cost.processor() * libraries.missing(group, needed)
+                    cost.processor() * libraries.missing(group, needed) + cost.missingLibrary() * libraries.missingCount(direct, provides(group))
             }
             val insideWeight = edges.filter { it.from.atom in atoms && it.to.atom in atoms }.sumOf { it.weight.toLong() }
             result -= modularityGain(groupLevel, insideWeight, atoms.sumOf { outWeight[it] ?: 0L },
