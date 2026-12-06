@@ -216,6 +216,7 @@ A8 in the journal).
 | `foreignVendorWeight` | a vendor's class in another vendor's module, on top of `misplacedWeight` (D086) | 300: twice as bad as waiting in core |
 | `repositoryMoveWeight` | a class in a module of another repository than its own: a release and a version bump of the published module (D087) | unchecked guess, 1000: ten module dependencies |
 | `copyTieWeight` | each identical copy another repository keeps of a class not in a module it imports (D093): the copy should be deleted and the original published | unchecked guess, 300: three module dependencies |
+| `missingLibraryWeight` | each library a module's classes need directly that its classpath lacks in any version (D099): a dependency to add to its build file, whatever the jar's size (`libraryWeight` prices the size) | unchecked guess, 200: two module dependencies |
 | `crossingWeight` | each reference crossing a vendor bound | 5: a class core uses heavily stays (it needs an extension point); one barely used moves |
 | `crossingArcWeight` | each (module, vendor) dependency that shouldn't be (D059) | 1500: more than five misplaced classes |
 | `applicationArcWeight` | each dependency on an application | 2000: more than any single move gains |
