@@ -256,8 +256,9 @@ class StructureAdapterTest {
 
     @Test
     fun `needs a framework's jar for a class using it through annotations only`() {
-        val code = mapOf(":cli" to Bytecode(setOf("c.Sub"), emptyList(), annotations = mapOf("c.Sub" to setOf("fw.Command"))))
-        val libraries = StructureCache.LibraryData(size = mapOf("module:fw:cli:1" to 10), classArtifact = mapOf("fw.Command" to "module:fw:cli:1"))
+        // A nested annotation class is indexed by its top-level class (R045).
+        val code = mapOf(":cli" to Bytecode(setOf("c.Sub"), emptyList(), annotations = mapOf("c.Sub" to setOf("fw.CommandLine\$Command"))))
+        val libraries = StructureCache.LibraryData(size = mapOf("module:fw:cli:1" to 10), classArtifact = mapOf("fw.CommandLine" to "module:fw:cli:1"))
         val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":cli", emptyList(), emptyMap())), code, Depth.MODULE, emptySet(), libraries = libraries).problem
 
         assertEquals(setOf("module:fw:cli:1"), problem.libraries!!.atomArtifacts["c.Sub"])

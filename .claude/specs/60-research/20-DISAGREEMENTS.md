@@ -23,7 +23,7 @@ themselves are in the private triage file. Newest kinds last. A contribution fro
 | 14 | Valued a copied class's publication at a hundred times its worth | A copy priced as a use: the original's whole module closure per application | A tie priced per copy (D093) | R043 → R044 |
 | 15 | Kept the sibling reaching a library through a copy of an unpublishable class | A tie to an original the sibling can't take | No such tie (Q27) | R044 |
 | 16 | Moved contract-like classes into applications instead of publishing a copied original | The move publishing the original never generated | Tied originals offered the imported modules (Q28) | R044 |
-| 17 | Published a copied class to one module, replaced the copy from another | Copy and original priced apart | A copy free only joining its original (D093 amended) | R045 (pending) |
+| 17 | Published a copied class to one module, replaced the copy from another | Copy and original priced apart | A copy free only joining its original (D093 amended) | R045 |
 | 18 | Moved an entity out of its domain module (both repositories) | A convention the cost can't see | `pinAnnotations` (D097) | pending |
-| 19 | Moved command-line subcommands into a library without their framework | A framework used through annotations only | Annotation jars count as needed libraries (D096) | pending |
+| 19 | Moved command-line subcommands into a library without their framework | A framework used through annotations only | Annotation jars count as needed libraries (D096), a nested annotation by its top-level class | R046 (pending) |
 | 20 | Moved a vendor package into a module a move created, then classes after it | Greedy order and the price of a new module | Open: the vendor module was outbid (journal R034–R036) | — |
