@@ -45,8 +45,9 @@ fun interface MoveGenerator {
 internal fun vendorHomes(layout: Layout, atoms: Collection<String>, current: String): List<Target> {
     val labels = layout.problem.labels ?: return emptyList()
     val shared = atoms.map { labels.atomLabels[it].orEmpty() }.toSet().singleOrNull()?.takeIf { it.isNotEmpty() } ?: return emptyList()
-    val homes = labels.groupLabels.filter { (group, groupLabels) -> groupLabels == shared && layout.isOpen(group) }.keys
-        .filter { it in layout.groupsAt(labels.level) }
+    // A labelled group a move emptied is gone: only live groups (R034).
+    val live = layout.groupsAt(labels.level).toHashSet()
+    val homes = labels.groupLabels.filter { (group, groupLabels) -> group in live && groupLabels == shared && layout.isOpen(group) }.keys
     return homes.mapNotNull { home ->
         when (labels.level) {
             1 -> if (home == current) null else Target.Existing(home)
