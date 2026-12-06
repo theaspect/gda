@@ -490,6 +490,11 @@ class LayoutTest {
         val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, copyTieWeight = 300.0))
 
         assertTrue(Relocate(setOf("S"), 0, Target.New(Target.Existing("pub"))) in ConsumerMoves.candidates(layout))
+        // The copy X leaving for an imported module is a deletion; for any other module of the target, a move.
+        val withCopy = Layout(problem.copy(repositories = problem.repositories!!.copy(copies = setOf("X"))), StructureCost(levelBase = 10.0,
+            lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, repositoryMoveWeight = 1000.0))
+        assertEquals(0.0, withCopy.delta(Relocate.atom("X", "pp")))
+        assertEquals(1000.0, withCopy.delta(Relocate.atom("X", "pv")))
         // The tie costs until the original sits where the repository can take it: priced once, not per class reached.
         assertEquals(300.0, layout.total)
         assertEquals(-300.0, layout.delta(Relocate.atom("S", "pp")))

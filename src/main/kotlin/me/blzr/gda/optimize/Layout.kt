@@ -71,8 +71,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Whether [atom] sits in a module of another repository than its own; a copy leaving is a deletion (Q29). */
     private fun isForeignRepository(atom: String): Boolean {
         val repositories = repositories ?: return false
-        if (atom in repositories.copies) return false
-        return repositories.home[atom].orEmpty() != repositoryOf(chain(atomGroup.getValue(atom))[repositories.level - 1])
+        val home = repositories.home[atom].orEmpty()
+        val module = chain(atomGroup.getValue(atom))[repositories.level - 1]
+        // A copy taken from a module its repository imports is a deletion, free; anywhere else it is a move (R044).
+        if (atom in repositories.copies && module in repositories.published[home].orEmpty()) return false
+        return home != repositoryOf(module)
     }
 
     /** Per original: the repositories keeping a copy of it (D093). */
