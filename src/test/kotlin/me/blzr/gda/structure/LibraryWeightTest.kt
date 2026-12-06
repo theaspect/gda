@@ -53,6 +53,20 @@ class LibraryWeightTest {
     }
 
     @Test
+    fun `finds a library another library's bytecode names`(@TempDir dir: File) {
+        fun jarWith(name: String, entry: String, content: String) = File(dir, "$name.jar").also { file ->
+            ZipOutputStream(file.outputStream()).use { zip -> zip.putNextEntry(ZipEntry(entry)); zip.write(content.toByteArray()); zip.closeEntry() }
+        }
+        val files = mapOf(
+            "g:native" to jarWith("native", "org/example/native/Log.class", "x"),
+            "g:checks" to jarWith("checks", "org/example/checks/Crc.class", "...org/example/native/Log..."),
+            "g:plain" to jarWith("plain", "org/example/plain/P.class", "nothing"),
+        )
+        assertEquals("g:checks", LibraryWeight.referredBy("g:native", setOf("g:plain", "g:checks"), files))
+        assertEquals(null, LibraryWeight.referredBy("g:native", setOf("g:plain"), files))
+    }
+
+    @Test
     fun `an entry point of a packaged module is reached`() {
         assertEquals(setOf(":app", ":lib", ":base"), LibraryWeight.packaged(":app", mapOf(":app" to setOf(":lib"), ":lib" to setOf(":base"))))
     }
