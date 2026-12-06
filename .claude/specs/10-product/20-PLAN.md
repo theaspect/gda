@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| G4 Code age (churn) | Each move's classes' commits in the history window | S / low | S / low: a line per move; not yet read on a run | D127 |
 | S2 Configuration keys | Settings defined and never read; keys read with no definition | S / low | S / low: three unread keys in a development configuration once placeholders and nullable parameters counted (R078) | D126 |
 | L2 Library weight as a cost term | Each application pays per MB of the libraries its closure needs | M / high | M / high: the first move of R075 cut 197 MB from one application held to a shared library by one call | D122 |
 | B2 Classpath clashes | Classes two jars of an application's runtime classpath hold, differing or equal | S / medium | S / medium: two API generations side by side in six applications (54 differing classes), the persistence API's two groups in two (R074) | D121 |
@@ -73,7 +74,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| G4 | **Code age**: each class's last change | Stable code (cheap and safe to move) vs. churning code | A report column; moves of stable code count as safer | S / low: mostly explains |
 
 ### From CI (GitHub Actions history through `gh api`)
 
