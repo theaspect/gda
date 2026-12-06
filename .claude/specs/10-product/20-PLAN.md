@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| K3 Public but module-local | Members and classes only their module uses | S / medium | S / medium: the report section *Public, but only their module uses them* (listed as open by mistake) | D095 |
 | G4 Code age (churn) | Each move's classes' commits in the history window | S / low | S / low: a line per move; not yet read on a run | D127 |
 | S2 Configuration keys | Settings defined and never read; keys read with no definition | S / low | S / low: three unread keys in a development configuration once placeholders and nullable parameters counted (R078) | D126 |
 | L2 Library weight as a cost term | Each application pays per MB of the libraries its closure needs | M / high | M / high: the first move of R075 cut 197 MB from one application held to a shared library by one call | D122 |
@@ -93,7 +94,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| K3 | **Public but module-local** | Members and classes only their module uses | Findings: make them `internal`/private | S / medium: many small findings, no move |
 
 ### Schema and configuration
 
