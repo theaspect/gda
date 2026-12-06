@@ -406,6 +406,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val dependency: Double = 0.0,
         val labels: Double = 0.0,
         val libraries: Double = 0.0,
+        /** The parts of [dependency], by term, for the report (Q13): what drove a move. */
+        val parts: Map<String, Double> = emptyMap(),
     )
 
     fun terms(): Terms {
@@ -429,9 +431,16 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
                     groupIn.getOrDefault(group, 0L))
         }
-        return Terms(node, exposure, modularity, edge, dependencyCost() + applicationCost() + rebuildCost() + teamCost() +
-            cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules(),
-            labelCost() + cost.contract() * misplacedContracts, library)
+        val parts = linkedMapOf(
+            "module dependencies" to dependencyCost(),
+            "applications" to applicationCost(),
+            "rebuild" to rebuildCost(),
+            "teams" to teamCost(),
+            "co-change" to cost.coChange() * coChangeSplit,
+            "tasks" to cost.featureScatter() * scatter,
+            "new modules" to cost.newModule() * newModules(),
+        )
+        return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
 
     fun groups(): List<Group> = level.map { (id, groupLevel) -> Group(id, groupLevel, parent.getValue(id)) }
