@@ -67,6 +67,9 @@ interface CostFunction {
     /** Per atom in a module of another repository than its own (D087). */
     fun repositoryMove(): Double = 0.0
 
+    /** Per copy another repository keeps of an original not yet in a module it imports (D093). */
+    fun copyTie(): Double = 0.0
+
     /** Per module (a group one level under the root) a move created. */
     fun newModule(): Double = 0.0
 
@@ -146,6 +149,8 @@ data class StructureCost(
     val foreignVendorWeight: Double = 0.0,
     /** Per class moved into another repository's module: a release and a version bump (D087). */
     val repositoryMoveWeight: Double = 0.0,
+    /** Per copy another repository keeps of a class not in a module it imports (D093). */
+    val copyTieWeight: Double = 0.0,
     /** Per bean an application drags in, on top of `draggedWeight`: it joins the application's context (D085). */
     val draggedBeanWeight: Double = 0.0,
     /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
@@ -198,6 +203,8 @@ data class StructureCost(
     override fun foreignVendor() = foreignVendorWeight
 
     override fun repositoryMove() = repositoryMoveWeight
+
+    override fun copyTie() = copyTieWeight
 
     override fun draggedBean() = draggedBeanWeight
 

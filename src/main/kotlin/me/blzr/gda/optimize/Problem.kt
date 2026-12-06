@@ -155,6 +155,17 @@ data class Repositories(
     val level: Int,
     val home: Map<String, String>,
     val groupRepository: Map<String, String>,
+    /**
+     * (repository, original): that repository keeps an identical copy of the original (Q29). The copy should be
+     * deleted and the original taken from a module the repository imports ([published]); until the original sits in
+     * one, each tie costs `copyTieWeight`. A price per tie, not a use: a use dragged the original's whole module
+     * closure onto each of the repository's applications (R043).
+     */
+    val ties: List<Pair<String, String>> = emptyList(),
+    /** Per repository: the target's modules it imports. A module a move created may be published too. */
+    val published: Map<String, Set<String>> = emptyMap(),
+    /** The copies themselves: one leaving its repository is a deletion, so it pays no repository price. */
+    val copies: Set<String> = emptySet(),
 )
 
 data class Problem(

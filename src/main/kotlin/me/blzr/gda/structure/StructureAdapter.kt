@@ -363,15 +363,19 @@ object StructureAdapter {
             val seeds = atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
             require(seeds.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" }
             seeds.map { ExternalUse(consumerGroups.getValue(name), it) }
-        } + injected.map { (module, implementation) -> ExternalUse(module, implementation) } + copyUses.mapNotNull { (module, cls) ->
-            // An identical copy should be the original, taken from the published artifact: the original is used there.
+        } + injected.map { (module, implementation) -> ExternalUse(module, implementation) }
+        // An identical copy should be deleted and the original taken from a published module (D093): a tie, priced per
+        // copy until the original sits in a module the repository imports.
+        val copyTies = copyUses.mapNotNull { (module, cls) ->
+            val repository = repositoryOf[module] ?: return@mapNotNull null
             val owner = definedIn[cls]?.firstOrNull { it !in repositoryOf } ?: return@mapNotNull null
             if (groups.none { it.id == module }) return@mapNotNull null
             val original = resolve(cls, owner)?.takeIf { it in atoms } ?: return@mapNotNull null
             // Not an original the other repository can never take: pinned, or one it can't load (Q27, R043).
             if (original in allPinned) return@mapNotNull null
-            if (original in cannotLoadByRepository[repositoryOf[module]].orEmpty()) return@mapNotNull null
-            ExternalUse(module, original)
+            if (original in cannotLoadByRepository[repository].orEmpty()) return@mapNotNull null
+            val copy = atomOf(cls, module).takeIf { it in atoms }
+            Triple(repository, original, copy)
         }
         // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
         // it must stay in its API module if it started there, and nothing else belongs in one.
@@ -436,6 +440,9 @@ object StructureAdapter {
             moduleLevel,
             home = atoms.keys.mapNotNull { atom -> repositoryOf[projectOf(atom)]?.let { atom to it } }.toMap(),
             groupRepository = repositoryOf.filterKeys { project -> groups.any { it.id == project } },
+            ties = copyTies.map { (repository, original, _) -> repository to original }.distinct(),
+            published = repositoryImports,
+            copies = copyTies.mapNotNull { it.third }.toSet(),
         )
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
