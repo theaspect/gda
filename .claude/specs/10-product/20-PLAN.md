@@ -107,7 +107,7 @@ target (CLAUDE.md, Safety).
 | Q9 | Price only beans an application doesn't use | A bean moved from an application into a library it depends on stays in its context; only beans reaching applications that never call them hurt | M / medium → built (D085 amended); actual S / medium: Agree kept back at 13 of 17 with beans at 20 (S008) |
 | Q10 | Offer a package's vendor module as a target of package moves | R031: a vendor package went to a new module where the vendor's fit; package moves only target tied modules or a new one | S / high → done (package and cluster moves) |
 | Q11 | Inlined constants: enum `.name` uses, and credit a use to the class using it, not every class in its file | R031: two moves didn't compile; false ties | S / high → done (D075 amended) |
-| Q12 | A vendor's class in another vendor's module costs more than in core; misplacement weighed by size | R031: a chain put core and four vendors' classes into a fifth vendor's module; a two-field class weighed as a service | S / high |
+| Q12 | A vendor's class in another vendor's module costs more than in core; misplacement weighed by size | R031: a chain put core and four vendors' classes into a fifth vendor's module; a two-field class weighed as a service | S / high → the first half done (D086); size weighting needs a size signal |
 | Q13 | Split the report's dependency term (new modules, team, co-change, rebuild…) | R031: what drove a move was hidden | S / medium → done |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 

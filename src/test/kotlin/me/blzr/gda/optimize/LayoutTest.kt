@@ -430,6 +430,25 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges a vendor's class in another vendor's module more than in core`() {
+        // A is acme's; core module c, acme's module a, globex's module g.
+        val problem = problem {
+            group("c") { group("pc") { atoms("A") } }
+            group("a") { group("pa") { atoms("X") } }
+            group("g") { group("pg") { atoms("Y") } }
+        }.copy(labels = Labels(2, atomLabels = mapOf("A" to setOf("acme"), "X" to setOf("acme"), "Y" to setOf("globex")),
+            groupLabels = mapOf("a" to setOf("acme"), "g" to setOf("globex"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            misplacedWeight = 100.0, foreignVendorWeight = 50.0))
+
+        assertEquals(100.0, layout.total)
+        assertEquals(50.0, layout.delta(Relocate.atom("A", "pg")))
+        assertEquals(-100.0, layout.delta(Relocate.atom("A", "pa")))
+        layout.apply(Relocate.atom("A", "pg"))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges each module a move creates`() {
         val problem = problem {
             group("m1") { group("p1") { atoms("A") }; group("p2") { atoms("B") } }
