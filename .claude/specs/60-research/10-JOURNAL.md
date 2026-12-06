@@ -22,6 +22,27 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R070: a library moved out of the common module, verified (2026-12-07)
+
+**Setup.** A private finding verified in a detached worktree (the owner's yes): the cloud SDK's machine-learning
+client, given to every module by a convention plugin and to every application by the common library, moved with its
+one service class into a module of its own; a scheduler using it moved from a shared library to the application. Tests
+before and after; runtime classpaths; `--metrics --baseline`.
+
+**Facts.**
+
+- Tests after: 1 995 in 8 modules, 0 failed (before, one date-dependent failure, unrelated).
+- The SDK (47.8 MB extracted) left the runtime classpaths of four of six applications; the first step alone removed it
+  from one: the shared library's scheduler kept dragging it into three.
+- gda's metrics: modules +1, module arcs +6, classes dragged −10, suites per change +0.41.
+
+**Conclusions.**
+
+- The structure metrics miss the biggest effect: an external library's size on each application. A metric (and a
+  term) for it is the gap (plan L1).
+- Verifying found a step the finding lacked (the scheduler): runtime classpaths per application are worth checking
+  for any dependency move.
+
 ## R068–R069: mirrored export and import classes (2026-12-06)
 
 **Setup.** R058's configuration, no moves; F8 counting the library's wrappers toward mirrored pairs (R068), then
