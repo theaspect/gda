@@ -126,7 +126,7 @@ object MoveReport {
         appendLine()
         val net = netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })
         append(netSection(net))
-        append(graphSection(net, startArcs, problem.repositories?.groupRepository.orEmpty()))
+        append(graphSection(net, startArcs, problem.repositories?.groupRepository.orEmpty(), moduleArcs(layout, problem, moduleLevel)))
         append(
             Assessments.droppedSection(
                 assessments, currentKeys,
@@ -387,16 +387,20 @@ object MoveReport {
             .sortedWith(compareBy({ -it.third.size }, { it.first }, { it.second }))
 
     /**
-     * The net moves drawn on the module graph (Q26): the modules they touch, grouped by repository, their dependencies
-     * at the start (solid, with the reference count), and each net move as a dashed arrow with its class count.
+     * The net moves drawn on the module graph (Q26, G1): the modules they touch, grouped by repository; their
+     * dependencies kept (solid, with the reference count), removed by the moves (red) and added (green), from [arcs] at
+     * the start and [endArcs] at the end; each net move as a dashed arrow with its class count.
      */
-    fun graphSection(net: List<Triple<String, String, List<String>>>, arcs: Map<Pair<String, String>, Int>, repositoryOf: Map<String, String>): String = buildString {
+    fun graphSection(
+        net: List<Triple<String, String, List<String>>>, arcs: Map<Pair<String, String>, Int>, repositoryOf: Map<String, String>,
+        endArcs: Map<Pair<String, String>, Int> = arcs,
+    ): String = buildString {
         if (net.isEmpty()) return ""
         val modules = net.flatMap { listOf(it.first, it.second) }.distinct().sorted()
         val id = modules.withIndex().associate { (i, m) -> m to "m$i" }
         appendLine("## Moves on the module graph")
         appendLine()
-        appendLine("The modules the net moves touch: solid arrows are their dependencies at the start (references), dashed ones the moves (classes).")
+        appendLine("The modules the net moves touch: solid arrows are their dependencies kept (references), red ones those the moves remove, green ones those they add; dashed arrows are the moves (classes).")
         appendLine()
         appendLine("```mermaid")
         appendLine("flowchart TB")
@@ -409,12 +413,25 @@ object MoveReport {
                 appendLine("  end")
             }
         }
-        for ((pair, weight) in arcs.entries.sortedBy { "${it.key.first} ${it.key.second}" }) {
-            val from = id[pair.first] ?: continue
-            val to = id[pair.second] ?: continue
-            appendLine("  $from -->|$weight| $to")
+        // Mermaid styles links by their order: kept, then removed, then added, then the moves.
+        var link = 0
+        val removed = mutableListOf<Int>()
+        val added = mutableListOf<Int>()
+        fun drawn(pair: Pair<String, String>) = pair.first in id && pair.second in id
+        for ((pair, weight) in arcs.entries.filter { drawn(it.key) }.sortedBy { "${it.key.first} ${it.key.second}" }) {
+            val gone = pair !in endArcs
+            appendLine("  ${id.getValue(pair.first)} -->|${if (gone) "removed " else ""}$weight| ${id.getValue(pair.second)}")
+            if (gone) removed += link
+            link++
+        }
+        for ((pair, weight) in endArcs.entries.filter { drawn(it.key) && it.key !in arcs }.sortedBy { "${it.key.first} ${it.key.second}" }) {
+            appendLine("  ${id.getValue(pair.first)} -->|added $weight| ${id.getValue(pair.second)}")
+            added += link
+            link++
         }
         for ((from, to, atoms) in net) appendLine("  ${id.getValue(from)} -.->|\"${atoms.size} classes\"| ${id.getValue(to)}")
+        if (removed.isNotEmpty()) appendLine("  linkStyle ${removed.joinToString(",")} stroke:#d33,stroke-dasharray:4")
+        if (added.isNotEmpty()) appendLine("  linkStyle ${added.joinToString(",")} stroke:#2a2,stroke-width:2px")
         appendLine("```")
         appendLine()
     }
