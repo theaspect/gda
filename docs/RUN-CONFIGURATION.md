@@ -23,6 +23,13 @@ decisions it names (D0NN, in [10-DECISIONS](../.claude/specs/50-decisions/10-DEC
 - **The report repeats the whole configuration**, defaults included, so a report alone reproduces its run.
 - **An unknown key is an error**, not a silent no-op. A typo in a weight's name would otherwise run with the
   weight off.
+- **Read what the cost is made of before guessing.** The log prints every non-zero term at the start (`start cost
+  <term> = …`), each move's report shows a *Breakdown* of the terms it changed, and the report ends with a *Cost
+  terms* table (start, end, change). A term named with an application (`dragged :app`) is that application's share.
+  A jump in the start cost between two runs reads off these lines (R043: 734 000 of a 1 070 000 start came from one
+  misapplied default).
+- **Stopping a run:** stop the Java process, not only the shell running it; a stray JVM keeps writing into the same
+  log and report, and two runs mix (R043). Don't rebuild gda (`installDist`) while a run uses its jars.
 
 The format is Java `.properties`: `key = value`, `#` comments, lists comma-separated, `\` continues a line.
 
@@ -69,11 +76,17 @@ other. Penalties, not bans (D047).
 | `vendor.allow = a>b` | Vendor `a` may depend on vendor `b` (a deliberate bridge). |
 | `vendor.class.<class> = <vendor>` or `core` | Override a class's label when its name misleads. |
 
+How a class gets its label: a package segment equal to a keyword or **starting with one** (`acmeactivity`, D090), a
+word of its name, or a name starting with one. A short keyword can over-match (a segment that merely starts with it):
+correct the class with `vendor.class.<class>`. A bridge class named after one vendor that works on another's records
+needs `= core` (or the other vendor), or it moves the wrong way. Vendor rules are the target's: another repository
+(§7b) gets no labels, and its dependencies on the target's vendor modules count as no crossing.
+
 ## 5. API modules
 
 | Key | Default | What and why |
 | --- | --- | --- |
-| `apiModules` | modules whose path ends in `-api` | Modules that hold contracts only: interfaces, enums, data classes, declarative clients. An implementation inside one, or a contract leaving one, costs `contractWeight` (D061). List them explicitly when a `-api` module is something else (a vendor's client layer). |
+| `apiModules` | modules whose path ends in `-api` | Modules that hold contracts only: interfaces, enums, data classes, declarative clients. An implementation inside one, or a contract leaving one, costs `contractWeight` (D061). List them explicitly when a `-api` module is something else (a vendor's client layer). The default covers this build's modules only: another repository's `-api` modules (often its applications) are never contract modules. |
 
 ## 6. History and teams
 
@@ -119,16 +132,59 @@ Copies at the same path are compared as for `consumer.<name>.copies`; an identic
 module holding the copy, so the original stays where that repository can take it. Moving a class into another
 repository's module costs `repositoryMoveWeight`.
 
-`package.<module> = com.example.lib` (the module's path without its first colon, `a/b` for `:a:b`): the package
-every class of that module should live under (Q23). Optional: without it, a module's package is the package named
-after it (a segment, or consecutive segments, spelling its name: `appweb.api` for `:app-web-api`), else the prefix 90%
-of its classes share, unless several modules share that prefix or it names another module. `packageDepth = 3` sets
-the project's convention for that prefix (`com.example.app`); 0 takes the deepest. A vendor's package
-(`com.example.vendor.acme`) is never adopted, wherever it lives. Frozen modules and other repositories aside. The report lists each package a module holds outside its own, with a rename, one pull
-request each; a move that leaves one says so; `adoptedPackages` counts them.
+Nuances, each met on a real run (R042, R043):
 
-`verifyTests = dependents` (or `all`): which tests the skill runs in a worktree before and after applying a finding
-(Q55): the changed modules and those depending on them, or every module. gda itself doesn't read it.
+- **Prepare it like a build you'll read.** Fetch it and build its main (or master) in a detached worktree, never in
+  its owner's checkout: `git -C ../other fetch && git -C ../other worktree add --detach ../other-main origin/main`,
+  then `./gradlew assemble testClasses` there, and point `repository.<name>` at the worktree.
+- **It resolves this build's artifacts the way its own build does.** If it lists `mavenLocal()` first, a stale local
+  publish of this build shadows newer packages, and its main may not compile (a method missing). Publish this
+  build's main to the local repository first (in a detached worktree of it, `publishToMavenLocal` for the published
+  modules; back up `~/.m2/repository/<group>` before), or fix the credentials of its package registry.
+- **Its read is cached apart** (`~/.gda/cache`), like this build's: after rebuilding it, run once with `--refresh`.
+  A cached read keeps only the jars' ids, which is enough to find its imports.
+- **Classes named in both repositories** (copies): a reference resolves to the referring repository's own copy
+  first, to the other's only through its dependencies; an inlined constant's use is the copy's that can see the
+  constant's holder.
+- **This build's conventions stay this build's**: vendor labels (§4), the `-api` contract default (§5) and adopted
+  packages (§7c) don't apply to it. Name its own API modules in `apiModules` if it has any.
+- **Each of its applications is priced as a consumer on its own**: three applications reaching the same unpublished
+  module pay `consumerOutsideWeight` and `consumerForbiddenWeight` three times. Weigh with that in mind (the *Cost
+  terms* table shows each application's share).
+- `repositoryMoveWeight` is a guess (1000 on the first run: a release and a version bump, about ten module
+  dependencies). The metrics `repositoryArcs` (module dependencies between repositories) and `repositoryForeign`
+  (classes in another repository's module) show what moves did.
+- If its owner treats it as read-only, its own moves in the report are informative: the copy findings (delete a copy,
+  publish the original) are the actionable part.
+
+## 7c. Module packages
+
+Moves keep a class's package to keep a pull request small, so a module ends up holding packages that name another
+module ("adopted" packages, Q23, D091). The report lists each with a rename under the module's own package, one pull
+request each; a move landing a package outside the target module's package says so; the metrics `adoptedPackages` and
+`adoptedClasses` count them. A report and a metric only: no cost term.
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `package.<module> = com.example.lib` | inferred | The package every class of that module should live under. The key is the module's path without its first colon (`package.lib-core`; `package.app/web` for `:app:web`, since `:` separates keys in a properties file). |
+| `packageDepth = 3` | 0 | The project's convention for an inferred package's depth (`com.example.app` is 3). 0 takes the deepest prefix that fits. |
+
+How a module's package is inferred, in order:
+1. the package named after the module: a segment, or consecutive segments, spelling its name without separators
+   (`appweb` for `:app-web`, `appweb.api` for `:app-web-api`; a leading `lib-` may be dropped: `acme` for
+   `:lib-acme`), however deep (a vendor module's package is often a level deeper, `com.example.vendor.acme`);
+2. else the prefix at `packageDepth` (or the deepest) that 90% of its classes share, unless several modules share
+   that prefix (then it is nobody's) or it is named after another module (the module lives in another's packages
+   wholesale: a package `<root>.<name>` is proposed, marked *proposed*; set `package.<module>` to choose).
+
+Not reported: a vendor's package (named by a vendor keyword) wherever it lives (vendor code in its vendor's package
+is a convention), frozen (generated) modules, and other repositories' modules.
+
+## 7d. Verifying findings
+
+| Key | Default | What and why |
+| --- | --- | --- |
+| `verifyTests` | `dependents` | Which tests the skill runs in a worktree before and after applying a finding (Q55): the changed modules and every module depending on them, or `all`. Without the build cache, so every suite really runs. gda itself doesn't read it; `gda analyze test-times` sums the results. |
 
 ## 8. Cost weights
 
@@ -177,8 +233,8 @@ A8 in the journal).
 ### Choosing a weight
 
 - **Express it in something you can picture.** "A new module dependency is worth one mid-sized modularity gain."
-  Then read the report's *Terms* line for each move: if one term decides every move, its weight is too high next to
-  the others.
+  Then read each move's *Breakdown* line (every term it changed, by weight name): if one term decides every move, its
+  weight is too high next to the others.
 - **Use a huge weight, not a ban, for "never".** The report still shows the price, and the search can still weigh
   it against a larger gain.
 - **Let the assessment correct you.** An agent with the target's context judges each move. Each disagreement names
