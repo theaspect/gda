@@ -258,6 +258,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["repositoryMove"] = cost.repositoryMove() * foreignRepositoryAtoms
         result["copyTie"] = cost.copyTie() * unsatisfiedTies
         result["classSplit"] = cost.classSplit() * splitScatter
+        result["splitScope"] = cost.splitScope() * splitScopeSum
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -337,7 +338,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         .flatMap { (pair, commits) -> listOf(pair.first to (pair.second to commits), pair.second to (pair.first to commits)) }
         .groupBy({ it.first }, { it.second })
 
-    private val splits = problem.splits?.takeIf { cost.classSplit() != 0.0 }
+    private val splits = problem.splits?.takeIf { cost.classSplit() != 0.0 || cost.splitScope() != 0.0 }
+
+    /** Σ of the scopes of the classes split now (parts in two groups or more). */
+    private var splitScopeSum = 0L
 
     /** Per part: its class (M1). */
     private val classOfPart: Map<String, String> = splits?.parts.orEmpty().flatMap { (cls, parts) -> parts.map { it to cls } }.toMap()
@@ -352,11 +356,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val splits = splits ?: return
         val cls = classOfPart[atom] ?: return
         val groups = splitGroups.getOrPut(cls) { HashMap() }
+        val wasSplit = groups.size > 1
         splitScatter -= maxOf(0, groups.size - 1)
         val group = chain(atomGroup.getValue(atom))[splits.level - 1]
         val count = (groups[group] ?: 0) + sign
         if (count == 0) groups.remove(group) else groups[group] = count
         splitScatter += maxOf(0, groups.size - 1)
+        val isSplit = groups.size > 1
+        if (wasSplit != isSplit) splitScopeSum += (if (isSplit) 1 else -1) * (splits.scope[cls] ?: 0).toLong()
     }
 
     private val features = problem.features?.takeIf { cost.featureScatter() != 0.0 }
@@ -480,7 +487,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
-        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter
+        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -591,7 +598,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "new modules" to cost.newModule() * newModules(),
             "repositories" to cost.repositoryMove() * foreignRepositoryAtoms,
             "copy ties" to cost.copyTie() * unsatisfiedTies,
-            "class splits" to cost.classSplit() * splitScatter,
+            "class splits" to cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -710,8 +717,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
         splits?.let { sp ->
-            result += cost.classSplit() * sp.parts.values.sumOf { parts ->
-                maxOf(0, parts.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[sp.level - 1] }.toSet().size - 1).toLong()
+            for ((cls, parts) in sp.parts) {
+                val groups = parts.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[sp.level - 1] }.toSet().size
+                result += cost.classSplit() * maxOf(0, groups - 1)
+                if (groups > 1) result += cost.splitScope() * (sp.scope[cls] ?: 0)
             }
         }
         features?.let { f ->

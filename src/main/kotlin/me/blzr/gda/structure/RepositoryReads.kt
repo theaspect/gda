@@ -39,6 +39,7 @@ object RepositoryReads {
             libraries = read.libraries,
             testUses = read.testUses.mapKeys { path(it.key) },
             testProjects = read.testProjects.map(::path).toSet(),
+            testReferences = read.testReferences.mapKeys { path(it.key) },
         )
     }
 
@@ -66,6 +67,7 @@ object RepositoryReads {
             ),
             testUses = all.fold(emptyMap()) { merged, read -> merged + read.testUses },
             testProjects = all.flatMapTo(HashSet()) { it.testProjects },
+            testReferences = all.fold(emptyMap()) { merged, read -> merged + read.testReferences },
         )
     }
 }

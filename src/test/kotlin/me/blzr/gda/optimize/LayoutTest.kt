@@ -528,14 +528,16 @@ class LayoutTest {
             group("a") { group("pa") { atoms("B", "B#2") } }
             group("v") { group("pv") { atoms("V") } }
             edge("B#2", "V")
-        }.copy(splits = ClassSplits(2, mapOf("B" to listOf("B", "B#2"))))
-        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, classSplitWeight = 500.0))
+        }.copy(splits = ClassSplits(2, mapOf("B" to listOf("B", "B#2")), scope = mapOf("B" to 3)))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, classSplitWeight = 500.0,
+            splitScopeWeight = 20.0))
 
+        // The split itself, and the three classes it makes change.
         assertEquals(0.0, layout.total)
-        assertEquals(500.0, layout.delta(Relocate.atom("B#2", "pv")))
+        assertEquals(560.0, layout.delta(Relocate.atom("B#2", "pv")))
         layout.apply(Relocate.atom("B#2", "pv"))
         assertEquals(layout.costFromScratch(), layout.total)
-        assertEquals(-500.0, layout.delta(Relocate.atom("B", "pv")))
+        assertEquals(-560.0, layout.delta(Relocate.atom("B", "pv")))
     }
 
     @Test

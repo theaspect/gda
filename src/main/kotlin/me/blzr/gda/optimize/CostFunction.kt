@@ -76,6 +76,9 @@ interface CostFunction {
     /** Per extra group a split class's parts sit in (M1, D101). */
     fun classSplit(): Double = 0.0
 
+    /** Per class a split makes change, callers and tests, once the class is split (D102). */
+    fun splitScope(): Double = 0.0
+
     /** Per module (a group one level under the root) a move created. */
     fun newModule(): Double = 0.0
 
@@ -161,6 +164,8 @@ data class StructureCost(
     val missingLibraryWeight: Double = 0.0,
     /** Per extra module a split class's parts sit in: the refactoring a split is (M1, D101). */
     val classSplitWeight: Double = 0.0,
+    /** Per class (caller or test) a split makes change, once the class is split (D102). */
+    val splitScopeWeight: Double = 0.0,
     /** Per bean an application drags in, on top of `draggedWeight`: it joins the application's context (D085). */
     val draggedBeanWeight: Double = 0.0,
     /** Per application on a planned consumer's classpath, transitively (D067): another service's model and beans. */
@@ -219,6 +224,8 @@ data class StructureCost(
     override fun missingLibrary() = missingLibraryWeight
 
     override fun classSplit() = classSplitWeight
+
+    override fun splitScope() = splitScopeWeight
 
     override fun draggedBean() = draggedBeanWeight
 

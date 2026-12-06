@@ -97,7 +97,8 @@ object MoveReport {
                     val others = sp.parts[cls].orEmpty().filter { it != part && it !in atoms }
                     if (others.isEmpty()) null
                     else "Split (M1): `${part.substringAfterLast('.')}` takes ${sp.members[part].orEmpty().joinToString()} of `${cls.substringAfterLast('.')}`; " +
-                        "the rest stays in ${others.map { layout.ancestorOf(it, moduleLevel) }.distinct().joinToString()}: a new class, a pull request of its own."
+                        "the rest stays in ${others.map { layout.ancestorOf(it, moduleLevel) }.distinct().joinToString()}: a new class, a pull request of its own" +
+                        (sp.scopeText[cls]?.let { "; its scope: $it." } ?: ".")
                 }
             }.orEmpty().flatMap { listOf("", it) }
             val packageLines = ModulePackages.adopted(landing, ownPackages, vendorWords).map { a ->

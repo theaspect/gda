@@ -160,6 +160,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             .filter { split -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
             .associate { split -> split.cls to split.groups.map { it.methods.toSet() } }
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
+        // What each split makes change: callers and tests (D102).
+        val testReferences = merged.testReferences.values.flatten()
+        val splitScopes = splits.mapValues { (cls, groups) -> me.blzr.gda.structure.SplitScope.of(cls, groups, bytecode, testReferences) }
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
@@ -168,7 +171,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
-            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits,
+            repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes,
         )
         val problem = structure.problem
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
@@ -328,10 +331,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             project.path to StructureAdapter.selectProjects(build, project.path).map { it.path }.toSet() - project.path
         }
         // What each project's tests use: they never move, but a class leaving them makes their module depend on it.
-        // A class's own unit test (XTest, XSpec, XIT, XTests) moves with it: only other tests hold it in place.
+        // A class's own tests move with it: only other tests hold it in place. Each test's member-level references to
+        // build classes are kept too, for a split's scope (M1).
+        val buildClasses = bytecode.values.flatMapTo(HashSet()) { it.classes }
+        val testReferences = HashMap<String, List<me.blzr.gda.structure.SplitScope.TestReference>>()
         val testUses = projects.associate { project ->
             val read = BytecodeReader.read(project.testClassesDirs)
-            project.path to read.references.filter { it.toClass !in read.classes && !isOwnTest(it.fromClass, it.toClass) }
+            val outside = read.references.filter { it.toClass !in read.classes }
+            val ownOf = outside.groupBy { it.fromClass }.mapValues { (test, refs) -> ownClass(test, refs.mapTo(HashSet()) { it.toClass }) }
+            testReferences[project.path] = outside.filter { it.toClass in buildClasses }
+                .map { me.blzr.gda.structure.SplitScope.TestReference(it.fromClass, it.toClass, it.toMember, it.count) }
+            project.path to outside.filter { ownOf[it.fromClass] != it.toClass }
                 .groupingBy { it.toClass }.fold(0) { sum, r -> sum + r.count }
         }.filterValues { it.isNotEmpty() }
         progress("indexing the external libraries")
@@ -354,14 +364,22 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val testProjects = projects.filter { project ->
             project.testClassesDirs.any { dir -> dir.isDirectory && dir.walkTopDown().any { it.extension == "class" } }
         }.map { it.path }.toSet()
-        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects)
+        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects, testReferences.filterValues { it.isNotEmpty() })
     }
 
     /** Whether [test] is [cls]'s own unit test: the same name with a test suffix. */
-    private fun isOwnTest(test: String, cls: String): Boolean {
+    /**
+     * The class [test] is the own test of among the classes it refers to: its name is the class's name, maybe with
+     * more words, and a test suffix (`PipelineSpec`, `PipelineExportSpec`: a large spec split by size is still the
+     * class's own, the owner); the longest such name wins. Null when none.
+     */
+    private fun ownClass(test: String, referenced: Set<String>): String? {
         val name = test.substringAfterLast('.')
-        val target = cls.substringAfterLast('.')
-        return listOf("Test", "Tests", "Spec", "IT").any { name == target + it }
+        if (listOf("Test", "Tests", "Spec", "Specs", "IT").none { name.endsWith(it) }) return null
+        return referenced.filter { cls ->
+            val target = cls.substringAfterLast('.')
+            name.startsWith(target) && (name.length == target.length || name[target.length].isUpperCase())
+        }.maxByOrNull { it.substringAfterLast('.').length }
     }
 
     private fun externalId(component: me.blzr.gda.model.Component): String {

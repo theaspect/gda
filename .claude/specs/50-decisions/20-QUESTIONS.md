@@ -18,6 +18,8 @@ come last, unnumbered.
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
 | — | Build the client extension in a worktree | done: build passes, tests 1 143 → 1 145, one unrelated clock tie; a patch and six behaviour differences to review (private finding) | journal P2 |
+| — | Minimize a split's scope, counting the tests it makes change; specs split by size (several specs for one class) are acceptable | yes (the user's direction) | D102 |
+| — | Move a method to another class and make the callee private; constants merged and split; copy a method rather than drag dependencies | ideas (the user) | plan Q35, Q36, Q37 |
 | — | Do the plan's M1/M2 when nothing else is queued | yes (the user's direction) | M1 built (D101); M2 next |
 | — | The target: a common core and vendor implementations holding everything vendor-specific (import, export, reports), the core abstract enough that no vendor detail leaks into it nor forces other vendors to implement what they don't need | yes (the user's direction) | D100 (a report section); the split waits on M1/M2 |
 | — | Assess R050 | done: 7 / 1 / 1 of the 9, the run 32 / 7 / 1 | journal; Q32, Q33 |

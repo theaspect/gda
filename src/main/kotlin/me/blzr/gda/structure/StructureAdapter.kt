@@ -122,6 +122,8 @@ object StructureAdapter {
         pinAnnotations: Set<String> = emptySet(),
         /** Classes to split (M1, D101): each with its method groups, the largest first; one atom per group. */
         splits: Map<String, List<Set<String>>> = emptyMap(),
+        /** Per split class: what a split makes change (D102). */
+        splitScopes: Map<String, SplitScope.Scope> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -489,7 +491,13 @@ object StructureAdapter {
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
             changeModel, teamModel, coChangeModel, featureModel, repositoryModel,
-            splitParts.takeIf { it.isNotEmpty() }?.let { ClassSplits(moduleLevel, it, partMembers) },
+            splitParts.takeIf { it.isNotEmpty() }?.let { parts ->
+                ClassSplits(
+                    moduleLevel, parts, partMembers,
+                    scope = parts.keys.associateWith { splitScopes[it]?.total ?: 0 },
+                    scopeText = parts.keys.mapNotNull { cls -> splitScopes[cls]?.let { s -> cls to "${s.callers} callers, ${s.testsToChange} test classes to change (${s.testsToSplit} touching both parts)" } }.toMap(),
+                )
+            },
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }

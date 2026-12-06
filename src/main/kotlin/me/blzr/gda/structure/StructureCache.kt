@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 11
+    const val VERSION = 12
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -50,6 +50,8 @@ object StructureCache {
         val testUses: Map<String, Map<String, Int>> = emptyMap(),
         /** Projects with test classes. */
         val testProjects: Set<String> = emptySet(),
+        /** Per project: its tests' member-level references to build classes, for a split's scope (M1). */
+        val testReferences: Map<String, List<SplitScope.TestReference>> = emptyMap(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {
@@ -63,6 +65,7 @@ object StructureCache {
         val (projects, bytecode, dependsOn) = read
         val testUses = read.testUses
         val testProjects = read.testProjects
+        val testReferences = read.testReferences
         file.parentFile.mkdirs()
         file.bufferedWriter().use { out ->
             out.appendLine("V\t$VERSION")
@@ -85,6 +88,7 @@ object StructureCache {
                 if (project.deployable) out.appendLine("W\t$path")
                 if (path in testProjects) out.appendLine("Z\t$path")
                 for ((cls, count) in testUses[path].orEmpty()) out.appendLine("U\t$path\t$cls\t$count")
+                for (t in testReferences[path].orEmpty()) out.appendLine("T\t$path\t${t.testClass}\t${t.toClass}\t${t.toMember}\t${t.count}")
             }
             for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
             for ((cls, library) in read.libraries.classArtifact) out.appendLine("X\t$cls\t$library")
@@ -108,6 +112,7 @@ object StructureCache {
         val classpaths = mutableMapOf<String, MutableSet<String>>()
         val deployables = mutableSetOf<String>()
         val testUses = mutableMapOf<String, MutableMap<String, Int>>()
+        val testReferences = mutableMapOf<String, MutableList<SplitScope.TestReference>>()
         val librarySize = mutableMapOf<String, Int>()
         val classArtifact = mutableMapOf<String, String>()
         val libraryDeps = mutableMapOf<String, MutableSet<String>>()
@@ -132,6 +137,7 @@ object StructureCache {
                     "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "W" -> deployables += f[1]
                     "U" -> testUses.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3].toInt()
+                    "T" -> testReferences.getOrPut(f[1]) { mutableListOf() } += SplitScope.TestReference(f[2], f[3], f[4], f[5].toInt())
                     "L" -> librarySize[f[1]] = f[2].toInt()
                     "X" -> classArtifact[f[1]] = f[2]
                     "G" -> libraryDeps.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -154,6 +160,6 @@ object StructureCache {
                 artifacts = classpaths[project.path].orEmpty().associateWith { File("") },
             )
         }
-        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects)
+        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects, testReferences)
     }
 }
