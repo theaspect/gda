@@ -38,6 +38,18 @@ class InlinedConstantsTest {
     }
 
     @Test
+    fun `finds a companion object's constant, imported or named through Companion`() {
+        val sources = mapOf(
+            "h/Phone.kt" to "package h\n\nclass Phone(val n: String) {\n    companion object {\n        const val ERROR = \"bad\"\n    }\n}\n",
+            "u/Config.kt" to "package u\n\nimport h.Phone.Companion.ERROR\n\nclass Config { val e = ERROR }\n",
+            "u/Check.kt" to "package u\n\nimport h.Phone\n\nclass Check { val e = Phone.Companion.ERROR }\n",
+        )
+        val classesOf = mapOf("h/Phone.kt" to listOf("h.Phone"), "u/Config.kt" to listOf("u.Config"), "u/Check.kt" to listOf("u.Check"))
+
+        assertEquals(mapOf(("u.Config" to "h.Phone") to 1, ("u.Check" to "h.Phone") to 1), InlinedConstants.find(sources, classesOf))
+    }
+
+    @Test
     fun `counts an enum entry's name as an inlined constant, credited to the file's main class`() {
         val sources = mapOf(
             "e/Kind.kt" to "package e\n\nenum class Kind { BPAY, CARD }\n",
