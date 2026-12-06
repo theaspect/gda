@@ -209,8 +209,16 @@ object StructureAdapter {
             if (implementation in beanAtoms && implementation != contract && contract in atoms) implementations.getOrPut(contract) { HashSet() } += implementation
         }
         val soleImplementation = implementations.filterValues { it.size == 1 }.mapValues { it.value.single() }
-        val injected = weights.keys.mapNotNull { (from, to) -> soleImplementation[to.atom]?.takeIf { it != from.atom }?.let { from.atom to it } }.toSet()
-        for ((user, implementation) in injected) weights.merge(Member(user) to Member(implementation), 1, Int::plus)
+        // A use from the user's module, not an edge: a runtime tie may run against the compile order (a library's class
+        // injecting an application's bean), so it must not count as a module cycle.
+        val injected = weights.keys.mapNotNull { (from, to) ->
+            val implementation = soleImplementation[to.atom] ?: return@mapNotNull null
+            val module = atoms[from.atom]?.substringBefore('/') ?: return@mapNotNull null
+            // Only an implementation the module gets through its dependencies: one in an application implementing a
+            // library's interface is inversion of control, not a tie (R038: those uses dragged applications into reach).
+            val home = atoms[implementation]?.substringBefore('/') ?: return@mapNotNull null
+            (module to implementation).takeIf { home != module && home in dependsOn[module].orEmpty() }
+        }.toSet()
         // An inlined constant's user still needs its holder to compile: the bytecode doesn't show it, the sources do.
         val constantUsers = HashSet<String>()
         for ((pair, count) in constantUses) {
@@ -325,7 +333,7 @@ object StructureAdapter {
             val seeds = atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
             require(seeds.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" }
             seeds.map { ExternalUse(consumerGroups.getValue(name), it) }
-        } + copyUses.mapNotNull { (module, cls) ->
+        } + injected.map { (module, implementation) -> ExternalUse(module, implementation) } + copyUses.mapNotNull { (module, cls) ->
             // An identical copy should be the original, taken from the published artifact: the original is used there.
             val owner = definedIn[cls]?.firstOrNull { it !in repositoryOf } ?: return@mapNotNull null
             if (groups.none { it.id == module }) return@mapNotNull null

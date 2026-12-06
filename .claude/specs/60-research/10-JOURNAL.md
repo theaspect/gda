@@ -47,6 +47,50 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R038: runtime ties the bytecode hides (2026-12-06)
+
+**Setup.** R037's configuration on gda folding a file facade into its file's class (Q17), tying an interface's users
+to its only bean implementation (Q18), naming why a move is forbidden (Q19) and always listing the moved classes'
+vendor modules among the alternatives (Q20). No configuration change.
+
+**Facts.**
+
+- The first try made Q18's ties edges: the starting layout broke the acyclic constraint (a runtime tie can run
+  against the compile order). The second made them uses from the injecting module: the start cost went from
+  318 919 to 1 504 447, because applications implementing a library's interface (inversion of control) came into
+  every consumer's reach at the prohibitive price. The third ties only an implementation in a module the user's
+  module depends on: start 318 373, the run as before.
+- 38 of 40 moves judged before. Agree kept 23 of 36, Partly 13 of 27, **Disagree dropped 12 of 14**: the facade move
+  is gone. The two left: a chain into a module a move created, and a bridge class labelled by its name.
+- The dropped-moves table now says why: five agreed moves wait on the cycle *application → vendor module →
+  application* (each needs a vendor package in the vendor module first), one on a three-module cycle, five on pins,
+  one on a freeze.
+- Alternatives list the vendor modules even when outbid by far: one move's vendor module costs +16 287, another's is
+  forbidden by a cycle.
+
+**Conclusions.**
+
+- A runtime tie is a use, never an edge, and only along the compile dependencies; inversion of control is no tie.
+- Next: the bridge class marked core (configuration), then more moves to let the waiting vendor package through.
+
+## R037: companion-object constants (2026-12-06)
+
+**Setup.** R036's configuration on gda reading constants imported or named through a companion object (Q16). Nothing
+else changed.
+
+**Facts.**
+
+- 39 of 40 moves were judged before. Agree kept 23 of 36, Partly 13 of 27, Disagree dropped 11 of 14; the run's
+  verdicts 23 / 13 / 3 and one new move.
+- The move that didn't compile (a class whose companion constant another module imports) is gone: replayed, it is
+  forbidden now, since the source tie makes the module graph cyclic.
+- The three Disagree left: a chain into a module a move created, a bridge class labelled by its name, a file facade
+  moved alone (Q17, next run).
+
+**Conclusions.**
+
+- Q16 does what the assessment asked, with no side effect on the other judged moves.
+
 ## R034–R036 assessed: 23 Agree, 13 Partly, 4 Disagree of R036's 40; the vendor module was outbid after all (2026-12-06)
 
 **Setup.** An agent with the target's context judged the moves the triage file didn't know: 21 in R036, 16 in R035
