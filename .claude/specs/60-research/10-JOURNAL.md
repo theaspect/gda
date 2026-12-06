@@ -22,6 +22,24 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R077: methods to move (2026-12-07)
+
+**Setup.** R058's configuration, no moves; the move-method section (D125), refined three times in this run.
+
+**Facts.**
+
+- Feature Envy in its strict form (refers to its one caller more than to its own class): one method.
+- Its looser companion (a method in another module than its one caller, not touching its own class) first listed the
+  framework's repository query methods (abstract declarations whose generated bodies fold into the class); with
+  interfaces, abstract classes and generated references left out: 51 methods, utilities of the shared libraries used
+  by one class elsewhere (a MIME guess used by one upload controller, two name builders used by one quality check,
+  concurrency helpers used once).
+
+**Conclusions.**
+
+- In this Kotlin code a method rarely envies its caller; it envies its parameters. The useful signal is the far-away
+  function with one user: moving it removes a reason for a shared module to exist in its users' closures.
+
 ## R076: constants across files (2026-12-07)
 
 **Setup.** R058's configuration, no moves; the constants section (D124).
