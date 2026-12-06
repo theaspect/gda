@@ -105,6 +105,10 @@ target (CLAUDE.md, Safety).
 | Q7 | Share a file's team counts among its classes | R021's assessment: each class gets its file's full counts, as co-change did | S / medium → done (D064 amended) |
 | Q8 | Price beans dragged onto an application above plain classes | R021: folding a library of 25 repositories into a widely used one cost 3 per class | S / medium → built (D085); actual S / negative at 20: it fought agreed moves (journal R030–R032) |
 | Q9 | Price only beans an application doesn't use | A bean moved from an application into a library it depends on stays in its context; only beans reaching applications that never call them hurt | M / medium → built (D085 amended); actual S / medium: Agree kept back at 13 of 17 with beans at 20 (S008) |
+| Q10 | Offer a package's vendor module as a target of package moves | R031: a vendor package went to a new module where the vendor's fit; package moves only target tied modules or a new one | S / high |
+| Q11 | Inlined constants: enum `.name` uses, and credit a use to the class using it, not every class in its file | R031: two moves didn't compile; false ties | S / high |
+| Q12 | A vendor's class in another vendor's module costs more than in core; misplacement weighed by size | R031: a chain put core and four vendors' classes into a fifth vendor's module; a two-field class weighed as a service | S / high |
+| Q13 | Split the report's dependency term (new modules, team, co-change, rebuild…) | R031: what drove a move was hidden | S / medium |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 
 ## Next: capabilities
