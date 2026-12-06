@@ -131,7 +131,13 @@ object Assessments {
      * now fights it (a positive delta), or gone (its classes or target no longer exist). A3: after R028, half the
      * drops at 20 moves were the budget.
      */
-    fun droppedSection(known: Map<String, Entry>, current: Set<String>, replay: (Relocate) -> Double? = { null }): String = buildString {
+    fun droppedSection(
+        known: Map<String, Entry>,
+        current: Set<String>,
+        replay: (Relocate) -> Double? = { null },
+        /** Why a forbidden move is forbidden (Q19): a pin, a frozen module, or the cycle it would close. */
+        why: (Relocate) -> String? = { null },
+    ): String = buildString {
         val dropped = known.values.filter { it.key !in current }
         if (dropped.isEmpty()) return ""
         appendLine("### Judged moves this run no longer recommends")
@@ -145,11 +151,12 @@ object Assessments {
         appendLine("| --- | --- | --- | --- | --- | --- |")
         for (entry in dropped.sortedWith(compareBy({ listOf("Agree", "Partly", "Disagree").indexOf(it.verdict) }, { it.finding }, { it.key }))) {
             val reason = entry.reason.take(140).replace("|", "/") + if (entry.reason.length > 140) "…" else ""
-            val delta = decode(entry.move)?.let(replay)
+            val move = decode(entry.move)
+            val delta = move?.let(replay)
             val now = when {
                 entry.move.isEmpty() -> "no move recorded"
                 delta == null -> "can't replay (classes or target gone)"
-                delta.isNaN() -> "blocked by a pin or a frozen module"
+                delta.isNaN() -> "blocked by ${move.let(why) ?: "a constraint"}"
                 kotlin.math.abs(delta) < 0.5 -> "done already, or neutral (delta 0)"
                 delta < 0 -> "still wanted (delta ${"%.0f".format(Locale.ROOT, delta)}): past the move budget"
                 else -> "a term fights it (delta +${"%.0f".format(Locale.ROOT, delta)})"

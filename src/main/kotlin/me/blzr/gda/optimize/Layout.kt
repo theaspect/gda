@@ -958,24 +958,46 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return groupsInside.any { it in pinned.groups } || atomsUnder(node, nodeLevel).any { it in pinned.atoms }
     }
 
-    private fun isAcyclicAt(arcLevel: Int): Boolean {
+    private fun isAcyclicAt(arcLevel: Int): Boolean = cycleAt(arcLevel) == null
+
+    /** A cycle among the groups at [arcLevel], as its path (`a, b, a`), or null when there is none. */
+    private fun cycleAt(arcLevel: Int): List<String>? {
         val arcs = mutableMapOf<String, MutableSet<String>>()
         for (edge in edges) {
             val source = chain(atomGroup.getValue(edge.from.atom))[arcLevel - 1]
             val target = chain(atomGroup.getValue(edge.to.atom))[arcLevel - 1]
             if (source != target) arcs.getOrPut(source) { mutableSetOf() } += target
         }
-        val done = mutableSetOf<String>()
-        val onPath = mutableSetOf<String>()
+        val done = HashSet<String>()
+        val path = ArrayList<String>()
+        val onPath = HashSet<String>()
 
-        fun hasCycleFrom(group: String): Boolean {
-            if (group in onPath) return true
-            if (!done.add(group)) return false
+        fun cycleFrom(group: String): List<String>? {
+            if (group in onPath) return path.subList(path.indexOf(group), path.size) + group
+            if (!done.add(group)) return null
+            path += group
             onPath += group
-            val cycle = arcs[group].orEmpty().any(::hasCycleFrom)
+            for (next in arcs[group].orEmpty()) cycleFrom(next)?.let { return it }
+            path.removeAt(path.lastIndex)
             onPath -= group
-            return cycle
+            return null
         }
-        return arcs.keys.none(::hasCycleFrom)
+        for (group in arcs.keys) cycleFrom(group)?.let { return it }
+        return null
+    }
+
+    /**
+     * Why [move] breaks a constraint (Q19), or null when it keeps them all: a pinned class, a frozen module, or the
+     * cycle it would close (`a → b → a`).
+     */
+    fun violation(move: Relocate): String? {
+        if (pinned.any { constraint -> move.nodes.any { movesPinned(it, move.level, constraint) } }) return "a pinned class"
+        if (!(move.nodes.all { isMovable(it, move.level) } && targetIsOpen(move.target))) return "a frozen module"
+        for (constraint in problem.constraints.filterIsInstance<Constraint.AcyclicAt>()) {
+            if (move.level >= constraint.level) continue
+            val cycle = trial(move) { cycleAt(constraint.level) } ?: continue
+            return "a cycle ${cycle.joinToString(" → ")}"
+        }
+        return null
     }
 }
