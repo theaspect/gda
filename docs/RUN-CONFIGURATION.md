@@ -59,6 +59,7 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | `pinUnplaceable` | true | Pin what bytecode can't place: classes holding only constants (their uses are inlined, so they look unused) and beans nothing refers to directly (injected by interface) (D060). |
 | `pinAnnotations` | none | Classes carrying one of these annotations stay put: a convention the cost can't see, such as entities and repositories living in the domain module (`io.micronaut.data.annotation.MappedEntity`). One line holds a whole kind (Q31). |
 | `splitClasses` | false | Split each class whose methods fall into groups sharing no field and calling each other not at all (the report's *Classes doing unrelated things*) into one atom per group, so a move can take part of a class: "these methods to the vendor's module" (M1, D101). Price it with `classSplitWeight`; entry points and frozen code are never split. |
+| `splitVendors` | false | Split each core class by vendor: the methods referring to one vendor's classes only (two or more) become a part labelled with that vendor, the rest stays the core, so the vendor term pulls each vendor's part to its module (M1b, D103). The owner's target: a vendor-neutral core with vendor implementations. Priced like any split (`classSplitWeight`, `splitScopeWeight`); a vendor split wins over a cohesion one for its class. |
 
 ## 3. Applications
 
