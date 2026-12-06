@@ -131,7 +131,7 @@ object JarSplit {
 
     /**
      * The split: per family, the classes only its operations reach; the core, everything else. [root]: the service's
-     * root package (`software/amazon/awssdk/services/sagemaker`), whose classes (the clients, their builders and
+     * root package (`com/example/services/shop`), whose classes (the clients, their builders and
      * configuration) name every operation: the stop set.
      */
     fun split(jar: Map<String, Entry>, root: String): Split {
