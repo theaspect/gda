@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 18
+    const val VERSION = 21
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -52,6 +52,8 @@ object StructureCache {
         val testProjects: Set<String> = emptySet(),
         /** Per project: its tests' member-level references to build classes, for a split's scope (M1). */
         val testReferences: Map<String, List<SplitScope.TestReference>> = emptyMap(),
+        /** Per project: its test classes' call idioms into the target's classes (F5). */
+        val testIdioms: Map<String, List<CallIdioms.Idioms>> = emptyMap(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {
@@ -61,11 +63,21 @@ object StructureCache {
         }
     }
 
+    private fun encode(i: CallIdioms.Idioms) =
+        "${i.cls}\t${i.calls.entries.joinToString(";") { "${it.key}=${it.value}" }}\t${i.runs.entries.joinToString(";") { "${it.key}=${it.value}" }}"
+
+    private fun decode(f: List<String>) = CallIdioms.Idioms(
+        f[2],
+        f[3].split(';').filter { it.isNotEmpty() }.associate { it.substringBeforeLast('=') to it.substringAfterLast('=').toInt() },
+        f[4].split(';').filter { it.isNotEmpty() }.associate { it.substringBeforeLast('=') to it.substringAfterLast('=').toInt() },
+    )
+
     fun save(file: File, read: Read) {
         val (projects, bytecode, dependsOn) = read
         val testUses = read.testUses
         val testProjects = read.testProjects
         val testReferences = read.testReferences
+        val testIdioms = read.testIdioms
         file.parentFile.mkdirs()
         file.bufferedWriter().use { out ->
             out.appendLine("V\t$VERSION")
@@ -86,6 +98,7 @@ object StructureCache {
                 for (f in read.flows) out.appendLine("F\t$path\t${f.fromClass}\t${f.fromMember}\t${f.toClass}\t${f.toMember}\t${f.argument}\t${f.type}\t${f.origin.encode()}")
                 for ((key, params) in read.parameters) out.appendLine("H\t$path\t$key\t${params.joinToString(";")}")
                 for (enum in read.enums) out.appendLine("E\t$path\t$enum")
+                for (c in read.fields) out.appendLine("FD\t$path\t${c.cls}\t${c.supertypes.joinToString(";")}\t${c.fields.joinToString(";") { "${it.first}:${it.second}" }}")
                 for (z in read.sizes) out.appendLine("B\t$path\t${z.cls}\t${z.methods}\t${z.instructions}\t${z.extends}")
                 for (m in read.middleMen) out.appendLine("I\t$path\t${m.cls}\t${m.methods}\t${m.implements}\t${m.forwarding.entries.joinToString(";") { "${it.key}=${it.value}" }}")
                 for (s in read.switches) out.appendLine("Y\t$path\t${s.cls}\t${s.member}\t${s.enum}\t${s.kind}\t${s.cases.joinToString(",")}")
@@ -95,6 +108,8 @@ object StructureCache {
                 if (project.deployable) out.appendLine("W\t$path")
                 if (path in testProjects) out.appendLine("Z\t$path")
                 for ((cls, count) in testUses[path].orEmpty()) out.appendLine("U\t$path\t$cls\t$count")
+                for (i in testIdioms[path].orEmpty()) out.appendLine("TI\t$path\t${encode(i)}")
+                for (i in bytecode[path]?.idioms.orEmpty()) out.appendLine("CI\t$path\t${encode(i)}")
                 for (t in testReferences[path].orEmpty()) out.appendLine("T\t$path\t${t.testClass}\t${t.toClass}\t${t.toMember}\t${t.count}")
             }
             for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
@@ -120,6 +135,7 @@ object StructureCache {
         val switches = mutableMapOf<String, MutableList<RepeatedSwitches.Site>>()
         val middleMen = mutableMapOf<String, MutableList<MiddleMen.Shape>>()
         val sizes = mutableMapOf<String, MutableList<InlineClasses.Size>>()
+        val fields = mutableMapOf<String, MutableList<AlikeClasses.Fields>>()
         val testProjects = mutableSetOf<String>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
         val processors = mutableMapOf<String, MutableSet<String>>()
@@ -127,6 +143,8 @@ object StructureCache {
         val deployables = mutableSetOf<String>()
         val testUses = mutableMapOf<String, MutableMap<String, Int>>()
         val testReferences = mutableMapOf<String, MutableList<SplitScope.TestReference>>()
+        val testIdioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
+        val idioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
         val librarySize = mutableMapOf<String, Int>()
         val classArtifact = mutableMapOf<String, String>()
         val libraryDeps = mutableMapOf<String, MutableSet<String>>()
@@ -150,6 +168,10 @@ object StructureCache {
                     "E" -> enums.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "Y" -> switches.getOrPut(f[1]) { mutableListOf() } +=
                         RepeatedSwitches.Site(f[2], f[3], f[4], RepeatedSwitches.Kind.valueOf(f[5]), f[6].split(',').toSet())
+                    "FD" -> fields.getOrPut(f[1]) { mutableListOf() } += AlikeClasses.Fields(
+                        f[2], f[3].split(';').filter { it.isNotEmpty() },
+                        f[4].split(';').filter { it.isNotEmpty() }.map { it.substringBefore(':') to it.substringAfter(':') },
+                    )
                     "B" -> sizes.getOrPut(f[1]) { mutableListOf() } += InlineClasses.Size(f[2], f[3].toInt(), f[4].toInt(), f[5].toBoolean())
                     "I" -> middleMen.getOrPut(f[1]) { mutableListOf() } += MiddleMen.Shape(
                         f[2], f[3].toInt(), f[5].split(';').associate { it.substringBefore('=') to it.substringAfter('=').toInt() }, f[4].toBoolean(),
@@ -161,6 +183,8 @@ object StructureCache {
                     "J" -> classpaths.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "W" -> deployables += f[1]
                     "U" -> testUses.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3].toInt()
+                    "TI" -> testIdioms.getOrPut(f[1]) { mutableListOf() } += decode(f)
+                    "CI" -> idioms.getOrPut(f[1]) { mutableListOf() } += decode(f)
                     "T" -> testReferences.getOrPut(f[1]) { mutableListOf() } += SplitScope.TestReference(f[2], f[3], f[4], f[5].toInt())
                     "L" -> librarySize[f[1]] = f[2].toInt()
                     "X" -> classArtifact[f[1]] = f[2]
@@ -175,7 +199,7 @@ object StructureCache {
                 classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
                 holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(), members[path].orEmpty(),
                 flows[path].orEmpty(), parameters[path].orEmpty(), enums[path].orEmpty(), switches[path].orEmpty(),
-                middleMen[path].orEmpty(), sizes[path].orEmpty(),
+                middleMen[path].orEmpty(), sizes[path].orEmpty(), fields[path].orEmpty(), idioms[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->
@@ -186,6 +210,6 @@ object StructureCache {
                 artifacts = classpaths[project.path].orEmpty().associateWith { File("") },
             )
         }
-        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects, testReferences)
+        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects, testReferences, testIdioms)
     }
 }

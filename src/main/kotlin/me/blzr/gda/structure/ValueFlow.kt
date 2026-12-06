@@ -220,13 +220,12 @@ object ValueFlow {
     private val ELEMENT_ACCESS = setOf("next", "get", "getKey", "getValue", "first", "last", "getOrNull", "firstOrNull", "single")
     private val COROUTINE_SPILL = Regex("""[LIJZ]\$\d+""")
 
-    /**
-     * The report section: for each string parameter named like an id or a code, what its values come from, across all
-     * methods declaring it. A name whose origins mix a UUID's text with codes read elsewhere is several concepts (F9 d).
-     */
-    fun section(bytecode: Map<String, Bytecode>, exclude: Set<String> = emptySet(), limit: Int = 30): String = buildString {
+    /** Per string parameter name like an id: its origins' descriptions with counts, and how many methods declare it. */
+    data class Origins(val byName: Map<String, Map<String, Int>>, val methods: Map<String, Int>)
+
+    fun originsByName(bytecode: Map<String, Bytecode>, exclude: Set<String> = emptySet()): Origins {
         val flows = bytecode.values.flatMap { it.flows }
-        if (flows.isEmpty()) return ""
+        if (flows.isEmpty()) return Origins(emptyMap(), emptyMap())
         val parameters = bytecode.values.flatMap { it.parameters.entries }.associate { it.key to it.value }
         val origins = resolve(flows)
         val byName = HashMap<String, HashMap<String, Int>>()
@@ -246,6 +245,19 @@ object ValueFlow {
                 found.forEach { (o, n) -> counts.merge(describe(o), n, Int::plus) }
             }
         }
+        return Origins(byName, methodsOf)
+    }
+
+    /**
+     * The report section: for each string parameter named like an id or a code, what its values come from, across all
+     * methods declaring it. A name whose origins mix a UUID's text with codes read elsewhere is several concepts (F9 d).
+     */
+    fun section(bytecode: Map<String, Bytecode>, exclude: Set<String> = emptySet(), limit: Int = 30): String =
+        section(originsByName(bytecode, exclude), limit)
+
+    fun section(origins: Origins, limit: Int = 30): String = buildString {
+        val byName = origins.byName
+        val methodsOf = origins.methods
         if (byName.isEmpty()) return ""
         appendLine("## What string ids hold")
         appendLine()

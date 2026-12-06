@@ -66,6 +66,10 @@ data class Bytecode(
     val middleMen: List<MiddleMen.Shape> = emptyList(),
     /** Each concrete top-level class's size and whether it has a supertype (F3). */
     val sizes: List<InlineClasses.Size> = emptyList(),
+    /** Each class's own instance fields and direct supertypes, nested classes too (F11, F4). */
+    val fields: List<AlikeClasses.Fields> = emptyList(),
+    /** Each class's calls per library and its runs of three calls (F8; in test code, F5). */
+    val idioms: List<CallIdioms.Idioms> = emptyList(),
 )
 
 /**
@@ -78,7 +82,8 @@ data class Bytecode(
  * naming the method they came from (`run.1.invoke`).
  */
 object BytecodeReader {
-    fun read(dirs: List<File>): Bytecode {
+    /** [test]: test classes, whose call idioms are into the target's own classes (F5). */
+    fun read(dirs: List<File>, test: Boolean = false): Bytecode {
         val classes = mutableSetOf<String>()
         val references = mutableListOf<Reference>()
         val annotations = mutableMapOf<String, MutableSet<String>>()
@@ -93,6 +98,8 @@ object BytecodeReader {
         val switchReads = mutableListOf<RepeatedSwitches.ClassRead>()
         val middleMen = mutableListOf<MiddleMen.Shape>()
         val sizes = mutableListOf<InlineClasses.Size>()
+        val fields = mutableListOf<AlikeClasses.Fields>()
+        val idioms = mutableListOf<CallIdioms.Idioms>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val bytes = file.readBytes()
             val reader = ClassReader(bytes)
@@ -114,10 +121,21 @@ object BytecodeReader {
             switchReads += RepeatedSwitches.read(node)
             MiddleMen.read(node)?.let { middleMen += it }
             InlineClasses.read(node)?.let { sizes += it }
+            AlikeClasses.read(node)?.let { fields += it }
+            CallIdioms.read(node, test)?.let { idioms += it }
         }
         return Bytecode(
             classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
-            switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes,
+            switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms),
+        )
+    }
+
+    /** One entry per top-level class: a nested class's idioms are its outer class's. */
+    private fun mergeIdioms(all: List<CallIdioms.Idioms>): List<CallIdioms.Idioms> = all.groupBy { it.cls }.map { (cls, of) ->
+        CallIdioms.Idioms(
+            cls,
+            of.flatMap { it.calls.entries }.groupingBy { it.key }.fold(0) { s, e -> s + e.value },
+            of.flatMap { it.runs.entries }.groupingBy { it.key }.fold(0) { s, e -> s + e.value },
         )
     }
 

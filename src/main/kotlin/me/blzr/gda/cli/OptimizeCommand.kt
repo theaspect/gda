@@ -314,17 +314,28 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             // F10: what string ids hold, from where their values come, the target's classes only.
             val generatedOrFrozen = read.bytecode.filterKeys { it in run.freeze }.values.flatMapTo(HashSet()) { it.classes } +
                 read.bytecode.values.flatMap { it.annotations.filterValues { names -> names.any { n -> n.endsWith(".Generated") } }.keys }
-            val flowSection = me.blzr.gda.structure.ValueFlow.section(read.bytecode, generatedOrFrozen)
+            val origins = me.blzr.gda.structure.ValueFlow.originsByName(read.bytecode, generatedOrFrozen)
+            val flowSection = me.blzr.gda.structure.ValueFlow.section(origins)
+            // F9: the target's own sources, frozen (generated) projects aside.
+            val aliasSection = me.blzr.gda.structure.TypeAliases.let { t ->
+                val (frozen, own) = read.projects.map { it.path }.partition { it in run.freeze }
+                val others = t.read(projectDir, frozen).aliases + repositoryDirs.flatMap { (name, dir) -> t.aliasesIn(dir, name) }
+                t.section(t.read(projectDir, own), origins.byName, others)
+            }
             val switchSection = me.blzr.gda.structure.RepeatedSwitches.section(read.bytecode, generatedOrFrozen)
             // F2: entry points forward to services by design (a controller, a listener): not middle men.
             val entryClasses = read.bytecode.values.flatMap { it.annotations.filterValues { names -> names.any { n -> n in run.entry.annotations } }.keys }
             val middleSection = me.blzr.gda.structure.MiddleMen.section(read.bytecode, read.dependsOn, generatedOrFrozen + entryClasses)
+            val alikeSection = me.blzr.gda.structure.AlikeClasses.section(read.bytecode, generatedOrFrozen)
+            val dslSection = me.blzr.gda.structure.CallIdioms.dslSection(read.bytecode, generatedOrFrozen)
+            val testSetupSection = me.blzr.gda.structure.CallIdioms.testSection(read.testIdioms, read.bytecode.values.flatMapTo(HashSet()) { it.classes })
+            val treeSection = me.blzr.gda.structure.VendorTrees.section(read.bytecode, { run.vendors.ofClass(it) }, generatedOrFrozen)
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + switchSection + middleSection + inlineSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
@@ -370,8 +381,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // build classes are kept too, for a split's scope (M1).
         val buildClasses = bytecode.values.flatMapTo(HashSet()) { it.classes }
         val testReferences = HashMap<String, List<me.blzr.gda.structure.SplitScope.TestReference>>()
+        val testIdioms = HashMap<String, List<me.blzr.gda.structure.CallIdioms.Idioms>>()
         val testUses = projects.associate { project ->
-            val read = BytecodeReader.read(project.testClassesDirs)
+            val read = BytecodeReader.read(project.testClassesDirs, test = true)
+            if (read.idioms.isNotEmpty()) testIdioms[project.path] = read.idioms
             val outside = read.references.filter { it.toClass !in read.classes }
             val ownOf = outside.groupBy { it.fromClass }.mapValues { (test, refs) ->
                 me.blzr.gda.structure.SplitScope.ownClass(test, refs.filter { it.toClass in buildClasses }.groupingBy { it.toClass }.fold(0) { sum, r -> sum + r.count })
@@ -401,7 +414,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val testProjects = projects.filter { project ->
             project.testClassesDirs.any { dir -> dir.isDirectory && dir.walkTopDown().any { it.extension == "class" } }
         }.map { it.path }.toSet()
-        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects, testReferences.filterValues { it.isNotEmpty() })
+        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects, testReferences.filterValues { it.isNotEmpty() }, testIdioms)
     }
 
     /** Whether [test] is [cls]'s own unit test: the same name with a test suffix. */
