@@ -47,6 +47,23 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R054: core classes split by vendor (2026-12-06)
+
+**Setup.** R053 plus `splitVendors` (M1b, D103).
+
+**Facts.**
+
+- 124 core classes split by vendor (on top of 133 by cohesion). Start 223 405 (R053: 168 311: the vendor parts sit
+  misplaced in core modules at the start), 11 minutes.
+- Three split moves, all of HTTP API interfaces in a contract module: one vendor's endpoints cut out, the
+  framework's generated `Intercepted` members included; their scope read zero because their callers are outside
+  the bytecode. Not the owner's target (a core service with vendor implementations).
+- Agree kept 23 of 53 (R053: 28): the misplaced vendor parts pulled moves of their own. 12 moves new.
+
+**Conclusions.**
+
+- Interfaces, contract modules and generated members are out of vendor splits (fixed after the run); next run.
+
 ## R053: a split priced by its scope (2026-12-06)
 
 **Setup.** R052 with companion plumbing out of the cohesion groups, groups of three methods or more, four parts a

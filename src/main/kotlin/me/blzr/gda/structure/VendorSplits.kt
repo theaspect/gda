@@ -11,9 +11,14 @@ object VendorSplits {
     data class Split(val groups: List<Set<String>>, val vendors: List<String?>)
 
     fun find(bytecode: Map<String, Bytecode>, vendorOf: (String) -> Set<String>, exclude: Set<String> = emptySet(), minMethods: Int = 2): Map<String, Split> {
-        val byClass = bytecode.values.flatMap { it.references }.filter { !it.generated && it.fromMember.isNotEmpty() }.groupBy { it.fromClass }
+        // Contracts aside: an interface's methods are its callers' contract (R054: HTTP API interfaces were cut by
+        // vendor, their callers outside the bytecode); generated members (`Intercepted.x`, `$`) are plumbing.
+        val interfaces = bytecode.values.flatMap { read -> read.shapes.filterValues { "interface" in it }.keys }.toSet()
+        val byClass = bytecode.values.flatMap { it.references }
+            .filter { !it.generated && it.fromMember.isNotEmpty() && !it.fromMember.startsWith("Intercepted") && '$' !in it.fromMember }
+            .groupBy { it.fromClass }
         return byClass.mapNotNull { (cls, references) ->
-            if (cls in exclude || vendorOf(cls).isNotEmpty()) return@mapNotNull null
+            if (cls in exclude || cls in interfaces || vendorOf(cls).isNotEmpty()) return@mapNotNull null
             val methods = references.map { it.fromMember }.toSet()
             val vendorsOf = references.filter { it.toClass != cls }.groupBy({ it.fromMember }, { vendorOf(it.toClass) })
                 .mapValues { (_, sets) -> sets.flatten().toSet() }

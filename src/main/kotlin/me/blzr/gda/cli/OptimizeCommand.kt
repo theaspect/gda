@@ -164,8 +164,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
             .toMutableMap()
         // M1b (D103): core classes split by vendor; such a split wins over a cohesion one for its class.
+        // Classes of API (contract) modules aside: their methods are a contract.
+        val apiModules = run.apiModules.toSet().ifEmpty { projects.map { it.path }.filter { it.endsWith("-api") }.toSet() }
         val vendorSplits = if (!run.splitVendors || run.vendors.isEmpty) emptyMap() else me.blzr.gda.structure.VendorSplits.find(bytecode, { run.vendors.ofClass(it) })
-            .filterKeys { cls -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(cls) == true } }
+            .filterKeys { cls -> (run.freeze + apiModules).none { module -> bytecode[module]?.classes?.contains(cls) == true } }
             .also { progress("split ${it.size} core classes by vendor (M1b)") }
         for ((cls, split) in vendorSplits) splits[cls] = split.groups
         val splitVendors = vendorSplits.mapValues { it.value.vendors }
