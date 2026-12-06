@@ -472,6 +472,25 @@ class LayoutTest {
     }
 
     @Test
+    fun `offers another repository's copy-tied original the modules it imports`() {
+        // The other repository's module x keeps a copy of S, whose original sits in the target's unpublished priv.
+        val problem = problem {
+            group("pub") { group("pp") { atoms("P") } }
+            group("priv") { group("pv") { atoms("S", "Q") } }
+            group("x") { group("px") { atoms("X") } }
+            group("o") { group("po") { atoms("O") } }
+            edge("O", "X")
+        }.copy(
+            applications = Applications(2, setOf("o"), consumerModules = mapOf("o" to setOf("pub", "x", "o"))),
+            externalUses = listOf(ExternalUse("x", "S")),
+            repositories = Repositories(2, home = mapOf("X" to "other", "O" to "other"), groupRepository = mapOf("x" to "other", "o" to "other")),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, consumerOutsideWeight = 10.0))
+
+        assertTrue(Relocate(setOf("S"), 0, Target.New(Target.Existing("pub"))) in ConsumerMoves.candidates(layout))
+    }
+
+    @Test
     fun `breaks the total down by term, the applications' terms also per application`() {
         val problem = problem {
             group("pub") { group("pp") { atoms("P") } }

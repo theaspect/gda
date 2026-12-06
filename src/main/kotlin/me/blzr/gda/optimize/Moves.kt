@@ -121,7 +121,7 @@ object ConsumerMoves : MoveGenerator {
     override fun candidates(layout: Layout): List<Relocate> {
         val apps = layout.problem.applications ?: return emptyList()
         if (apps.level > 2) return emptyList()
-        return apps.consumerModules.flatMap { (consumer, published) ->
+        return apps.consumerModules.filterKeys { it in apps.consumers }.flatMap { (consumer, published) ->
             val outside = layout.problem.externalUses.filter { it.group == consumer }.map { it.atom }
                 .filter { layout.ancestorOf(it, apps.level) !in published && layout.isMovable(it, 0) }.toSet()
             // A single class is an atom move already.
@@ -129,6 +129,27 @@ object ConsumerMoves : MoveGenerator {
             published.filter { it in layout.groupsAt(apps.level) && layout.isOpen(it) }.map { module ->
                 val target = if (apps.level == 1) Target.Existing(module) else Target.New(Target.Existing(module))
                 Relocate(outside, 0, target)
+            }
+        } + repositoryCandidates(layout, apps)
+    }
+
+    /**
+     * Another repository's copy-tied originals (Q28, R043): each, and all of one repository's together, into each module
+     * it imports. Atom moves only target a class's users' modules, so "publish the original" never came up.
+     */
+    private fun repositoryCandidates(layout: Layout, apps: Applications): List<Relocate> {
+        val repositories = layout.problem.repositories ?: return emptyList()
+        if (apps.level > 2) return emptyList()
+        return apps.consumerModules.filterKeys { it !in apps.consumers }.entries.groupBy { repositories.groupRepository[it.key] }.flatMap { (repository, entries) ->
+            if (repository == null) return@flatMap emptyList()
+            val allowed = entries.flatMap { it.value }.toSet()
+            val published = allowed.filter { repositories.groupRepository[it] != repository && it in layout.groupsAt(apps.level) && layout.isOpen(it) }
+            val tied = layout.problem.externalUses.filter { repositories.groupRepository[it.group] == repository && repositories.home[it.atom] != repository }
+                .map { it.atom }.filter { it in layout.atoms && layout.ancestorOf(it, apps.level) !in allowed && layout.isMovable(it, 0) }.toSet()
+            if (tied.isEmpty()) return@flatMap emptyList()
+            val groups = (tied.map { setOf(it) } + listOf(tied).filter { it.size > 1 }).distinct()
+            groups.flatMap { atoms ->
+                published.map { module -> Relocate(atoms, 0, if (apps.level == 1) Target.Existing(module) else Target.New(Target.Existing(module))) }
             }
         }
     }

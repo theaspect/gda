@@ -268,7 +268,10 @@ object StructureAdapter {
             }.filter { it !in referenced }
             (constants + beans).filter { it in atoms }.toSet()
         }
-        val allPinned = pinned.filter { it in atoms }.toSet() + neededByFrozen + entryPinned + unplaceable
+        // A pinned class named in two projects (a copy in another repository) pins every copy: its atoms are `a.B@:p`
+        // (R043: the pin on a copied class silently didn't apply).
+        val atomsByClass = atoms.keys.groupBy { it.substringBefore('@') }
+        val allPinned = pinned.flatMap { atomsByClass[it].orEmpty() }.toSet() + neededByFrozen + entryPinned + unplaceable
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.
@@ -328,6 +331,9 @@ object StructureAdapter {
             return (byLibrary + byAnnotation).filter { it in atoms }.toSet()
         }
         val entryAtoms = DeadCode.roots(atoms.keys, bytecode, entryPoints ?: EntryPoints(), emptySet()).keys
+        val cannotLoadByRepository = repositoryForbid.mapValues { (repository, prefixes) ->
+            cannotLoad(prefixes).filter { repositoryOf[projectOf(it)] != repository }.toSet()
+        }
         val applicationModel = if (applicationModules.isEmpty()) null
         else Applications(
             moduleLevel, applicationModules, entryAtoms, wraps, consumerGroups.values.toSet(),
@@ -361,7 +367,11 @@ object StructureAdapter {
             // An identical copy should be the original, taken from the published artifact: the original is used there.
             val owner = definedIn[cls]?.firstOrNull { it !in repositoryOf } ?: return@mapNotNull null
             if (groups.none { it.id == module }) return@mapNotNull null
-            resolve(cls, owner)?.takeIf { it in atoms }?.let { ExternalUse(module, it) }
+            val original = resolve(cls, owner)?.takeIf { it in atoms } ?: return@mapNotNull null
+            // Not an original the other repository can never take: pinned, or one it can't load (Q27, R043).
+            if (original in allPinned) return@mapNotNull null
+            if (original in cannotLoadByRepository[repositoryOf[module]].orEmpty()) return@mapNotNull null
+            ExternalUse(module, original)
         }
         // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
         // it must stay in its API module if it started there, and nothing else belongs in one.
