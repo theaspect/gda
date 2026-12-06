@@ -47,6 +47,29 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R036: why a vendor package still goes to a new module (2026-12-06)
+
+**Setup.** R036 = R035 on gda offering a vendor package its vendor's module even with unlabelled helpers among its
+classes; then the same run to its ninth move with each move's alternative targets in the report (Q14, new).
+
+**Facts.**
+
+- Agree kept 15 of 28 (19 in R035), Partly 4 of 16, Disagree dropped 7 of 7; 21 moves new to the triage file.
+  Offering more targets changed several routes.
+- The vendor package still goes to a new module (−1573). Its alternatives: three other modules at +1112 to +2186,
+  and **seven modules forbidden by a cycle or a freeze, its vendor's module among them**.
+- The sources show no use of the package by the shared library it leaves, except a doc comment. The cycle most
+  likely comes from an earlier move of the same run: a class that library uses was put into the vendor's module.
+
+**Conclusions.**
+
+- Q14 answers "why not there" directly: the expected target was forbidden, not outbid.
+- Greedy order matters: an earlier move closed the vendor's module to this package. Plan item: when a move's best
+  target is forbidden by a cycle that earlier moves formed, say which move formed it (or try the move before them,
+  M3).
+- Offering vendor homes to packages with neutral helpers cost four agreed moves through changed routes; to be
+  judged by the next assessment, not by the counts alone.
+
 ## R034, R035: R031's assessment applied; a vendor's class in another vendor's module (2026-12-06)
 
 **Setup.** The private build. R034: R031 plus its assessment's configuration (two pins, `fixPattern` without review
