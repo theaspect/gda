@@ -18,6 +18,7 @@ come last, unnumbered.
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
 | — | Build the client extension in a worktree | done: build passes, tests 1 143 → 1 145, one unrelated clock tie; a patch and six behaviour differences to review (private finding) | journal P2 |
+| — | Go on (the second generated client in a worktree, R044's assessment, the survey on the target) | done: the second client's audit moved, 2 087 → 2 089 tests, 0 failures; the survey finds both clients | journal P3, S009, S010 |
 | — | In the contribution pull request, the assessment agents' Disagree verdicts are the most interesting part: put them in | yes (the user's direction) | the skill's phase 4: one anonymized row per Disagree (what moved, what the model missed, the term, how it was closed, the confirming run) |
 | — | Assess R044 | done: 0 / 1 / 2 of the 3, the run 23 / 12 / 5 | journal; Q30, Q31 |
 | — | Assess R043 | done: 9 / 1 / 4 of the 14, the run 24 / 11 / 5 | journal; plan Q27–Q29 |
