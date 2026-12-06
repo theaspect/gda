@@ -47,6 +47,26 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R044 assessed: 23 Agree, 12 Partly, 5 Disagree of 40 (2026-12-06)
+
+**Setup.** An agent with both repositories' context judged R044's three new moves.
+
+**Facts.**
+
+- Publishing the copied class: Partly, the right class for the right reason (the copy tie, 300, its whole delta),
+  the wrong home by 5.7 (the lighter published module is the better one, and the sibling's copy went there): the
+  pair split across two published modules. Fixed in gda after this run (the copy follows its original).
+- Two Disagree: command-line subcommands into a library lacking their framework (the library term didn't charge
+  the missing framework: to check), and an entity of the sibling out of its domain module (against the sibling's
+  convention, modularity alone).
+- The copy pair's price: −758 in R044 against −98 847 in R043.
+- `copyTieWeight` 300: right for one framework-free class; it decided the move by about one module dependency.
+
+**Conclusions.**
+
+- Not taken again: freezing the sibling (Q61). Its own conventions (where entities live) are for its own settings.
+- Plan: the library term and a missing framework (Q30); the sibling's conventions (Q31).
+
 ## S009: the survey against the hand-made configuration (2026-12-06)
 
 **Setup.** `gda analyze survey` on the private target, before and after three fixes the first try called for,
