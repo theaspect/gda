@@ -51,6 +51,8 @@ data class Bytecode(
     val shapes: Map<String, Set<String>> = emptyMap(),
     /** Each top-level class's source file relative to its source root (`com/x/Foo.kt`), for the change history. */
     val sources: Map<String, String> = emptyMap(),
+    /** Each top-level interface's declared methods (Q65: what a narrower parameter type could offer). */
+    val members: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -72,6 +74,7 @@ object BytecodeReader {
         val shapes = mutableMapOf<String, MutableSet<String>>()
         val sources = mutableMapOf<String, String>()
         val withConstants = mutableSetOf<String>()
+        val members = mutableMapOf<String, Set<String>>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val reader = ClassReader(file.readBytes())
             if (reader.className.endsWith("module-info") || reader.className.endsWith("package-info")) continue
@@ -81,13 +84,14 @@ object BytecodeReader {
             val top = topLevel(reader.className)
             if (top.replace('.', '/') == reader.className.substringBefore('$').let { it }  && !reader.className.contains('$')) {
                 shapes[top] = collector.shape()
+                if ("interface" in shapes.getValue(top)) members[top] = collector.declared.toSet()
                 collector.source?.let { sources[top] = reader.className.substringBeforeLast('/', "").let { p -> if (p.isEmpty()) it else "$p/$it" } }
             }
             if (collector.constants > 0) withConstants += top
             if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
         }
-        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources)
+        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members)
     }
 
     /** Merges identical references into one, counting them. */
@@ -140,6 +144,9 @@ object BytecodeReader {
             this.source = source
         }
         private var hasComponent1 = false
+
+        /** The methods the class declares, constructors and synthetic ones aside. */
+        val declared = mutableSetOf<String>()
         private var hasCopy = false
 
         /** The class's shape, from its access flags and its methods. */
@@ -215,6 +222,7 @@ object BytecodeReader {
             exceptions?.forEach { add(name, it, "", ReferenceKind.CALL) }
             signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
             if (name != "<init>" && name != "<clinit>") onlyConstants = false
+            if (name != "<init>" && name != "<clinit>" && access and Opcodes.ACC_SYNTHETIC == 0) declared += name
             if (name == "component1") hasComponent1 = true
             if (name == "copy") hasCopy = true
             if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {

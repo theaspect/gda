@@ -303,11 +303,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val extensionSection = me.blzr.gda.structure.ExtensionPoints.let { e ->
                 e.section(e.switches(problem, moduleOf), e.wide(implementations, { run.vendors.ofClass(it) }, textOf))
             }
+            // Q65: references a class's interface would serve, and the module dependencies narrowing would remove.
+            val classModule = bytecode.flatMap { (project, read) -> read.classes.map { it to project } }.toMap()
+            val narrowSection = me.blzr.gda.structure.NarrowTypes.let { n ->
+                val found = n.find(bytecode)
+                n.section(found, n.removals(bytecode, found, classModule::get))
+            }
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + narrowSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
