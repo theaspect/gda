@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Vendor packages carry much logic for audit, in heavily modified generated clients; can an HTTP client extension carry it instead? | measured: yes for the call log (an HTTP client interceptor through the generator's own client parameter), the change guard and change log in the hand-written writing wrapper; a private finding with the design and what is unverified | plan Q24 |
 | — | A module's own package stops at the third level here; other projects have other conventions | yes | `packageDepth` |
 | — | Vendor code lives in its vendor's package (the fourth level); that is fine, leave it | yes | vendor packages never adopted |
 | — | Suggest renaming packages a module adopted, so each module holds only its own package; a rename per package is an acceptable pull request; a preferred package per module, optional | yes (the user's direction) | D091 |
