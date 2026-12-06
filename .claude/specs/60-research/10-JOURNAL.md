@@ -47,6 +47,41 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R034–R036 assessed: 23 Agree, 13 Partly, 4 Disagree of R036's 40; the vendor module was outbid after all (2026-12-06)
+
+**Setup.** An agent with the target's context judged the moves the triage file didn't know: 21 in R036, 16 in R035
+and 15 in R034. A move another report shares (the same key) carries that verdict, so only R036's 21 and three plus
+two older moves were judged afresh. It also replayed R036's first eight moves on the module graph rebuilt from the
+read cache, to find the cycle the R036 entry below suspected.
+
+**Facts.**
+
+- R036's 21: 8 Agree, 9 Partly, 4 Disagree. The whole run: **23 / 13 / 4** of 40 (R031: 24 / 11 / 5). R035: 23 / 13
+  / 4; R034: 23 / 12 / 5. Four new candidate pull requests; three agreed moves extend an earlier one.
+- **No earlier move formed a cycle.** The replay reproduces the six modules R036-why names as forbidden at move 2.
+  At move 9 the seven forbidden are every module the shared library reaches, plus one application. The vendor's
+  module is not among them: it was allowed and cost more than the third alternative, which is all the report
+  showed. Unchecked: the modularity term charges a large target per class (+1266 for a package into the vendor
+  module at move 2), while a new module pays a flat 500 plus its arcs.
+- The dropped-moves table labels three agreed moves "blocked by a pin or a frozen module". The replay shows a cycle:
+  each needs a vendor package in the vendor's module first, and that package (still a gain) fell past the budget.
+- Vendor homes work where offered: one vendor's parsers go straight to its module, another's move in one step, a
+  third vendor's package gets its module with its neutral helper moved down first.
+- The vendor term still drives every Partly verdict. A bridge class labelled by its name (one vendor's word,
+  another vendor's records) moves the wrong way; a class without a vendor word in a vendor module counts as core.
+- New blind spots, each a Disagree: a constant imported through a companion object (`Holder.Companion.CONST`), so
+  the move doesn't compile; a Kotlin file facade holding only a typealias, moved alone; a bean injected by its
+  interface in another module, lost at runtime there; a repository a library's test uses.
+
+**Conclusions.**
+
+- Configuration (one per run): pin the three classes behind the non-compiling and runtime-breaking moves; mark the
+  bridge class core; then more moves (60) to see whether the dropped agreed moves come back.
+- gda (plan Q16–Q20): read companion-object constant imports; move a facade with its file's classes; tie a bean to
+  the modules injecting its interface; name cycles in the dropped-moves table; show the vendor module's own delta
+  among the alternatives. Q15 (the move that formed a cycle) rests on a wrong premise; Q19 replaces it.
+- The R036 entry below is wrong on the cycle: corrected there.
+
 ## R036: why a vendor package still goes to a new module (2026-12-06)
 
 **Setup.** R036 = R035 on gda offering a vendor package its vendor's module even with unlabelled helpers among its
@@ -63,7 +98,9 @@ classes; then the same run to its ninth move with each move's alternative target
 
 **Conclusions.**
 
-- Q14 answers "why not there" directly: the expected target was forbidden, not outbid.
+- Q14 answers "why not there" directly: the expected target was forbidden, not outbid. **Corrected by the
+  assessment above:** the vendor's module was not among the seven forbidden; it was outbid, and only the best three
+  alternatives were shown.
 - Greedy order matters: an earlier move closed the vendor's module to this package. Plan item: when a move's best
   target is forbidden by a cycle that earlier moves formed, say which move formed it (or try the move before them,
   M3).
