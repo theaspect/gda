@@ -196,6 +196,21 @@ object StructureAdapter {
             val key = Member(from, fromMember) to Member(to, toMember)
             weights.merge(key, reference.count, Int::plus)
         }
+        // A bean injected by its interface: whoever uses the interface needs its only implementation at runtime, though
+        // no class reference shows it (R035, Q18: moved to an application, another module's tests lost the bean).
+        val beanAtoms = bytecode.flatMap { (project, read) ->
+            read.annotations.filterValues { names -> names.any { it in BEAN_ANNOTATIONS || it in STEREOTYPES } }.keys.mapNotNull { resolve(it, project) }
+        }.toSet()
+        val implementations = HashMap<String, MutableSet<String>>()
+        for ((project, read) in bytecode) for (reference in read.references) {
+            if (reference.kind != ReferenceKind.INHERIT) continue
+            val implementation = resolve(reference.fromClass, project) ?: continue
+            val contract = resolve(reference.toClass, project) ?: continue
+            if (implementation in beanAtoms && implementation != contract && contract in atoms) implementations.getOrPut(contract) { HashSet() } += implementation
+        }
+        val soleImplementation = implementations.filterValues { it.size == 1 }.mapValues { it.value.single() }
+        val injected = weights.keys.mapNotNull { (from, to) -> soleImplementation[to.atom]?.takeIf { it != from.atom }?.let { from.atom to it } }.toSet()
+        for ((user, implementation) in injected) weights.merge(Member(user) to Member(implementation), 1, Int::plus)
         // An inlined constant's user still needs its holder to compile: the bytecode doesn't show it, the sources do.
         val constantUsers = HashSet<String>()
         for ((pair, count) in constantUses) {
