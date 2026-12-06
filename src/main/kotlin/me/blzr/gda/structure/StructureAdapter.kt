@@ -365,7 +365,8 @@ object StructureAdapter {
         }
         // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
         // it must stay in its API module if it started there, and nothing else belongs in one.
-        val apiGroups = (apiModules ?: projects.map { it.path }.filter { it.endsWith("-api") }.toSet())
+        // The `-api` default is the target's naming: another repository's `-api` modules are its applications (R043).
+        val apiGroups = (apiModules ?: projects.map { it.path }.filter { it.endsWith("-api") && it !in repositoryOf }.toSet())
             .filter { api -> groups.any { it.id == api } }.toSet()
         val shaped = bytecode.flatMap { (project, read) ->
             val byShape = read.shapes.filterValues { it.any { kind -> kind in CONTRACT_SHAPES } }.keys
