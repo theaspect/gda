@@ -117,6 +117,8 @@ object StructureAdapter {
         repositoryForbid: Map<String, List<String>> = emptyMap(),
         /** (another repository's module, a target class it keeps an identical copy of): the copy ties the original to it. */
         copyUses: List<Pair<String, String>> = emptyList(),
+        /** Classes carrying one of these annotations stay put (Q31). */
+        pinAnnotations: Set<String> = emptySet(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -272,7 +274,11 @@ object StructureAdapter {
         // A pinned class named in two projects (a copy in another repository) pins every copy: its atoms are `a.B@:p`
         // (R043: the pin on a copied class silently didn't apply).
         val atomsByClass = atoms.keys.groupBy { it.substringBefore('@') }
-        val allPinned = pinned.flatMap { atomsByClass[it].orEmpty() }.toSet() + neededByFrozen + entryPinned + unplaceable
+        // A convention kept by annotation (Q31): entities stay in the domain module, wherever a gain points.
+        val annotated = if (pinAnnotations.isEmpty()) emptyList() else bytecode.flatMap { (project, read) ->
+            read.annotations.filterValues { names -> names.any { it in pinAnnotations } }.keys.mapNotNull { resolve(it, project) }
+        }.filter { it in atoms }
+        val allPinned = pinned.flatMap { atomsByClass[it].orEmpty() }.toSet() + neededByFrozen + entryPinned + unplaceable + annotated
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel))
             // Freezing a module covers its packages and classes.

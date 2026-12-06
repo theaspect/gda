@@ -246,6 +246,15 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `pins classes carrying a convention's annotation`() {
+        val code = mapOf(":dom" to Bytecode(setOf("d.Row", "d.Helper"), emptyList(), annotations = mapOf("d.Row" to setOf("orm.Entity"))))
+        val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":dom", emptyList(), emptyMap())), code, Depth.MODULE, emptySet(),
+            pinAnnotations = setOf("orm.Entity")).problem
+
+        assertEquals(setOf("d.Row"), problem.constraints.filterIsInstance<Constraint.Pinned>().single().atoms)
+    }
+
+    @Test
     fun `needs a framework's jar for a class using it through annotations only`() {
         val code = mapOf(":cli" to Bytecode(setOf("c.Sub"), emptyList(), annotations = mapOf("c.Sub" to setOf("fw.Command"))))
         val libraries = StructureCache.LibraryData(size = mapOf("module:fw:cli:1" to 10), classArtifact = mapOf("fw.Command" to "module:fw:cli:1"))

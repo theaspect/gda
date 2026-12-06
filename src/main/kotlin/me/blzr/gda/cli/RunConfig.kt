@@ -38,6 +38,8 @@ data class RunConfig(
     val wraps: Set<Pair<String, String>> = emptySet(),
     /** Pin constants-only classes and beans nothing refers to directly: bytecode can't place them. */
     val pinUnplaceable: Boolean = true,
+    /** Classes carrying one of these annotations stay put (Q31): a convention, such as entities in the domain module. */
+    val pinAnnotations: List<String> = emptyList(),
     /** API modules (Q43); empty: those whose path ends with `-api`. */
     val apiModules: List<String> = emptyList(),
     /** How many days of git history weigh how often classes change (D044); 0: no history. */
@@ -103,6 +105,7 @@ data class RunConfig(
         add("wraps = ${wraps.joinToString(",") { "${it.first}>${it.second}" }}")
         add("threads = $threads")
         add("pinUnplaceable = $pinUnplaceable")
+        add("pinAnnotations = ${pinAnnotations.joinToString(",")}")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
@@ -186,7 +189,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -223,6 +226,7 @@ data class RunConfig(
                 wraps = list(text("wraps")).map { it.substringBefore('>').trim() to it.substringAfter('>').trim() }.toSet(),
                 threads = text("threads")?.toInt() ?: 0,
                 pinUnplaceable = text("pinUnplaceable")?.toBooleanStrict() ?: true,
+                pinAnnotations = list(text("pinAnnotations")),
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },

@@ -123,6 +123,16 @@ file, the paths below, and the Safety rules. It works in a detached worktree and
 What the run taught gda goes back as an anonymized pull request to gda's repository.
 
 1. **Write** in gda's checkout, on a branch the owner approves:
+   - **the assessment agents' Disagree verdicts first**: they are the most valuable part, each a piece of knowledge the
+     model lacked. For every Disagree (and every Partly whose reason is a model gap), one anonymized row:
+     - what the move did, in neutral words ("a class declared in its user's file moved alone");
+     - what the model missed, as a kind: an inlined constant, a Kotlin `internal`, a test fixture, a runtime tie
+       (injection, reflection), a convention (where entities live), a framework used through annotations, a copy, a
+       vendor label, a cost term's size, a move generator gap, a cross-repository resolution;
+     - which term drove it (the move's *Breakdown* line), and by how much;
+     - how it was closed: a setting (which key), a gda change (which decision), or still open (a plan item);
+     - the run that confirmed the fix (the verdict dropped from the triage counts).
+     `runs/assessments.tsv` holds every verdict with its reason: read the Disagree and Partly rows from there;
    - a journal entry ([10-JOURNAL](../../specs/60-research/10-JOURNAL.md)): setup, facts, conclusions, kept apart;
    - the agreement over runs (Agree / Partly / Disagree per run), and what each tuning changed;
    - decisions and questions (their logs), with the rationale and the rejected alternative;

@@ -53,10 +53,11 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | Key | Default | What and why |
 | --- | --- | --- |
 | `freeze` | none | Projects nothing moves into, out of or within: generated clients, vendored SDKs, a test-support module. References to their classes still count. |
-| `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). |
+| `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). A class named in two repositories is pinned in both. |
 | `pinEntryPoints` | true | Keep entry points (controllers, schedulers, listeners, `main`, Lambda handlers) in their modules: moving one changes what ships where (D053). |
 | `entry.annotations`, `entry.supertypes`, `entry.classes` | common framework annotations and handler interfaces | What counts as an entry point. Add your framework's annotations, and your own entry classes by name. |
 | `pinUnplaceable` | true | Pin what bytecode can't place: classes holding only constants (their uses are inlined, so they look unused) and beans nothing refers to directly (injected by interface) (D060). |
+| `pinAnnotations` | none | Classes carrying one of these annotations stay put: a convention the cost can't see, such as entities and repositories living in the domain module (`io.micronaut.data.annotation.MappedEntity`). One line holds a whole kind (Q31). |
 
 ## 3. Applications
 

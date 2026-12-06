@@ -54,6 +54,7 @@ class RunConfigTest {
         repositoryForbid = mapOf("sibling" to listOf("io.framework")),
         verifyTests = "all",
         packageDepth = 3,
+        pinAnnotations = listOf("com.example.Entity"),
         modulePackages = mapOf(":shared" to "com.example.shared", ":app:web" to "com.example.web"),
         cost = StructureCost(
             levelBase = 3.0, sizeBase = 1.1, lambda = 0.2, nodeWeight = 2.0, sizeMeasure = SizeMeasure.JOINED,
