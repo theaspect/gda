@@ -22,6 +22,43 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## J001: splitting an SDK's service jar (2026-12-06)
+
+**Setup.** `gda analyze jar` (D119) on a public cloud SDK's machine-learning service jar, version 2.44.10, the one the
+target uses; the target's eight operations (found in its sources: list, describe and create for models, training jobs
+and transform jobs) as `--uses`. The SDK's sources were cloned (shallow, sparse) to read its code generator's
+options; nothing of it was built or run.
+
+**Facts.**
+
+- The jar: 8 073 classes, 47.8 MB extracted (the public issue reported 33 MB for an older version), 15.3 MB
+  compressed; its `model` package 7 050 classes, 40.6 MB.
+- 398 operations in 65 families. One operation's closure: median 0.1 MB, largest 6.2 MB.
+- The core (the 13 client classes, 3.4 MB, shared shapes and infrastructure): 1 328 classes, 9.9 MB. The largest
+  family jars: models 3.0 MB, clusters 2.7, inference 2.5, pipelines 1.8; a search family of 2 operations reaches
+  6.3 MB.
+- The target: the core and its three families, 2 118 classes, 14.7 MB; the lower bound, the client and its
+  operations' closures, 430 classes, 5.8 MB.
+- J002, two refinements: the asynchronous client and its paginators' publishers as a jar of their own (294
+  classes, 2.9 MB); families reaching more shared bytes than their own (search and 8 small ones) depend on the
+  owners' jars instead of making the shapes shared. The core falls from 9.9 MB to 4.5 MB (synchronous client 1.5 MB,
+  shared shapes 2.5 MB, the rest 0.5 MB); the target's need from 14.7 MB to 11.0 MB; the lower bound from 5.8 to
+  3.9 MB.
+- The target gets the SDK through a convention plugin and its common library, so every application carries it;
+  one class calls it (a private finding).
+- The SDK's code generator already has a `shareModelConfig` option: a client whose models are generated into another
+  service's model package, the mechanism a split could use without renaming packages.
+
+**Conclusions.**
+
+- A family split cuts the target's need by 77% (to 11.0 MB) with no class leaving its package; per-operation
+  minimisation (3.9 MB) is the bound. Finer jars (by resource instead of family: the model family has 38
+  operations, the target uses 3) would close most of the gap.
+- The synchronous client (1.5 MB) names all 398 operations: below it, only splitting the client itself, a breaking
+  change.
+- Unchecked assumption: a family jar can be left off the classpath while the client names its classes in method
+  signatures (the JVM loads lazily; whether linking the client needs them is to check on a real run).
+
 ## H001: does the history window matter? (2026-12-06)
 
 **Question** (the user). Does 30, 90, 180 or 365 days of git history change which modules count as often changed?

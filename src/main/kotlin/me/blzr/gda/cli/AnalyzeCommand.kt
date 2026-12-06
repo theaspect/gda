@@ -34,7 +34,7 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
     ).split(",").default(emptyList())
 
     init {
-        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand(), TestTimesCommand(), SurveyCommand())
+        subcommands(TreeCommand(), RecommendCommand(), ExportCommand(), OptimizeCommand(), AssessmentsCommand(), TestTimesCommand(), SurveyCommand(), JarCommand())
     }
 
     override fun help(context: Context) = "Analyze a Gradle project."
@@ -103,6 +103,33 @@ class SurveyCommand : CoreCliktCommand(name = "survey") {
         val text = me.blzr.gda.structure.Survey.report(me.blzr.gda.structure.Survey.read(options.projectDir, days), days)
         out?.writeText(text) ?: echo(text, trailingNewline = false)
         out?.let { echo("Survey: $it") }
+    }
+}
+
+/**
+ * Splitting one library jar into smaller jars, classes kept in their packages (D119): read as bytecode, its build never
+ * run, so a third-party jar is safe to analyze.
+ */
+class JarCommand : CoreCliktCommand(name = "jar") {
+    private val jar by argument(help = "The jar to analyze.").file(mustExist = true, canBeDir = false)
+
+    private val root by option("--root", help = "The service's root package, dotted (its clients name every operation); default: the package of the jar's `*Client` interface.")
+
+    private val uses by option("--uses", help = "Operations a user calls (`CreateModel,ListModels`), to size what it needs.").split(",").default(emptyList())
+
+    private val out by option("--out", help = "Write the report here (Markdown) instead of printing it.").file(canBeDir = false)
+
+    override fun help(context: Context) = "Propose splitting a generated library jar into a core and per-family jars, sized in extracted bytes."
+
+    override fun run() {
+        val read = me.blzr.gda.structure.JarSplit.read(jar)
+        val rootPackage = root?.replace('.', '/')
+            ?: read.keys.filter { it.endsWith("Client") && !it.substringAfterLast('/').startsWith("Default") }.minByOrNull { it.length }?.substringBeforeLast('/')
+            ?: throw com.github.ajalt.clikt.core.UsageError("No *Client class in ${jar.name}: give --root")
+        val split = me.blzr.gda.structure.JarSplit.split(read, rootPackage)
+        val text = me.blzr.gda.structure.JarSplit.report(split, jar.name, uses.map { it.trim().replaceFirstChar(Char::uppercase) }.filter { it.isNotEmpty() }.toSet())
+        out?.writeText(text) ?: echo(text, trailingNewline = false)
+        out?.let { echo("Report: $it") }
     }
 }
 
