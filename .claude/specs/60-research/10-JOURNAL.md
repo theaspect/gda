@@ -47,6 +47,63 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R062–R065: aliases, alike classes, DSL candidates, test setup, vendor trees (2026-12-06)
+
+**Setup.** R058's configuration, no moves; each run added readers (D113–D116) and fixed what the previous one showed.
+
+**Facts.**
+
+- F9 (R062): 108 aliases, no value class. The client id alias is used 566 times and its names declared raw 33 times
+  in 9 modules; 20 aliases have raw declarations. 9 new candidates; the time-zone id (45 raw declarations) comes
+  only from job parameter fields. Pairs of aliases of one type in one signature: data-source id and domain id
+  (UUIDs) in 107 signatures, client id and system code (strings) in 38. Duplicates: none in the target's own
+  unfrozen sources.
+- F9 d (R063, frozen projects and the sibling included): 18 duplicated aliases, all of one type each: two vendor id
+  aliases declared three times (a domain module and two generated clients), 13 declared both by the target and by
+  the sibling (client id, system code, user id, job ids, secret id, S3 key, spreadsheet row and column ids).
+- F11 (R063): services and controllers grouped by their injected repositories; and the export-parameter group (22
+  classes) showed no common supertype because two lacked it. R064, injected fields left out and supertypes counted
+  by share: export parameters, 22 classes, the job parameters interface on 21, sharing a file id, a display name and
+  a time-zone id it lacks; import parameters, 16, the same; spreadsheet column definitions, 15, the half-made DSL's
+  base on 12; three count classes (in force, total) in three enrichers.
+- F4 (R063): id-like fields declared by many classes with no interface: the system code by 63 classes, the client id
+  by 55, a file id by 53. Classes reading only that getter are few (0 to 9): users read more than one field.
+- F8 (R064): logging and the framework's AOP glue topped the libraries; left out (R065). The spreadsheet library: 20
+  heavy users, 123 callers in 5 modules, 1 964 calls; wrappers exist (a utility file with 130 users, styles, formatting);
+  idioms: freeze pane then auto-filter in 9 classes, fill colour in 8, row then cell then value in 5. No export/import
+  pair among the heavy users (they go through the wrappers). An HTTP client: 5 classes repeating one response
+  handling, the copied infrastructure of generated clients.
+- F5 (R064): 62 runs repeated by four test classes or more; the most common build test entities with the test
+  utility file's helpers and save them (one run 119 times in 6 classes), or set up a core system (9 classes).
+- F12 (R065): one vendor has 535 classes in 9 modules, its functions (structure, opportunity, client, activity…) each
+  split between the main application and the domain module; another, 176 classes in 10 modules.
+
+**Conclusions.**
+
+- Raw declarations beside an alias and duplicated aliases are the cheapest wins: the sibling's copies can go to the
+  published shared module both repositories already use.
+- The pairs of id aliases sharing a type are where value classes pay: a data-source id and a domain id swapped
+  compile today.
+- Job parameter classes repeat three fields the interface lacks: pull them up, as the owner said.
+- The spreadsheet code has its wrappers already; the idioms say which steps a DSL would add (styles, freeze and
+  filter, named ranges). The export/import pairs need the wrappers' calls counted too: a later refinement.
+- Test helpers exist but the save step is repeated by hand: a fixture per entity that also saves.
+- The vendor trees show the owner's idea is feasible by package: each function is a natural nested module.
+- Readers of one field only are rare: a role interface's value is in the declarations (one type for the field),
+  not in narrowing users.
+
+## S013: F9, F11, F4, F8, F5, F12 expected and actual (2026-12-06)
+
+- F9 aliases: expected M / high; actual M / high: 20 aliases with raw declarations, 18 duplicates, value-class pairs.
+- F11 alike classes: expected M / medium-high; actual M / high: the owner's two examples found, once injected fields
+  were left out.
+- F4 role interfaces: expected M / high; actual S (with F11's read) / medium: the declarations found, few
+  narrowing readers.
+- F8 DSL candidates: expected L / high; actual M / medium: the spreadsheet library and its idioms found; mirrored
+  pairs not yet (they go through wrappers).
+- F5 test setup: expected M / medium-high; actual S (with F8's read) / medium: the repeated entity setup found.
+- F12 vendor trees: expected M / medium; actual S / medium: by package, a first measure.
+
 ## R060–R061: repeated switches, middle men, classes to inline (2026-12-06)
 
 **Setup.** R058's configuration, no moves, the read re-done with the F1–F3 readers (D110–D112), on a newer commit of
