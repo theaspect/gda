@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Unneeded imports that require a module dependency: another analysis | yes (the owner's direction) | D108 |
+| — | The spreadsheet code has a half-made DSL (a column definition base), and an export and an import class per report | noted | plan F8 (5), (6) |
 | — | Tests deserve a DSL too; the pipeline spec is one | yes (the owner's direction) | plan F5 widened |
 | — | Detect where extracting a DSL would cut complexity (much spreadsheet code); investigate how the model can find such places | yes (the owner's direction) | plan F8 |
 | — | Later: gda as an MCP or ACP server | noted | plan F7 |
