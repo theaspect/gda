@@ -61,7 +61,7 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| C1 | **Real test time per module**: job and step durations, test-report artifacts | A rerun suite costs its seconds, not 1: an 11-minute suite and a 5-second one differ | The rebuild cost and `suitesPerChange` in CI minutes | M / high. **Waiting on data:** the real CI logs show each module's test outcome (from cache, run, no source) but not its time; the job summary lists only the 20 slowest specs; full reports are uploaded only on failure. A one-step CI change would publish seconds per module (a private finding) |
+| C1 | **Real test time per module**: job and step durations, test-report artifacts | A rerun suite costs its seconds, not 1: an 11-minute suite and a 5-second one differ | The rebuild cost and `suitesPerChange` in CI minutes | M / high. **Waiting on data:** the real CI logs show each module's test outcome (from cache, run, no source) but not its time; the job summary lists only the 20 slowest specs; full reports are uploaded only on failure. The one-step CI change that publishes seconds per module (a private finding) is ready, checked in a worktree on the target's own test reports (2026-12-06); it waits on the owner's pull request |
 | C3 | **Flaky and failing tests** over the run history | Unreliable suites | Ranks findings; a risk next to moves touching them | M / medium: needs test reports per run |
 
 (Local `build/test-results` of a developer's checkout hold partial runs only: not a source for C1.)
@@ -121,11 +121,13 @@ target (CLAUDE.md, Safety).
 | M2 | Extract, inline and split interface moves (D035, D041) | Dependency inversion where a move alone can't cut an arc | L / high |
 | M3 | A lookahead search (two moves) | Joint gains greedy single moves miss, without a generator per case | M / medium: slower search |
 | M4 | Calibrate weights on the assessments | Agree/Disagree verdicts are labels: fit the weights that agree most | M / high, once enough runs are assessed |
+| L1 | **Repositories as a level** above modules: a team's builds read together, one importing modules of another as published artifacts (coordinates matched to the other build's modules) | A team has several repositories; a sibling imports some of the target's modules, and holds copies of its classes. Today the sibling is a planned consumer seeded by hand from its sources | L / high. Must keep what the copy and inlined-constant work found (Q58): copies across repositories recommended for merging, enum `.name` uses as ties |
 
 ## Next: checking in practice
 
 | # | Item | How | Expected |
 | --- | --- | --- | --- |
+| K1 | **A skill for the whole cycle**: setup (an empty run, the people and repositories, a first assessment, questions that write the configuration) → run, assess, tune → implement the moves the assessment fully agrees with, each by an agent in the modified repository's context, in a detached worktree, measured before and after (structure metrics, tests and their times) → an anonymized pull request to gda with the statistics, the decisions and the proposed improvements | Anyone can run the cycle on their own build; what it learns comes back anonymized. It reads source code, so it must run so the code can't leak (Q57) | M / high |
 | P1 | Measure a finding as a real pull request (**deferred** by the user, 2026-12-06: first F001, when they say so) | With the user's consent: apply it in a detached `git worktree` of the target (no branch, no commit), build and test, run `--metrics --baseline <main> --metrics-file <own>`, compare with the optimizer's prediction ([procedure](../../../docs/VERIFYING-A-FINDING.md)) | S / high: the first check of the metrics and the model against a real change |
 
 ## Deferred
