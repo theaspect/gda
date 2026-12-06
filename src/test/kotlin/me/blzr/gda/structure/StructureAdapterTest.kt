@@ -190,6 +190,21 @@ class StructureAdapterTest {
         assertEquals(mapOf("o.Api" to "other", "a.Same@other:dom" to "other"), problem.repositories!!.home)
     }
 
+    @Test
+    fun `folds a file facade into its file's class when none is named like the file`() {
+        val code = mapOf(
+            ":p" to Bytecode(
+                setOf("a.ModelsKt", "a.Client", "a.Other"),
+                listOf(Reference("a.Other", "run", "a.ModelsKt", "f", ReferenceKind.CALL)),
+                sources = mapOf("a.ModelsKt" to "a/Models.kt", "a.Client" to "a/Models.kt", "a.Other" to "a/Other.kt"),
+            ),
+        )
+        val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":p", emptyList(), emptyMap())), code, Depth.MODULE, emptySet()).problem
+
+        assertEquals(setOf("a.Client", "a.Other"), problem.atoms.keys)
+        assertTrue(Edge(Member("a.Other", "run"), Member("a.Client", "Kt.f")) in problem.edges)
+    }
+
     private fun structure(depth: Depth, frozen: Set<String> = emptySet()): Structure {
         val projects = StructureAdapter.selectProjects(build, ":app")
         return StructureAdapter.problem(projects, bytecode, depth, frozen)

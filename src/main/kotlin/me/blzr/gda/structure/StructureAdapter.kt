@@ -132,10 +132,16 @@ object StructureAdapter {
         val moduleLevel = levels.indexOfFirst { it.name == "module" }
         groups += Group(ROOT, levels.lastIndex, null)
 
-        // A Kotlin file facade (`FooKt`, the top-level code of Foo.kt) moves with the class of the same file: one atom.
+        // A Kotlin file facade (`FooKt`, the top-level code of Foo.kt) moves with a class of the same file: one atom.
+        // The class named like the file, else the file's first class (R036, Q17: a facade moved alone split its file).
         val facadeOf = projects.flatMap { p ->
-            val classes = bytecode[p.path]?.classes.orEmpty()
-            classes.filter { it.endsWith("Kt") && it.removeSuffix("Kt") in classes }.map { (p.path to it) to it.removeSuffix("Kt") }
+            val read = bytecode[p.path] ?: return@flatMap emptyList()
+            val classesOfFile = read.sources.entries.groupBy({ it.value }, { it.key })
+            read.classes.filter { it.endsWith("Kt") }.mapNotNull { facade ->
+                val sameName = facade.removeSuffix("Kt").takeIf { it in read.classes }
+                val sameFile = read.sources[facade]?.let { file -> classesOfFile[file].orEmpty().filter { it != facade && !it.endsWith("Kt") }.minOrNull() }
+                (sameName ?: sameFile)?.let { (p.path to facade) to it }
+            }
         }.toMap()
         fun unfacade(cls: String, project: String) = facadeOf[project to cls] ?: cls
 
