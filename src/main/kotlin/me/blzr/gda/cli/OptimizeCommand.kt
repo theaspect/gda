@@ -257,7 +257,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val tableSection = me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
             // The target's own build files only: another repository's are its own.
             val dependencySection = me.blzr.gda.structure.DeclaredDependencies.let { d ->
-                d.section(d.compare(d.declared(projectDir, read.projects.map { it.path }), d.used(read.bytecode)))
+                val paths = read.projects.map { it.path }
+                d.section(d.compare(d.declared(projectDir, paths), d.used(read.bytecode), d.imports(projectDir, read.bytecode, paths)))
             }
             val withinSection = me.blzr.gda.structure.Copies.withinSection(me.blzr.gda.structure.Copies.within(projectDir), projectDir)
             val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()

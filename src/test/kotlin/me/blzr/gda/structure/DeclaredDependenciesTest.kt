@@ -36,10 +36,35 @@ class DeclaredDependenciesTest {
 
         assertEquals(
             listOf(
-                DeclaredDependencies.Finding(":app", ":unused", "declared, unused", "api"),
+                DeclaredDependencies.Finding(":app", ":unused", "declared, unused", "api; no import: delete the declaration"),
                 DeclaredDependencies.Finding(":app", ":core", "used, not declared", "1 references"),
             ),
             DeclaredDependencies.compare(declared, DeclaredDependencies.used(bytecode)),
+        )
+    }
+
+    @Test
+    fun `tells an unused import, and an inlined constant, apart from no import`() {
+        // :app declares :lib and :consts; its bytecode uses neither, but a source file imports from both.
+        File(dir, "app/src/main/kotlin/a").mkdirs()
+        File(dir, "app/src/main/kotlin/a/App.kt").writeText(
+            listOf("package a", "", "import l.Lib", "import k.Limits.MAX as Top", "import l.more.*", "", "class App").joinToString("\n"),
+        )
+        val bytecode = mapOf(
+            ":app" to Bytecode(setOf("a.App"), emptyList()),
+            ":lib" to Bytecode(setOf("l.Lib", "l.more.Other"), emptyList()),
+            ":consts" to Bytecode(setOf("k.Limits"), emptyList(), constantHolders = setOf("k.Limits")),
+        )
+        val imports = DeclaredDependencies.imports(dir, bytecode, listOf(":app"))
+
+        assertEquals(listOf("l.Lib" to false, "k.Limits" to false, "l.more.Other" to false), imports.map { it.imported to it.used })
+        val findings = DeclaredDependencies.compare(mapOf(":app" to mapOf(":lib" to setOf("implementation"), ":consts" to setOf("implementation"))), emptyMap(), imports)
+        assertEquals(
+            listOf(
+                "implementation; imports inlined constants (Limits): needed to compile",
+                "implementation; 2 unused import(s) in App.kt: remove them, then the declaration",
+            ),
+            findings.map { it.detail },
         )
     }
 }

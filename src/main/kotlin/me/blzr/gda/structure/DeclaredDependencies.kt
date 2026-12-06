@@ -42,19 +42,67 @@ object DeclaredDependencies {
 
     data class Finding(val project: String, val dependency: String, val kind: String, val detail: String)
 
+    /** [project]'s source file [file] imports [imported], a class of [dependency]; [constant]: a holder of inlined constants. */
+    data class Import(val project: String, val file: String, val imported: String, val dependency: String, val used: Boolean, val constant: Boolean)
+
+    private val IMPORT = Regex("""(?m)^\s*import\s+([\w.]+)(\.\*)?(?:\s+as\s+\w+)?\s*;?\s*$""")
+
+    /**
+     * Imports of other projects' classes in each project's main sources. Bytecode can't see an unused import (the
+     * compiler drops it), yet the compiler still needs the imported module: such an import keeps a dependency that no
+     * class uses. [used]: the project's bytecode refers to the class; a constant holder's uses are inlined, so it counts
+     * as needed. `import a.b.C.D` resolves to the longest prefix that is a class; a wildcard to its package's classes.
+     */
+    fun imports(projectDir: File, bytecode: Map<String, Bytecode>, projects: Collection<String>): List<Import> {
+        val owners = bytecode.flatMap { (project, read) -> read.classes.map { it to project } }.groupBy({ it.first }, { it.second })
+        val byPackage = owners.keys.groupBy { it.substringBeforeLast('.', "") }
+        val holders = bytecode.values.flatMapTo(HashSet()) { it.constantHolders }
+        fun owner(cls: String) = owners[cls]?.singleOrNull()
+        return projects.filter { it in bytecode }.flatMap { project ->
+            val read = bytecode.getValue(project)
+            val referenced = read.references.mapTo(HashSet()) { it.toClass }
+            val dir = if (project == ":") projectDir else File(projectDir, project.removePrefix(":").replace(':', '/'))
+            listOf("src/main/kotlin", "src/main/java").map { File(dir, it) }.filter { it.isDirectory }
+                .flatMap { root -> root.walkTopDown().filter { it.isFile && (it.extension == "kt" || it.extension == "java") }.map { root to it } }
+                .flatMap { (root, file) ->
+                    val path = file.relativeTo(projectDir).invariantSeparatorsPath
+                    IMPORT.findAll(file.readText()).flatMap { m ->
+                        val name = m.groupValues[1]
+                        val classes = if (m.groupValues[2].isNotEmpty()) byPackage[name].orEmpty()
+                        else generateSequence(name) { n -> n.substringBeforeLast('.', "").ifEmpty { null } }.firstOrNull { it in owners }?.let(::listOf).orEmpty()
+                        classes.mapNotNull { cls ->
+                            val dependency = owner(cls)?.takeIf { it != project } ?: return@mapNotNull null
+                            Import(project, path, cls, dependency, cls in referenced, cls in holders)
+                        }.asSequence()
+                    }.toList()
+                }
+        }
+    }
+
     /**
      * Declared but unused (a runtime-only or reflective use would show as unused: check before removing), used but
      * not declared (it arrives through another module's `api`: declare it, so removing that one doesn't break this).
      */
-    fun compare(declared: Map<String, Map<String, Set<String>>>, used: Map<String, Map<String, Int>>): List<Finding> = buildList {
+    fun compare(declared: Map<String, Map<String, Set<String>>>, used: Map<String, Map<String, Int>>, imports: List<Import> = emptyList()): List<Finding> = buildList {
+        val importsOf = imports.groupBy { it.project to it.dependency }
         for ((project, deps) in declared) {
             val uses = used[project].orEmpty()
             for ((dep, configurations) in deps) {
-                if (dep !in uses && "runtimeOnly" !in configurations) add(Finding(project, dep, "declared, unused", configurations.sorted().joinToString()))
+                if (dep in uses || "runtimeOnly" in configurations) continue
+                add(Finding(project, dep, "declared, unused", configurations.sorted().joinToString() + "; " + importNote(importsOf[project to dep].orEmpty())))
             }
             for ((dep, count) in uses) if (dep !in deps) add(Finding(project, dep, "used, not declared", "$count references"))
         }
     }.sortedWith(compareBy({ it.kind }, { it.project }, { it.dependency }))
+
+    /** What stands between a declared, unused dependency and its removal: no import, unused imports, or inlined constants. */
+    private fun importNote(imports: List<Import>): String {
+        if (imports.isEmpty()) return "no import: delete the declaration"
+        val constants = imports.filter { it.constant }
+        if (constants.isNotEmpty()) return "imports inlined constants (${constants.map { it.imported.substringAfterLast('.') }.distinct().sorted().joinToString()}): needed to compile"
+        val files = imports.map { it.file.substringAfterLast('/') }.distinct().sorted()
+        return "${imports.size} unused import(s) in ${files.take(3).joinToString()}${if (files.size > 3) ", …" else ""}: remove them, then the declaration"
+    }
 
     fun section(findings: List<Finding>): String = buildString {
         if (findings.isEmpty()) return ""
