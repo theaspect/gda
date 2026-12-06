@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| S2 Configuration keys | Settings defined and never read; keys read with no definition | S / low | S / low: three unread keys in a development configuration once placeholders and nullable parameters counted (R078) | D126 |
 | L2 Library weight as a cost term | Each application pays per MB of the libraries its closure needs | M / high | M / high: the first move of R075 cut 197 MB from one application held to a shared library by one call | D122 |
 | B2 Classpath clashes | Classes two jars of an application's runtime classpath hold, differing or equal | S / medium | S / medium: two API generations side by side in six applications (54 differing classes), the persistence API's two groups in two (R074) | D121 |
 | G1 Moves on the module graph | The Mermaid graph of the net moves (Q26) now colours the module dependencies the moves remove (red) and add (green) | S–M / medium | S / medium: the graph existed; the arcs' change was missing | Q26, MoveReport |
@@ -98,7 +99,6 @@ target (CLAUDE.md, Safety).
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
-| S2 | **Configuration keys** (`@Value`, `@ConfigurationProperties` ↔ YAML) | Whose setting it is; settings nobody reads | A report section | S / low |
 | S3 | **HTTP contracts** (declarative clients ↔ controllers by path) | Which application calls which over the network | The service graph; DTO compatibility when a contract moves | M / medium |
 
 ### Runtime and outside services

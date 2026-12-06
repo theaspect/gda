@@ -22,6 +22,22 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R078: configuration keys (2026-12-07)
+
+**Setup.** R058's configuration, no moves; the configuration keys section (D126), refined twice.
+
+**Facts.**
+
+- First pass: the declarative HTTP clients' service addresses showed as unread (12 keys): they are read through
+  placeholders inside the client annotations, written with an escaped dollar in Kotlin. Two keys read into nullable
+  parameters showed as undefined.
+- After counting every placeholder and nullable parameters: three role ids in one module's development configuration
+  are read by no Kotlin or Java code (the web framework's Groovy application may read them: not scanned).
+
+**Conclusions.**
+
+- The target's configuration is tidy; the section is cheap insurance, low value here, as the plan expected.
+
 ## R077: methods to move (2026-12-07)
 
 **Setup.** R058's configuration, no moves; the move-method section (D125), refined three times in this run.

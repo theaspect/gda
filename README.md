@@ -132,6 +132,7 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
   pairs, duplicates across repositories), alike classes and role interfaces.
 - **External libraries per application:** extracted MB on each application's runtime classpath, the libraries its
   code doesn't need with proposals, and slimming candidates for large ones.
+- **Configuration keys:** settings defined and never read, keys read with no definition.
 - **Methods to move:** methods one other class calls, envious of it or in another module.
 - **Constants:** duplicated, conflicting and same-valued constants across files.
 - **Thin module dependencies:** declared dependencies held by one or two members of one class, cheap to cut.
