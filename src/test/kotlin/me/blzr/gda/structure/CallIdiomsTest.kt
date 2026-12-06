@@ -37,6 +37,16 @@ class CallIdiomsTest {
     }
 
     @Test
+    fun `finds an export and import pair working through a wrapper`() {
+        val classes = setOf("a.SheetWriter", "a.ItemExportService", "a.ItemImportService")
+        val references = listOf("a.ItemExportService", "a.ItemImportService").map { Reference(it, "run", "a.SheetWriter", "write", ReferenceKind.CALL, count = 25) }
+        val bytecode = mapOf(":app" to Bytecode(classes, references, idioms = listOf(user("a.SheetWriter"))))
+        val engaged = CallIdioms.engaged(bytecode, bytecode.getValue(":app").idioms, "org.sheet", setOf("a.SheetWriter"))
+        assertEquals(setOf("a.ItemExportService", "a.ItemImportService"), engaged)
+        assertEquals(listOf("ItemExportService" to "ItemImportService"), CallIdioms.pairs(engaged))
+    }
+
+    @Test
     fun `reports setup repeated by test classes`() {
         val setup = listOf("a.Uploads#upload", "a.Pipeline#run", "a.Checks#verify").joinToString(CallIdioms.SEPARATOR)
         val tests = (1..4).map { CallIdioms.Idioms("a.Spec$it", mapOf("a" to 3), mapOf(setup to 2)) }
