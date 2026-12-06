@@ -373,7 +373,7 @@ object StructureAdapter {
         // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
         val externalUses = testUses.flatMap { (project, uses) ->
             if (groups.none { it.id == project }) return@flatMap emptyList()
-            uses.mapNotNull { (cls, count) -> resolve(cls, project)?.takeIf { it in atoms }?.let { ExternalUse(project, it, count) } }
+            uses.mapNotNull { (cls, count) -> resolve(cls, project)?.takeIf { it in atoms }?.let { ExternalUse(project, it, count, test = true) } }
         } + consumers.flatMap { (name, patterns) ->
             val seeds = atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
             require(seeds.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" }
