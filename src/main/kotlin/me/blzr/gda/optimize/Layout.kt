@@ -213,8 +213,32 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             sum.forbidden + r.forbidden, sum.beans + r.beans, sum.libraryBytes + r.libraryBytes)
     }
 
-    /** [closures] per application, for the breakdown. */
-    private fun closuresByApp(): Map<String, Reach> {
+    /** What deleting stale declarations would take off the applications (Q86): libraries' bytes, classes, which ones. */
+    data class Saving(val libraryBytes: Long, val dragged: Long, val applications: Set<String>)
+
+    /**
+     * Per stale declaration of the problem, what deleting it alone (the others kept) saves on the current layout; under
+     * the key null, deleting them all. Nothing without declarations or a closure term.
+     */
+    fun staleSavings(): Map<Pair<String, String>?, Saving> {
+        val declared = applications?.declaredArcs.orEmpty()
+        if (declared.isEmpty()) return emptyMap()
+        val base = closuresByApp()
+        if (base.isEmpty()) return emptyMap()
+        fun saving(without: Set<Pair<String, String>>): Saving {
+            val after = closuresByApp(declared - without)
+            val gained = base.filter { (app, r) -> after[app].let { it != null && (it.libraryBytes < r.libraryBytes || it.dragged < r.dragged) } }
+            return Saving(gained.entries.sumOf { (app, r) -> r.libraryBytes - after.getValue(app).libraryBytes },
+                gained.entries.sumOf { (app, r) -> r.dragged - after.getValue(app).dragged }, gained.keys)
+        }
+        val result = LinkedHashMap<Pair<String, String>?, Saving>()
+        for (arc in declared) result[arc] = saving(setOf(arc))
+        result[null] = saving(declared)
+        return result
+    }
+
+    /** [closures] per application, for the breakdown; [declared]: the stale declarations counted. */
+    private fun closuresByApp(declared: Set<Pair<String, String>> = applications?.declaredArcs.orEmpty()): Map<String, Reach> {
         val apps = applications ?: return emptyMap()
         if (!closureWeighed()) return emptyMap()
         val counts = entryCounts ?: apps.entryPoints.filter { it in atomGroup }
@@ -222,6 +246,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val next = HashMap<String, MutableList<String>>()
         // Runtime arcs only: an arc held by tests' uses alone puts nothing on an application's classpath.
         for ((key, weight) in arcWeight) if (key.first == apps.level && weight > testArcWeight.getOrDefault(key, 0L)) next.getOrPut(key.second) { mutableListOf() } += key.third
+        // Stale declarations put their module on the classpath though no code needs it (Q86). A module a move empties
+        // is deleted, its declarations with it: skipped by size, as a delta sees it before the group goes (R079 drifted).
+        for ((from, to) in declared) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) next.getOrPut(from) { mutableListOf() } += to
         val result = HashMap<String, Reach>()
         for (app in apps.groups) {
             if (app !in level) continue
@@ -789,7 +816,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val allModuleArcs = if (apps.level in arcLevels) arcsAt(apps.level, runtime = true) else moduleArcs
             result += cost.applicationArc() * moduleArcs.count { arc -> arc.second in apps.groups && arc !in apps.wraps }
             val counts = apps.entryPoints.filter { it in atomGroup }.groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount()
-            val next = allModuleArcs.groupBy({ it.first }, { it.second })
+            // Stale declarations between non-empty modules (Q86), as in closuresByApp.
+            val declared = apps.declaredArcs.filter { (from, to) -> inside[from].orEmpty().isNotEmpty() && inside[to].orEmpty().isNotEmpty() }
+            val next = (allModuleArcs + declared).groupBy({ it.first }, { it.second })
             var foreign = 0
             var dragged = 0L
             var reached = 0

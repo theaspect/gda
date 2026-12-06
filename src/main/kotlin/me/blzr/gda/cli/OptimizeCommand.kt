@@ -193,7 +193,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
             repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors, run.extractContracts,
         )
-        val problem = structure.problem
+        val problem = structure.problem.let { p ->
+            val apps = p.applications
+            if (!run.declaredDependencies || apps == null) return@let p
+            // The target's own build files: a stale declaration keeps its module on the classpath whatever moves (Q86).
+            val d = me.blzr.gda.structure.DeclaredDependencies
+            val groups = p.groups.map { it.id }.toSet()
+            val stale = d.stale(d.declared(projectDir, read.projects.map { it.path }), d.used(read.bytecode))
+                .filter { (from, to) -> from in groups && to in groups }.toSet()
+            progress("stale project declarations on the classpaths: ${stale.size}")
+            p.copy(applications = apps.copy(declaredArcs = stale))
+        }
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
         if (metrics) {
@@ -346,6 +356,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
             val moveMethodSection = me.blzr.gda.structure.MoveMethods.section(read.bytecode, generatedOrFrozen)
             val constantSection = me.blzr.gda.structure.Constants.let { c -> c.section(c.read(c.texts(projectDir, read.projects.map { it.path }.filter { it !in run.freeze }))) }
+            // What each stale declaration keeps on the classpaths, on the starting layout (Q86).
+            val staleSection = if (!run.declaredDependencies) ""
+            else me.blzr.gda.structure.DeclaredDependencies.staleSection(me.blzr.gda.optimize.Layout(problem, run.cost).staleSavings())
             val thinSection = me.blzr.gda.structure.ThinArcs.let { t -> t.section(t.find(read.bytecode, read.dependsOn, generatedOrFrozen)) }
             val clashSection = me.blzr.gda.structure.ClasspathClashes.let { c -> c.section(c.find(read.projects)) }
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
@@ -353,7 +366,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + clashSection + thinSection + constantSection + moveMethodSection + configSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),

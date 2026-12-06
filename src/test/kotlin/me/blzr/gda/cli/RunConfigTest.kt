@@ -37,6 +37,7 @@ class RunConfigTest {
         wraps = setOf(":lambda" to ":svc"),
         threads = 5,
         pinUnplaceable = false,
+        declaredDependencies = true,
         apiModules = listOf(":svc-api"),
         historyDays = 180,
         historyMetric = "churn",

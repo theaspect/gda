@@ -132,6 +132,13 @@ data class Applications(
      * shared module saves them on every application that didn't need it (R070).
      */
     val libraryBytes: Map<String, Long> = emptyMap(),
+    /**
+     * (A, B): module A's build file declares B for its runtime (`api`, `implementation`, `runtimeOnly`) and no class of
+     * A refers to B at the start (Q33, Q86): B rides on A's classpath whatever moves, until someone deletes the line.
+     * A declaration a move makes unneeded is not here: the move's pull request deletes it with the move. Without
+     * these, the closures follow code alone and promise savings a stale declaration keeps (R075, F031).
+     */
+    val declaredArcs: Set<Pair<String, String>> = emptySet(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }

@@ -439,6 +439,62 @@ class LayoutTest {
     }
 
     @Test
+    fun `keeps a stale declaration's module on the classpath whatever moves`() {
+        // app's A uses X in shared, where S needs the 40 MB library big. app's build file also declares stale, which no
+        // class of app uses; stale's T uses S. Moving X into app frees app of big only without the stale declaration.
+        fun problem(declared: Set<Pair<String, String>>) = problem {
+            group("app") { group("pa") { atoms("A") } }
+            group("shared") { group("ps") { atoms("S", "X") } }
+            group("stale") { group("pt") { atoms("T") } }
+            edge("A", "X")
+            edge("T", "S")
+        }.copy(
+            applications = Applications(2, setOf("app"), libraryBytes = mapOf("g:big" to 40_000_000L), declaredArcs = declared),
+            libraries = Libraries(2, atomArtifacts = mapOf("S" to setOf("g:big")), size = emptyMap(), dependsOn = emptyMap()),
+        )
+        val cost = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, libraryMBWeight = 1.0)
+
+        val codeOnly = Layout(problem(emptySet()), cost)
+        assertEquals(40.0, codeOnly.total, 1e-9)
+        assertEquals(-40.0, codeOnly.delta(Relocate.atom("X", "pa")), 1e-9)
+
+        val declared = Layout(problem(setOf("app" to "stale")), cost)
+        assertEquals(40.0, declared.total, 1e-9)
+        assertEquals(declared.costFromScratch(), declared.total, 1e-9)
+        assertEquals(0.0, declared.delta(Relocate.atom("X", "pa")), 1e-9)
+        // Counted from scratch too: stale's class T is dragged onto app only through the declaration (R079 drifted).
+        val dragged = Layout(problem(setOf("app" to "stale")), cost.copy(draggedWeight = 1.0))
+        assertEquals(43.0, dragged.total, 1e-9)
+        assertEquals(dragged.costFromScratch(), dragged.total, 1e-9)
+        // Deleting the line takes T off app; big stays, through A's use of X.
+        assertEquals(Layout.Saving(0L, 1L, setOf("app")), dragged.staleSavings()["app" to "stale"])
+        val section = me.blzr.gda.structure.DeclaredDependencies.staleSection(dragged.staleSavings())
+        assertTrue("| app → stale | 0.0 | 1 | app |" in section, section)
+    }
+
+    @Test
+    fun `drops a module's declarations with the module a move empties`() {
+        // app declares stale, stale declares other, where O needs big. Moving stale's one class T into app deletes
+        // stale and its declaration: app no longer carries big. The delta sees it before the emptied group goes.
+        val problem = problem {
+            group("app") { group("pa") { atoms("A") } }
+            group("stale") { group("pt") { atoms("T") } }
+            group("other") { group("po") { atoms("O") } }
+        }.copy(
+            applications = Applications(2, setOf("app"), libraryBytes = mapOf("g:big" to 40_000_000L),
+                declaredArcs = setOf("app" to "stale", "stale" to "other")),
+            libraries = Libraries(2, atomArtifacts = mapOf("O" to setOf("g:big")), size = emptyMap(), dependsOn = emptyMap()),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, libraryMBWeight = 1.0))
+
+        assertEquals(40.0, layout.total, 1e-9)
+        assertEquals(-40.0, layout.delta(Relocate.atom("T", "pa")), 1e-9)
+        layout.apply(Relocate.atom("T", "pa"))
+        assertEquals(0.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+    }
+
+    @Test
     fun `offers a vendor package its vendor's module as a target, ties or not`() {
         // core module m1 holds vendor-labelled x.v.A, x.v.B (one package) used by core's C; the vendor's module v
         // holds nothing they touch.

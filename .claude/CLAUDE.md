@@ -115,7 +115,8 @@ The checklist. Each item has bitten before.
 3. **`Layout`:**
    - an incremental counter, updated in init and on both sides of a move, wherever `countChanges` is;
    - the same term from scratch in `costFromScratch`;
-   - a hand-computed `LayoutTest` asserting the total, `costFromScratch() == total`, and one move's delta.
+   - a hand-computed `LayoutTest` asserting the total, `costFromScratch() == total`, and one move's delta, on a case
+     the new input changes the total of (R079: a test that passed without the from-scratch half let a run drift).
 4. **Adapter:** `StructureAdapter.problem(...)` builds it from the read; a fixture test when it reads bytecode.
 5. **Docs:** a row in `docs/RUN-CONFIGURATION.md` for each new key.
 6. **Wiring:** `OptimizeCommand` passes the input (read the history and teams for `--metrics` too). The report

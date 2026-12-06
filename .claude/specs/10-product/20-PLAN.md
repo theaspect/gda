@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| Q33 Declared closures | Applications' closures through stale project declarations; each line priced | M / medium | S / high: library savings six times smaller and honest; one ready finding (R079, S017) | D128 |
 | K3 Public but module-local | Members and classes only their module uses | S / medium | S / medium: the report section *Public, but only their module uses them* (listed as open by mistake) | D095 |
 | G4 Code age (churn) | Each move's classes' commits in the history window | S / low | S / low: a line per move; not yet read on a run | D127 |
 | S2 Configuration keys | Settings defined and never read; keys read with no definition | S / low | S / low: three unread keys in a development configuration once placeholders and nullable parameters counted (R078) | D126 |
@@ -145,7 +146,6 @@ target (CLAUDE.md, Safety).
 | Q31 | Another repository's own conventions: its settings per repository (where entities live, its API modules, vendors) | R044: an entity of the sibling moved out of its domain module by modularity alone | M / medium → the common case built: `pinAnnotations` (D097) |
 | K3b | (built) Public classes only their module uses, declared public in the source: candidates for `internal` | the plan's K3 | S / medium → built (D095); to measure |
 | Q32 | A test dependency pointing against the main direction (a module's test needing a module that depends on it) priced like a cycle, as a penalty | R050: a repository a library's test uses moved out of it | S / medium |
-| Q33 | An application's closure from its build file's project dependencies too, not only its code's references | R050: a move to shrink a stub application's reach removed nothing (its build file declares the library) | M / medium |
 | Q34 | Extension points: core classes knowing several vendors; core contracts vendors stub | The owner's target: a vendor-neutral core, vendor implementations holding everything vendor-specific, no contract forcing a vendor to implement what it doesn't need | S / high → built (D100); actual S / high: lists the multi-vendor core classes the owner means (R053). The split: M1b |
 | Q35 | Move-method candidates: a method only one other class calls (and working on that class's data) moves into it, what it called becoming private | The user: moving a method to its one caller and making the callee private narrows both | S / medium → report section built (D125, R077); a move-method move in the optimizer to come |
 | Q36 | Constants: merge equal constants held in several places, split a constants holder by its users | The user: constants too, merged and split | S / medium → report section built (D124, R076); splitting holders by users to come |

@@ -38,6 +38,8 @@ data class RunConfig(
     val wraps: Set<Pair<String, String>> = emptySet(),
     /** Pin constants-only classes and beans nothing refers to directly: bytecode can't place them. */
     val pinUnplaceable: Boolean = true,
+    /** Applications' closures follow build files' stale project declarations too (Q86). */
+    val declaredDependencies: Boolean = false,
     /** Classes carrying one of these annotations stay put (Q31): a convention, such as entities in the domain module. */
     val pinAnnotations: List<String> = emptyList(),
     /** Split classes whose methods fall into unrelated groups into one atom per group (M1, D101); price with `classSplitWeight`. */
@@ -115,6 +117,7 @@ data class RunConfig(
         add("wraps = ${wraps.joinToString(",") { "${it.first}>${it.second}" }}")
         add("threads = $threads")
         add("pinUnplaceable = $pinUnplaceable")
+        add("declaredDependencies = $declaredDependencies")
         add("pinAnnotations = ${pinAnnotations.joinToString(",")}")
         add("splitClasses = $splitClasses")
         add("splitVendors = $splitVendors")
@@ -208,7 +211,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -245,6 +248,7 @@ data class RunConfig(
                 wraps = list(text("wraps")).map { it.substringBefore('>').trim() to it.substringAfter('>').trim() }.toSet(),
                 threads = text("threads")?.toInt() ?: 0,
                 pinUnplaceable = text("pinUnplaceable")?.toBooleanStrict() ?: true,
+                declaredDependencies = text("declaredDependencies")?.toBooleanStrict() ?: false,
                 pinAnnotations = list(text("pinAnnotations")),
                 splitClasses = text("splitClasses")?.toBooleanStrict() ?: false,
                 splitVendors = text("splitVendors")?.toBooleanStrict() ?: false,
