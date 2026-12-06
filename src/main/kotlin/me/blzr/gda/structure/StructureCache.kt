@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 16
+    const val VERSION = 18
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -85,6 +85,10 @@ object StructureCache {
                 for ((cls, names) in read.members) for (name in names) out.appendLine("N\t$path\t$cls\t$name")
                 for (f in read.flows) out.appendLine("F\t$path\t${f.fromClass}\t${f.fromMember}\t${f.toClass}\t${f.toMember}\t${f.argument}\t${f.type}\t${f.origin.encode()}")
                 for ((key, params) in read.parameters) out.appendLine("H\t$path\t$key\t${params.joinToString(";")}")
+                for (enum in read.enums) out.appendLine("E\t$path\t$enum")
+                for (z in read.sizes) out.appendLine("B\t$path\t${z.cls}\t${z.methods}\t${z.instructions}\t${z.extends}")
+                for (m in read.middleMen) out.appendLine("I\t$path\t${m.cls}\t${m.methods}\t${m.implements}\t${m.forwarding.entries.joinToString(";") { "${it.key}=${it.value}" }}")
+                for (s in read.switches) out.appendLine("Y\t$path\t${s.cls}\t${s.member}\t${s.enum}\t${s.kind}\t${s.cases.joinToString(",")}")
                 for (project in dependsOn[path].orEmpty()) out.appendLine("D\t$path\t$project")
                 for (processor in project.processors) out.appendLine("Q\t$path\t$processor")
                 for (library in project.artifacts.keys) out.appendLine("J\t$path\t$library")
@@ -112,6 +116,10 @@ object StructureCache {
         val members = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
         val flows = mutableMapOf<String, MutableList<ValueFlow.Flow>>()
         val parameters = mutableMapOf<String, MutableMap<String, List<String>>>()
+        val enums = mutableMapOf<String, MutableSet<String>>()
+        val switches = mutableMapOf<String, MutableList<RepeatedSwitches.Site>>()
+        val middleMen = mutableMapOf<String, MutableList<MiddleMen.Shape>>()
+        val sizes = mutableMapOf<String, MutableList<InlineClasses.Size>>()
         val testProjects = mutableSetOf<String>()
         val dependsOn = mutableMapOf<String, MutableSet<String>>()
         val processors = mutableMapOf<String, MutableSet<String>>()
@@ -139,6 +147,13 @@ object StructureCache {
                     "O" -> sources.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3]
                     "N" -> members.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "F" -> flows.getOrPut(f[1]) { mutableListOf() } += ValueFlow.Flow(f[2], f[3], f[4], f[5], f[6].toInt(), f[7], ValueFlow.Origin.decode(f[8]))
+                    "E" -> enums.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "Y" -> switches.getOrPut(f[1]) { mutableListOf() } +=
+                        RepeatedSwitches.Site(f[2], f[3], f[4], RepeatedSwitches.Kind.valueOf(f[5]), f[6].split(',').toSet())
+                    "B" -> sizes.getOrPut(f[1]) { mutableListOf() } += InlineClasses.Size(f[2], f[3].toInt(), f[4].toInt(), f[5].toBoolean())
+                    "I" -> middleMen.getOrPut(f[1]) { mutableListOf() } += MiddleMen.Shape(
+                        f[2], f[3].toInt(), f[5].split(';').associate { it.substringBefore('=') to it.substringAfter('=').toInt() }, f[4].toBoolean(),
+                    )
                     "H" -> parameters.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f[3].split(';').filter { it.isNotEmpty() }
                     "Z" -> testProjects += f[1]
                     "D" -> dependsOn.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -159,7 +174,8 @@ object StructureCache {
             path to Bytecode(
                 classes[path].orEmpty(), references[path].orEmpty(), annotations[path].orEmpty(), mains[path].orEmpty(),
                 holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(), members[path].orEmpty(),
-                flows[path].orEmpty(), parameters[path].orEmpty(),
+                flows[path].orEmpty(), parameters[path].orEmpty(), enums[path].orEmpty(), switches[path].orEmpty(),
+                middleMen[path].orEmpty(), sizes[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->

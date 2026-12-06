@@ -11,6 +11,7 @@ import org.objectweb.asm.Opcodes
 import org.objectweb.asm.Type
 import org.objectweb.asm.signature.SignatureReader
 import org.objectweb.asm.signature.SignatureVisitor
+import org.objectweb.asm.tree.ClassNode
 import java.io.File
 
 /** How one class uses another (D033); the optimizer doesn't weigh kinds yet. */
@@ -57,6 +58,14 @@ data class Bytecode(
     val flows: List<ValueFlow.Flow> = emptyList(),
     /** Each method's parameters as `name:Type`, keyed `Class#member` (F10). */
     val parameters: Map<String, List<String>> = emptyMap(),
+    /** The enums declared here (dotted internal names, F1). */
+    val enums: Set<String> = emptySet(),
+    /** Switches and lists over one enum's constants (F1). */
+    val switches: List<RepeatedSwitches.Site> = emptyList(),
+    /** Each class's forwarding methods by delegate (F2). */
+    val middleMen: List<MiddleMen.Shape> = emptyList(),
+    /** Each concrete top-level class's size and whether it has a supertype (F3). */
+    val sizes: List<InlineClasses.Size> = emptyList(),
 )
 
 /**
@@ -81,6 +90,9 @@ object BytecodeReader {
         val members = mutableMapOf<String, Set<String>>()
         val flows = mutableListOf<ValueFlow.Flow>()
         val parameters = mutableMapOf<String, List<String>>()
+        val switchReads = mutableListOf<RepeatedSwitches.ClassRead>()
+        val middleMen = mutableListOf<MiddleMen.Shape>()
+        val sizes = mutableListOf<InlineClasses.Size>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val bytes = file.readBytes()
             val reader = ClassReader(bytes)
@@ -97,9 +109,16 @@ object BytecodeReader {
             if (collector.constants > 0) withConstants += top
             if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
-            ValueFlow.read(bytes).let { flows += it.flows; parameters += it.parameters }
+            val node = ClassNode().also { reader.accept(it, 0) }
+            ValueFlow.read(node).let { flows += it.flows; parameters += it.parameters }
+            switchReads += RepeatedSwitches.read(node)
+            MiddleMen.read(node)?.let { middleMen += it }
+            InlineClasses.read(node)?.let { sizes += it }
         }
-        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters)
+        return Bytecode(
+            classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
+            switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes,
+        )
     }
 
     /** Merges identical references into one, counting them. */

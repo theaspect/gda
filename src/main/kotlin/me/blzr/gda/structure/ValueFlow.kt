@@ -56,9 +56,9 @@ object ValueFlow {
     /** Characters a constant can't carry into the cache's tab-separated, `|`-joined records. */
     private val UNSAFE = Regex("""[\t\r\n|]""")
 
-    fun read(bytes: ByteArray): ClassFlows {
-        val node = ClassNode()
-        ClassReader(bytes).accept(node, 0)
+    fun read(bytes: ByteArray): ClassFlows = read(ClassNode().also { ClassReader(bytes).accept(it, 0) })
+
+    fun read(node: ClassNode): ClassFlows {
         // A class generated for another (Micronaut's `$Bean$Definition`) passes values out of arrays it was handed:
         // 611 of one id's origins in R059 were such array elements. Its flows say nothing about the program.
         if (BytecodeReader.isGenerated(node.name)) return ClassFlows(emptyList(), emptyMap())
