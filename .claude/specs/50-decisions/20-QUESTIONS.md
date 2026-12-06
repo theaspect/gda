@@ -18,6 +18,8 @@ come last, unnumbered.
 | — | Keep the cost's terms apart, so a jump needs no investigation | yes (the user's direction) | the breakdown in the log, per move and in the report |
 | — | Remove a business class name from a test, and from the history | done: renamed, the commits rewritten, the old objects pruned | memory: neutral test names |
 | — | Build the client extension in a worktree | done: build passes, tests 1 143 → 1 145, one unrelated clock tie; a patch and six behaviour differences to review (private finding) | journal P2 |
+| Q64 | Why no longer split interfaces and contracts, interface segregation being a SOLID principle? | right: the criterion was wrong (by vendor), and the HTTP interfaces' callers are invisible; split interfaces by their clients instead | D104 `splitInterfaces` |
+| Q63 | The enrichment service's stages as a chain of responsibility: a summary first, then an agent in a worktree? Vendor stages in vendor modules, or the chain in the library first? | check first; no preference | an agent analyzes it read-only (private finding); the worktree after the owner's yes |
 | — | Own tests by prefix don't always work: a fat service may have specs per method group, named after the group | yes (the user) | D102: else by content, the class most of a test's references go to |
 | — | Minimize a split's scope, counting the tests it makes change; specs split by size (several specs for one class) are acceptable | yes (the user's direction) | D102 |
 | — | Move a method to another class and make the callee private; constants merged and split; copy a method rather than drag dependencies | ideas (the user) | plan Q35, Q36, Q37 |

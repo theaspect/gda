@@ -170,6 +170,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             .filterKeys { cls -> (run.freeze + apiModules).none { module -> bytecode[module]?.classes?.contains(cls) == true } }
             .also { progress("split ${it.size} core classes by vendor (M1b)") }
         for ((cls, split) in vendorSplits) splits[cls] = split.groups
+        // Q64 (D104): interfaces split by their clients into role interfaces.
+        if (run.splitInterfaces) {
+            val roles = me.blzr.gda.structure.InterfaceSplits.find(bytecode)
+                .filterKeys { cls -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(cls) == true } }
+            progress("split ${roles.size} interfaces by their clients (Q64)")
+            for ((iface, groups) in roles) splits.putIfAbsent(iface, groups)
+        }
         val splitVendors = vendorSplits.mapValues { it.value.vendors }
         // What each split makes change: callers and tests (D102).
         val testReferences = merged.testReferences.values.flatten()
