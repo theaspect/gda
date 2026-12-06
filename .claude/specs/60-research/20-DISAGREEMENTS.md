@@ -1,0 +1,29 @@
+# Disagreements
+
+The assessment agents' Disagree verdicts (and Partly ones naming a model gap), by the knowledge the model lacked:
+the most valuable output of the research, each one a reason the cost model changed. Anonymized; the verdicts
+themselves are in the private triage file. Newest kinds last. A contribution from another build adds rows here
+(the skill's phase 4).
+
+| # | What the move did | What the model missed | Closed by | Confirmed |
+| --- | --- | --- | --- | --- |
+| 1 | Moved a holder of compile-time constants away from their users | Inlined constants leave no bytecode trace | Read from the sources (D075) | R021 → R031 |
+| 2 | Moved a class whose enum entries others use by `.name` | An enum entry's name is inlined too | Enum `.name` read from the sources (D075, Q11) | R034 |
+| 3 | Tied every class of a file to a constant only one of them used | A file's uses credited to all its classes | Credit the file's main class (Q11) | R034 |
+| 4 | Moved a class whose companion constant another module imports | `Holder.Companion.CONST` unread | Companion constants read (Q16) | R037 |
+| 5 | Moved a Kotlin file facade alone, splitting a file | A facade whose file has no same-named class | A facade folds into its file's class (Q17) | R038 |
+| 6 | Moved a class declared in its user's file; an `internal` member broke it | A source file is the unit of a move | A file's classes are one atom (Q22) | R042 |
+| 7 | Moved the only implementation of an injected interface into an application | A runtime tie through dependency injection | A use from the injecting module, along compile dependencies only (D089) | R038 |
+| 8 | Chained core code and four vendors' classes into a fifth vendor's module | Misplacement all-or-nothing | A vendor's class in another vendor's module costs more (D086) | R035 |
+| 9 | Moved a bridge class (named after one vendor, working on another's records) | A label by name | `vendor.class.<class> = core` (configuration) | R039 |
+| 10 | Pushed small classes of a vendor-named package out of the vendor's module | A package segment starting with a vendor keyword | Such packages labelled (D090) | R041 |
+| 11 | Put a vendor package into a new module while the vendor's module fit | Package moves never offered the vendor's module | Vendor homes offered (Q10) | R036 |
+| 12 | Held agreed moves back with a bean price | Beans an application uses are its own business | Only beans no application reaches cost (Q9) | S008 |
+| 13 | Kept one class with features it merely changes with | Co-change weight too strong | Weight 10 → 3 (configuration) | R031 |
+| 14 | Valued a copied class's publication at a hundred times its worth | A copy priced as a use: the original's whole module closure per application | A tie priced per copy (D093) | R043 → R044 |
+| 15 | Kept the sibling reaching a library through a copy of an unpublishable class | A tie to an original the sibling can't take | No such tie (Q27) | R044 |
+| 16 | Moved contract-like classes into applications instead of publishing a copied original | The move publishing the original never generated | Tied originals offered the imported modules (Q28) | R044 |
+| 17 | Published a copied class to one module, replaced the copy from another | Copy and original priced apart | A copy free only joining its original (D093 amended) | R045 (pending) |
+| 18 | Moved an entity out of its domain module (both repositories) | A convention the cost can't see | `pinAnnotations` (D097) | pending |
+| 19 | Moved command-line subcommands into a library without their framework | A framework used through annotations only | Annotation jars count as needed libraries (D096) | pending |
+| 20 | Moved a vendor package into a module a move created, then classes after it | Greedy order and the price of a new module | Open: the vendor module was outbid (journal R034–R036) | — |

@@ -132,7 +132,9 @@ What the run taught gda goes back as an anonymized pull request to gda's reposit
      - which term drove it (the move's *Breakdown* line), and by how much;
      - how it was closed: a setting (which key), a gda change (which decision), or still open (a plan item);
      - the run that confirmed the fix (the verdict dropped from the triage counts).
-     `runs/assessments.tsv` holds every verdict with its reason: read the Disagree and Partly rows from there;
+     `runs/assessments.tsv` holds every verdict with its reason: read the Disagree and Partly rows from there, and
+     add the rows to [20-DISAGREEMENTS](../../specs/60-research/20-DISAGREEMENTS.md) (a kind already there: its count
+     and the run);
    - a journal entry ([10-JOURNAL](../../specs/60-research/10-JOURNAL.md)): setup, facts, conclusions, kept apart;
    - the agreement over runs (Agree / Partly / Disagree per run), and what each tuning changed;
    - decisions and questions (their logs), with the rationale and the rejected alternative;
