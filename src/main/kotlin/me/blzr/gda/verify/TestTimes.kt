@@ -46,6 +46,13 @@ object TestTimes {
         put("total.seconds", modules.values.sumOf { it.seconds })
     }
 
+    /**
+     * [values] as a properties file. A module path's `:` separates a key from its value in that format, so it is
+     * escaped (F024: `--baseline` read gda's own file wrong).
+     */
+    fun propertiesText(values: Map<String, Double>): String =
+        values.entries.joinToString("\n", postfix = "\n") { (key, value) -> "${key.replace(":", "\\:").replace("=", "\\=")} = $value" }
+
     /** A Markdown table of every module: tests, failed, seconds, before and after when [before] is given. */
     fun table(before: Map<String, Double>, after: Map<String, Double>): String {
         val modules = (before.keys + after.keys).map { it.substringBeforeLast('.') }.distinct().sortedWith(compareBy({ it == "total" }, { it }))

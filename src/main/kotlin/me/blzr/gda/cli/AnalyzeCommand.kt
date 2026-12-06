@@ -124,7 +124,7 @@ class TestTimesCommand : CoreCliktCommand(name = "test-times") {
             java.util.Properties().apply { file.reader().use(::load) }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it).trim().toDouble() } }
         }.orEmpty()
         echo(me.blzr.gda.verify.TestTimes.table(before, values), trailingNewline = false)
-        out?.writeText(values.entries.joinToString("\n", postfix = "\n") { (key, value) -> "$key = $value" })
+        out?.writeText(me.blzr.gda.verify.TestTimes.propertiesText(values))
     }
 }
 

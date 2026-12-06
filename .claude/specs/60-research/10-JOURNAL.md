@@ -47,6 +47,35 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## P2: a finding implemented and measured in a worktree, by an agent in the target's context (2026-12-06)
+
+**Setup.** The owner's idea, checked from the sources first: the audit woven into a generated HTTP client (its call
+log, change guard and change log, threaded through every generated class) moves into the client's extension point
+(an interceptor passed through the generator's own constructor parameter) and the hand-written writing layer. An
+agent with the target's own conventions did it in a detached worktree of the target's main, with the skill's
+measures before and after (phase 3 of the skill). Nothing committed; the change kept as a patch.
+
+**Facts.**
+
+- Build of the module and its dependents: passes. Tests (the module and its dependents, without the build cache):
+  1 143 → 1 145 (two new: a change logged under its call's id; a write bypassing the guard refused before it leaves).
+  Failures 0 → 1: a clock tie in an unrelated spec, passing alone.
+- 48 files changed (+225 / −333) plus 3 new; no generated file imports the audit loggers any more (27 before).
+- Structure metrics unchanged but for 6 classes more dragged into an application (the new hand-written classes).
+- Left as follow-ups: the guard's model types still in generated models (the raw response body isn't returned to
+  the hand-written layer); the same pattern in a second generated client; older hand edits of the generated code.
+- Six behaviour differences to review, all written down: when the call duration starts, calls failing to parse now
+  logged, a dropped log after shutdown, a refused write now retried, an unaudited client possible, the guarded body
+  proven equal to the sent one for one entity type only.
+- gda bug found by the agent: `test-times --out` wrote module paths unescaped (`:` separates keys in a properties
+  file), so `--baseline` misread gda's own file; fixed.
+
+**Conclusions.**
+
+- The skill's phase 3 works end to end: an agent in the target's context, a worktree, tests and metrics before and
+  after, a patch and a written review list. The structure metrics can't see this kind of improvement (regenerability
+  of generated code): plan Q24 is the signal that would.
+
 ## R043 assessed: 24 Agree, 11 Partly, 5 Disagree of 40; the copy ties overprice (2026-12-06)
 
 **Setup.** An agent with both repositories' context judged R043's 14 new moves, read-only on both.
