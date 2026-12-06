@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | For Kotlin, propose type aliases or value classes for primitives such as strings, which at least visually guard against mixing them up | yes (the owner's direction) | plan F9 |
 | — | Unneeded imports that require a module dependency: another analysis | yes (the owner's direction) | D108 |
 | — | The spreadsheet code has a half-made DSL (a column definition base), and an export and an import class per report | noted | plan F8 (5), (6) |
 | — | Tests deserve a DSL too; the pipeline spec is one | yes (the owner's direction) | plan F5 widened |
