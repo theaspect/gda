@@ -13,6 +13,7 @@ everything it resolves to.
 | [Gradle Tooling API](#gradle-tooling-api) | `[9.9.2, 9.10)` | build | approved 2026-12-05 |
 | [JUnit Jupiter](#junit-jupiter) (tests only) | `[6.1.3, 6.2)` | build | approved 2026-12-05 |
 | [ASM](#asm) | `[9.10.1, 9.11)` | build | approved 2026-12-06 |
+| [ASM analysis](#asm-analysis) (`asm-analysis`, `asm-tree`) | `[9.10.1, 9.11)` | build | approved 2026-12-06 (Q75) |
 
 ## Gradle
 
@@ -82,3 +83,16 @@ https://central.sonatype.com/artifact/org.ow2.asm/asm. Since 2002; maintainers E
 Forax (POM); no GitHub stars (hosted on OW2's GitLab). BSD-3-Clause. 9.10.1 published 2026-05-23, the newest release.
 No transitive dependencies (the POM declares none). OSV: none for 9.10.1 or any version of `org.ow2.asm:asm`.
 Downloads not measured; ASM is embedded in Gradle, Spring, Mockito, Kotlin and JaCoCo.
+
+## ASM analysis
+
+`org.ow2.asm:asm-analysis` and the `org.ow2.asm:asm-tree` it requires: exact stack frames (`Analyzer` with
+`SourceInterpreter`), so the read knows where each call's arguments come from, value flow along call chains (F10,
+Q75). **Rejected:** an own light interpreter over the core visitor (no dependency, but flow-insensitive, approximate).
+
+**Trust analysis (2026-12-06):** OW2 consortium, the same project, maintainers and release as `asm` above:
+https://gitlab.ow2.org/asm/asm, https://central.sonatype.com/artifact/org.ow2.asm/asm-analysis,
+https://central.sonatype.com/artifact/org.ow2.asm/asm-tree. BSD-3-Clause. 9.10.1 published 2026-05-23 (6.5 months
+old). `asm-analysis` requires `asm-tree` 9.10.1, which requires `asm` 9.10.1; nothing else. OSV (queried 2026-12-06):
+none for any version of either. Downloads not published by Maven Central, not measured. Approved by the owner
+2026-12-06 (Q75).
