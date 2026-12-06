@@ -47,6 +47,42 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R060–R061: repeated switches, middle men, classes to inline (2026-12-06)
+
+**Setup.** R058's configuration, no moves, the read re-done with the F1–F3 readers (D110–D112), on a newer commit of
+the target's working branch than R059. R060 had F1 alone, one table of copies; R061 split it and added F2 and F3.
+
+**Facts.**
+
+- F1: the target's code holds 706 switches over enums, most in generated API clients (frozen, left out). Of its own
+  enums, 34 are switched over in two methods or more; the most, the system-of-record enum: 10 switches in 8 classes
+  and 5 modules. The enrichment gate's list and the two switches of the enrichment service form one group of 26
+  constants with no drift (the drifted copy had been fixed). Drift shows in 6 of the first 20 copy groups; one is a
+  list of 7 secret kinds beside a switch over 6 of them in the same controller.
+- F1, R060: one table of all copies put lists of field constants (configurations, parsers and sync services listing
+  the same fields) and per-tenant feature lists above the switches: 165 groups.
+- F2: 2 classes matched, both false: an extension-function file wrapping a framework's repository, and a small DSL
+  facade forwarding to a domain class.
+- F3: 18 small classes with one user, 4 across modules: a domain module's generator used by one service of a DAL, a
+  main-code helper used only by a test library, a constants holder used by one class of another module.
+
+**Conclusions.**
+
+- Repeated switches are a strong signal here: the vendor switch is exactly the extension point the owner wants
+  (Q34), and drift names possible bugs. Switches and lists must be shown apart: lists are mostly data.
+- Middle men are rare in this target; library wrappers are deliberate. Kept, with library delegates left out.
+- Classes to inline are few and small; the cross-module ones are worth a look, the rest are file facades of
+  top-level functions. Kept as a report section, no cost term.
+- The lists of field constants repeated by a configuration, a parser and a sync service are the mirrored code F8 is
+  after: a first measure for it.
+
+## S012: F1–F3 expected and actual (2026-12-06)
+
+- F1 repeated switches: expected S / high; actual S (one reader, one section) / high: 34 enums switched over in
+  several places, the vendor switch among them, drift found.
+- F2 middle man: expected S / medium; actual S / low on this target: no true middle man.
+- F3 inline class: expected S / medium; actual S / low-medium: 18 candidates, 4 across modules.
+
 ## R059: what string ids hold (2026-12-06)
 
 **Setup.** R058's configuration, no moves (`--max-moves 0`), the read re-done with value flow (D109); three rounds,
