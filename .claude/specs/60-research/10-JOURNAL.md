@@ -47,6 +47,30 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R058: contracts, fixed; guarded types (2026-12-06)
+
+**Setup.** R057 after the contract fixes, with `guarded` naming the writing APIs (D107).
+
+**Facts.**
+
+- Start 192 378 (R056: 188 301), end 141 103 in 40 moves, 8 minutes. *Misplaced* 194 400 and *contract* 22 000, as
+  without contracts.
+- Contract parts still only ride along in whole-class moves. Split moves: the administration service's cohesion
+  part leaves the shared library for the application (−10 128), then goes on to a vendor module (−412). No vendor
+  part leaves with its contract kept in the core.
+- The enrichment service's two vendor parts move with the whole package to the application, not to their vendors.
+- Dead code grew from 285 to 391 candidates: the implementations whose core callers now call their contract were
+  unreached. Fixed: reaching a contract reaches its implementation.
+- *Guarded capabilities*: holders in 8 modules, the sibling's API module among them. One least-privilege candidate:
+  a writing client holds the writing interface for a logout, a read member.
+
+**Conclusions.**
+
+- The enrichment service's refactoring (one method choosing a handler with a `when`) is below the model's grain:
+  atoms are methods, and the vendor parts here are a few helper methods, not the branches of that `when`. Replacing
+  a conditional with handlers stays an agent's finding (plan F1 reports the repeated switches).
+- Contracts let a vendor part leave without a cycle, but no part pays its split and scope here. Kept off by default.
+
 ## R057: contracts extracted (2026-12-06)
 
 **Setup.** R056 with `extractContracts = true` (M2, D106).

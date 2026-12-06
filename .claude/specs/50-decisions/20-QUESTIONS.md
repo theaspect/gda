@@ -8,12 +8,18 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Later: gda as an MCP or ACP server | noted | plan F7 |
+| Q74 | Take the catalogue's items in order: repeated switches, middle man, inline class; measure each first? | yes | plan F1–F3 |
+| Q73 | Which book: the catalogue of Fowler's *Refactoring*? | yes; link the catalogue in the analysis where it applies, so the reader can look it up | report and findings link refactoring.com |
+| Q72 | Fixtures: (a) gda's own test helpers shared, or (b) recommend shared fixtures to the target where tests repeat setup? | b meant; a is good too | plan F5 (b); a done |
+| — | Narrowing: not only find interfaces but propose new ones, as one was introduced for a client id | yes (the owner's direction) | plan F4: Extract Interface |
+| — | Findings record problems found on the way, not only moves | yes (the owner's direction) | findings rule: *Problems found*, a problem finding |
 | — | Some splits are made for security, a read API and a writing API extending it | yes (the owner's direction) | D107: `guarded` |
-| Q71 | Implement the first two pull requests of the enrichment chain (the contract and the runner, then the gate's list) in a detached worktree, measured before and after? | open | |
-| Q70 | Do the handlers moved to vendor modules keep their package or take the module's own? | open | |
-| Q69 | When two handlers claim one upload: fail the job, or log and run none? | open | |
-| Q68 | Place each enrichment handler with the system it writes to? | open | |
-| Q67 | Are the "stages" the eleven enrichers, or the steps inside each? | open | |
+| Q71 | Implement the first two pull requests of the enrichment chain (the contract and the runner, then the gate's list) in a detached worktree, measured before and after? | yes, measure only: no pull requests, no branches | an agent in the target's context, a detached worktree kept afterwards |
+| Q70 | Do the handlers moved to vendor modules keep their package or take the module's own? | the module's own, probably; no strong preference | the finding |
+| Q69 | When two handlers claim one upload: fail the job, or log and run none? | analyze whether it can happen; most likely fail, with detailed diagnostics why | the finding |
+| Q68 | Place each enrichment handler with the system it writes to? | the target system first; it is a matrix (any system into two), readers look alike but read with the target's logic in mind, so don't merge them; analyze | the finding |
+| Q67 | Are the "stages" the eleven enrichers, or the steps inside each? | the enrichers, with the filters and other classes; about four kinds that differed once and mixed over time | the finding |
 | — | A preliminary run: collect committers, propose teams, the module hierarchy, detect vendor packages | yes (the user's direction) | plan Q25: `gda analyze survey` |
 | — | Draw the hierarchy with what moves where | yes (the user's direction) | plan Q26 |
 | — | Build the HTTP client extension in a worktree; assess R043 | yes, both | an agent in the target's context implements and measures the private finding in a detached worktree; another assesses R043 |

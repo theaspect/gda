@@ -5,12 +5,10 @@ import org.junit.jupiter.api.Test
 
 /** Depending on an interface instead of a class (Q65). */
 class NarrowTypesTest {
-    private fun call(from: String, to: String, member: String) = Reference(from, "run", to, member, ReferenceKind.CALL)
-    private fun inherit(from: String, to: String) = Reference(from, "", to, "", ReferenceKind.INHERIT)
 
     // d.Named (getName) ← d.Party (getName, getId) ← d.Client (concrete, in :dom). :app uses Client's name only.
     private val code = mapOf(
-        ":api" to Bytecode(setOf("d.Named", "d.Party"), listOf(inherit("d.Party", "d.Named")), shapes = mapOf("d.Named" to setOf("interface"), "d.Party" to setOf("interface")),
+        ":api" to Bytecode(setOf("d.Named", "d.Party"), listOf(inherit("d.Party", "d.Named")), shapes = interfaces("d.Named", "d.Party"),
             members = mapOf("d.Named" to setOf("getName"), "d.Party" to setOf("getName", "getId"))),
         ":dom" to Bytecode(setOf("d.Client"), listOf(inherit("d.Client", "d.Party"))),
         ":app" to Bytecode(setOf("a.Label", "a.Make"), listOf(call("a.Label", "d.Client", "getName"), call("a.Make", "d.Client", "<init>"))),
