@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
 import com.github.ajalt.clikt.parameters.types.choice
@@ -119,6 +120,8 @@ class JarCommand : CoreCliktCommand(name = "jar") {
 
     private val out by option("--out", help = "Write the report here (Markdown) instead of printing it.").file(canBeDir = false)
 
+    private val byResource by option("--by-resource", help = "One jar per resource (CreateModel, ListModels → Model) instead of per family (Model, ModelPackage, ModelCard… → Model).").flag()
+
     private val lists by option("--lists", help = "Also write each proposed jar's class list into this directory (core.txt, async.txt, family-*.txt, families.tsv).").file(canBeFile = false)
 
     override fun help(context: Context) = "Propose splitting a generated library jar into a core and per-family jars, sized in extracted bytes."
@@ -128,7 +131,7 @@ class JarCommand : CoreCliktCommand(name = "jar") {
         val rootPackage = root?.replace('.', '/')
             ?: read.keys.filter { it.endsWith("Client") && !it.substringAfterLast('/').startsWith("Default") }.minByOrNull { it.length }?.substringBeforeLast('/')
             ?: throw com.github.ajalt.clikt.core.UsageError("No *Client class in ${jar.name}: give --root")
-        val split = me.blzr.gda.structure.JarSplit.split(read, rootPackage)
+        val split = me.blzr.gda.structure.JarSplit.split(read, rootPackage, byResource)
         lists?.let { me.blzr.gda.structure.JarSplit.writeLists(split, it) }
         val text = me.blzr.gda.structure.JarSplit.report(split, jar.name, uses.map { it.trim().replaceFirstChar(Char::uppercase) }.filter { it.isNotEmpty() }.toSet())
         out?.writeText(text) ?: echo(text, trailingNewline = false)
