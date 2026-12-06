@@ -73,8 +73,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val repositories = repositories ?: return false
         val home = repositories.home[atom].orEmpty()
         val module = chain(atomGroup.getValue(atom))[repositories.level - 1]
-        // A copy taken from a module its repository imports is a deletion, free; anywhere else it is a move (R044).
-        if (atom in repositories.copies && module in repositories.published[home].orEmpty()) return false
+        // A copy joining its original in a module its repository imports is a deletion, free; anywhere else it is a
+        // move (R044: copy and original ended in two different published modules).
+        val original = repositories.copyOf[atom]
+        if (original != null && original in atomGroup && module == chain(atomGroup.getValue(original))[repositories.level - 1] &&
+            module in repositories.published[home].orEmpty()
+        ) return false
         return home != repositoryOf(module)
     }
 

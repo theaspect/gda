@@ -443,7 +443,7 @@ object StructureAdapter {
             groupRepository = repositoryOf.filterKeys { project -> groups.any { it.id == project } },
             ties = copyTies.map { (repository, original, _) -> repository to original }.distinct(),
             published = repositoryImports,
-            copies = copyTies.mapNotNull { it.third }.toSet(),
+            copyOf = copyTies.mapNotNull { (_, original, copy) -> copy?.let { it to original } }.toMap(),
         )
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,

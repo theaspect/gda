@@ -183,7 +183,7 @@ class StructureAdapterTest {
         // Its own copy, not the target's original, is what it uses; the identical copy ties the original to it (Q58, D093).
         assertTrue(Edge(Member("o.Api", "run"), Member("a.Same@other:dom", "x")) in problem.edges)
         assertEquals(listOf("other" to "a.Same@:lib"), problem.repositories!!.ties)
-        assertEquals(setOf("a.Same@other:dom"), problem.repositories!!.copies)
+        assertEquals(mapOf("a.Same@other:dom" to "a.Same@:lib"), problem.repositories!!.copyOf)
         assertEquals(mapOf("other" to setOf(":lib")), problem.repositories!!.published)
         // No tie to an original the other repository can never take: pinned here (Q27).
         val pinned = StructureAdapter.problem(
