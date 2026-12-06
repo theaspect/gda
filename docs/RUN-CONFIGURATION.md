@@ -154,8 +154,8 @@ Nuances, each met on a real run (R042, R043):
 - `repositoryMoveWeight` is a guess (1000 on the first run: a release and a version bump, about ten module
   dependencies). The metrics `repositoryArcs` (module dependencies between repositories) and `repositoryForeign`
   (classes in another repository's module) show what moves did.
-- If its owner treats it as read-only, its own moves in the report are informative: the copy findings (delete a copy,
-  publish the original) are the actionable part.
+- Its own moves are recommendations for its team: pull requests to that repository, findings with their own prefix
+  and that team as the owner. Analyze it like this build; only its conventions (vendors, API modules) are its own.
 
 ## 7c. Module packages
 
