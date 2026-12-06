@@ -60,7 +60,8 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
    consumer.
 2. **Run** in the background:
    `build/install/gda/bin/gda analyze optimize --config R0NN-….properties > R0NN.log 2>&1`.
-   - Report progress about once a minute with a Monitor on the log. Its end condition must match only
+   - Report progress about once a minute with a Monitor on the log, each event as `move N/40 (P%) - S s/move -
+     about M min left - cost C` (the phase while reading). Its end condition must match only
      `^Report:|Exception in thread|^Error:`: config lines echoed into the log contain words like "Exception".
    - Read the report: the moves table, the per-move terms, the planned consumers, copies, metrics.
    - Run two variants in sequence when a question compares options (Q50).

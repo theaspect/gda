@@ -156,9 +156,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
         val repositoryOf = otherReads.flatMap { (name, other) -> other.projects.map { it.path to name } }.toMap()
         // M1 (D101): classes doing unrelated things, split into one atom per method group; entry points and frozen code aside.
-        val splits = if (!run.splitClasses) emptyMap() else me.blzr.gda.structure.Cohesion.find(bytecode)
+        // Groups of three methods or more, at most four parts a class: smaller groups stay in the class (R052: 2 369
+        // parts from 306 classes slowed the search and split nothing worth it).
+        val splits = if (!run.splitClasses) emptyMap() else me.blzr.gda.structure.Cohesion.find(bytecode, minMethods = 3)
             .filter { split -> run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
-            .associate { split -> split.cls to split.groups.map { it.methods.toSet() } }
+            .associate { split -> split.cls to split.groups.take(4).map { it.methods.toSet() } }
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
         // What each split makes change: callers and tests (D102).
         val testReferences = merged.testReferences.values.flatten()
