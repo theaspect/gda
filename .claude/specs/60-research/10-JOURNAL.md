@@ -47,6 +47,24 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R055: vendor splits of services only (2026-12-06)
+
+**Setup.** R054 with interfaces, contract modules and generated members left out of vendor splits.
+
+**Facts.**
+
+- 71 core classes split by vendor. Start 188 348, 8 minutes. **No split move.** 34 of 40 judged before; Agree kept 26
+  of 53, Disagree dropped 21 of 22.
+- Why no split, reasoned (not measured move by move): a vendor's part moved to the vendor's module is still called
+  by the core part left behind, so the core module would depend on the vendor's, which depends on the core: a cycle,
+  forbidden. A split by vendor pays only with the dependency inverted: the core calls a contract in the core, the
+  vendor part implements it (M2).
+
+**Conclusions.**
+
+- M1b needs M2 (an extracted contract the vendor part implements), which is also the owner's target and the shape of
+  the chain they want for the enrichment stages. Next: M2.
+
 ## R054: core classes split by vendor (2026-12-06)
 
 **Setup.** R053 plus `splitVendors` (M1b, D103).
