@@ -205,6 +205,24 @@ class StructureAdapterTest {
         assertTrue(Edge(Member("a.Other", "run"), Member("a.Client", "Kt.f")) in problem.edges)
     }
 
+    @Test
+    fun `ties a user of an interface to its only bean implementation`() {
+        fun ref(from: String, to: String, kind: ReferenceKind = ReferenceKind.CALL) = Reference(from, "run", to, "x", kind)
+        val singleton = setOf("jakarta.inject.Singleton")
+        val code = mapOf(
+            ":lib" to Bytecode(setOf("a.Greeter", "a.EnglishGreeter", "a.Store", "a.Disk", "a.Memory"),
+                listOf(ref("a.EnglishGreeter", "a.Greeter", ReferenceKind.INHERIT), ref("a.Disk", "a.Store", ReferenceKind.INHERIT), ref("a.Memory", "a.Store", ReferenceKind.INHERIT)),
+                annotations = mapOf("a.EnglishGreeter" to singleton, "a.Disk" to singleton, "a.Memory" to singleton)),
+            ":app" to Bytecode(setOf("b.Provider"), listOf(ref("b.Provider", "a.Greeter"), ref("b.Provider", "a.Store"))),
+        )
+        val projects = listOf(me.blzr.gda.model.ProjectInfo(":lib", emptyList(), emptyMap()), me.blzr.gda.model.ProjectInfo(":app", emptyList(), emptyMap()))
+        val problem = StructureAdapter.problem(projects, code, Depth.MODULE, emptySet()).problem
+
+        assertTrue(Edge(Member("b.Provider"), Member("a.EnglishGreeter")) in problem.edges)
+        // Two implementations: the container picks one by configuration, so neither is tied.
+        assertFalse(problem.edges.any { it.from.atom == "b.Provider" && it.to.atom in setOf("a.Disk", "a.Memory") })
+    }
+
     private fun structure(depth: Depth, frozen: Set<String> = emptySet()): Structure {
         val projects = StructureAdapter.selectProjects(build, ":app")
         return StructureAdapter.problem(projects, bytecode, depth, frozen)
