@@ -311,11 +311,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val narrowings = me.blzr.gda.structure.NarrowTypes.find(bytecode)
             val narrowSection = me.blzr.gda.structure.NarrowTypes.let { n -> n.section(narrowings, n.removals(bytecode, narrowings, classModule::get)) }
             val guardedSection = guarded.section(bytecode, narrowings)
+            // F10: what string ids hold, from where their values come, the target's classes only.
+            val flowSection = me.blzr.gda.structure.ValueFlow.section(read.bytecode)
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
