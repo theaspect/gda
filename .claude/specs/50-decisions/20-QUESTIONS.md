@@ -8,6 +8,17 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q58 | "Keep the enum findings" with repositories as a level: the copies findings (the sibling's copies to merge into the published module), the enum `.name` inlined constants, or both? | pending | L1's acceptance |
+| Q57 | The skill reads source code: what must "can't leak" cover (network, web tools, pushes, the model API)? | pending | K1 |
+| Q56 | The skill's anonymized pull request: to gda, opened by the skill after a privacy scan and the user's yes? | pending | K1 |
+| Q55 | Tests before and after a change in a worktree: the whole suite or the changed modules and their dependents; with the build cache off? | pending | K1 |
+| Q54 | Repositories as a level: may moves cross repositories, or only the cross-repository dependencies and copies be priced? | pending | L1 |
+| Q53 | Reading the sibling repository as a build runs its build scripts: approve it for structure runs, or read its sources only? | pending | L1 |
+| — | Implement only the moves the assessment fully agrees with, each by an agent in the modified repository's context; measure the repository and the tests (with times) before and after | yes (the user's direction) | K1 |
+| — | Package the cycle as a skill: setup questions write the configuration; at the end an anonymized pull request with the statistics and the decisions; run safely, the code must not leak | yes (the user's direction) | K1 |
+| — | Repositories as a new level: the team's two repositories, one importing several modules of the other; keep the enum findings | yes (the user's direction) | L1 |
+| — | Make F016 in a worktree | done: applied in a detached worktree, the step's script checked on the target's own test reports, the patch kept privately, the worktree removed | C1 |
+| — | Assess R034–R036 | yes | an agent |
 | — | Defer verifying F001 in a worktree; gather more signals from the plan | yes | the plan: P1 deferred; G1, G2 next |
 | — | Document verifying a finding: with the user's consent, apply it in a worktree, build, measure the improvement | yes | docs/VERIFYING-A-FINDING.md; `--metrics-file` |
 | — | A recommendation that disappears is a signal too | yes: kept/dropped counts and a table of dropped judged moves | D072 |
