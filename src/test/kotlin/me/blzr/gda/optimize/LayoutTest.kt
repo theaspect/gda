@@ -472,6 +472,28 @@ class LayoutTest {
     }
 
     @Test
+    fun `leaves another repository's dependencies on the target's vendor modules out of the vendor bounds`() {
+        // X (the other repository's module x) uses V in acme's module v: not a crossing; A (core, the target's) using V is.
+        val problem = problem {
+            group("a") { group("pa") { atoms("A") } }
+            group("v") { group("pv") { atoms("V") } }
+            group("x") { group("px") { atoms("X") } }
+            edge("A", "V")
+            edge("X", "V")
+        }.copy(
+            labels = Labels(2, atomLabels = mapOf("V" to setOf("acme")), groupLabels = mapOf("v" to setOf("acme"))),
+            repositories = Repositories(2, home = mapOf("X" to "other"), groupRepository = mapOf("x" to "other")),
+        )
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            crossingArcWeight = 100.0))
+
+        assertEquals(100.0, layout.total)
+        // X in a new module stays the other repository's: still no crossing.
+        assertEquals(0.0, layout.delta(Relocate(setOf("X"), 0, Target.New(Target.New(Target.Existing(ROOT))))))
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `prices another repository's application as a consumer of its own modules and the published ones`() {
         // The other repository's application o uses X (its module x), which uses P in the target's published pub.
         // P moving into priv (unpublished) puts priv's two classes outside o's reach; into the target's application,

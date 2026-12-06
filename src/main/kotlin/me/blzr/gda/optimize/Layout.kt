@@ -58,12 +58,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     private val repositories = problem.repositories?.takeIf { cost.repositoryMove() != 0.0 }
 
+    /** The repositories whatever the weight: vendor bounds are the target's alone (D087). */
+    private val repositoryModel = problem.repositories
+
     /** Modules moves created, by their repository: that of the atoms moved in first (D087). */
     private val createdRepository = HashMap<String, String>()
     private var foreignRepositoryAtoms = 0
 
     private fun repositoryOf(group: String): String =
-        repositories?.groupRepository?.get(group) ?: createdRepository[group].orEmpty()
+        repositoryModel?.groupRepository?.get(group) ?: createdRepository[group].orEmpty()
 
     /** Whether [atom] sits in a module of another repository than its own. */
     private fun isForeignRepository(atom: String): Boolean {
@@ -73,7 +76,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** New modules belong to the repository of the first atom moved in. */
     private fun repositoryCreated(created: List<String>, move: Relocate) {
-        val repositories = repositories ?: return
+        val repositories = repositoryModel ?: return
         if (created.isEmpty()) return
         val first = move.nodes.firstNotNullOfOrNull { atomsUnder(it, move.level).firstOrNull() } ?: return
         val home = repositories.home[first].orEmpty()
@@ -214,6 +217,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val labels = labels ?: return false
         val from = source[labels.level - 1]
         val to = target[labels.level - 1]
+        // Another repository depends on the target's published vendor modules by design (R043).
+        if (repositoryModel != null && repositoryOf(from).isNotEmpty()) return false
         return from != to && !labels.mayDepend(groupLabels(from), groupLabels(to))
     }
 
