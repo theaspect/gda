@@ -19,4 +19,18 @@ class MoveGraphTest {
         assertTrue("m0 -.->|\"2 classes\"| m1" in text, text)
         assertEquals(false, ":unrelated" in text)
     }
+
+    @Test
+    fun `colours the dependencies the moves remove and add`() {
+        val net = listOf(Triple(":app", ":lib", listOf("a.X")))
+        val start = mapOf((":app" to ":lib") to 3)
+        val end = mapOf((":lib" to ":app") to 1)
+
+        val text = MoveReport.graphSection(net, start, emptyMap(), end)
+
+        assertTrue("m0 -->|removed 3| m1" in text, text)
+        assertTrue("m1 -->|added 1| m0" in text, text)
+        assertTrue("linkStyle 0 stroke:#d33" in text, text)
+        assertTrue("linkStyle 1 stroke:#2a2" in text, text)
+    }
 }

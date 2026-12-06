@@ -22,6 +22,35 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## S015: slimming a generated client jar in a build, levels A to C, and a native runtime (2026-12-07)
+
+**Setup.** A private finding's prototype in a detached worktree of the target (the owner's yes, Q83): a Gradle artifact
+transform in its build logic, applied to every classpath, slimming the machine-learning SDK jar with lists gda writes
+(`--keep-list`, `--stub-list`), and dropping other platforms' native libraries from the SDK's native runtime jar. The
+modules' test suites and a throwaway smoke test (a real client against a closed port) on each level.
+
+**Facts.**
+
+- Level A (every class the client names kept, other operations' deep shapes dropped): 25.7 MB extracted of 47.8,
+  7.8 MB jar of 15.3; 2 627 tests pass; the eight operations link and marshal.
+- Level B (the unused operations' 2 798 named classes as empty stubs of the same name, flags and superclass, written
+  from the constant pool without a library): 4.9 MB extracted, 2.3 MB jar; 1 997 tests pass; no unused operation
+  compiles any more.
+- Level C (no class for unused operations): the client fails to link, `NoClassDefFoundError` on another operation's
+  request. The SDK fork's proof of concept met the same: a split needs every request and marshaller next to the
+  client (a 7.7 MB jar), and reflection over the client needs every response too.
+- The native runtime: 13 platforms' native libraries are 48.7 of its 49.5 MB; keeping the deploy platform's and the
+  dev machines' leaves about 9.2 MB; 1 637 tests of the two modules using it pass.
+- A base request class others extend had been taken for an operation (a family of its own): fixed; 397 operations in
+  64 families.
+
+**Conclusions.**
+
+- The JVM verifier, not the code's needs, sets the floor: every operation's request, marshaller and (for reflection)
+  response must exist; stubs satisfy it at a tenth of the size.
+- A build can bring a 48 MB client to 4.9 MB for one application today, with compile-time protection; the upstream
+  split would bring it to about 11 MB for every user without build tricks.
+
 ## R071–R072: external libraries per application (2026-12-07)
 
 **Setup.** R058's configuration, no moves; the read with each deployable's runtime jars (D120). R072 fixed what R071
