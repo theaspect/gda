@@ -47,6 +47,35 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R044: copy ties per copy; the sibling's whole read (2026-12-06)
+
+**Setup.** R043 on gda pricing a copy tie per copy (D093, `copyTieWeight` 300, a guess: three module
+dependencies), no tie to an original the sibling can't take (Q27), tied originals offered the modules the sibling
+imports (Q28).
+
+**Facts.**
+
+- First try: start 258 328 (R043: 357 607), the copy closure gone. But the sibling still reached 1 190 unpublished
+  classes of the target at the start (32 020 + 26 500). Nobody could tell why from the build files; a new report
+  section (each other repository's application's reach, with the dependency and an edge behind it) showed it at
+  once: the sibling's references fell to the target's copies of classes it has itself.
+- Two causes, both in gda: only the sibling's projects and bytecode had been merged into the problem (its
+  dependencies, libraries and test uses were not), and an inlined constant's user folded into its file's main
+  class found no project, so its holder resolved to the target's copy. A temporary diagnostic on the real caches
+  separated the two. Also fixed: a pin on a class named in two repositories didn't apply.
+- Second try: start **186 753**, the sibling reaching nothing unpublished. A third fix after it: a copy leaving its
+  repository was free anywhere; now only into a module that repository imports.
+- Final: 186 753 → 120 816 in 40 moves. 37 of 40 judged before; Agree kept 23 of 46, Partly 11 of 28, Disagree
+  dropped 16 of 19. The copy pair now costs what it should: publish the original (−298), replace the sibling's
+  copy with it (−460), the tie (300) closed. The two end in different published modules: a cosmetic gap (the copy
+  should follow the original).
+
+**Conclusions.**
+
+- R043's start cost was two-thirds artifacts: the contract default, the copy closure, the sibling's missing
+  dependencies. The breakdown and the reach section turned each into a one-command diagnosis.
+- Next: assess R044's three new moves; the copy following its original; the sibling's own conventions.
+
 ## P2: a finding implemented and measured in a worktree, by an agent in the target's context (2026-12-06)
 
 **Setup.** The owner's idea, checked from the sources first: the audit woven into a generated HTTP client (its call
