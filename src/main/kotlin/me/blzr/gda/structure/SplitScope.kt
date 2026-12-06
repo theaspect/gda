@@ -19,6 +19,27 @@ object SplitScope {
     }
 
     /**
+     * The class [test] is the own test of, among the build classes it refers to ([references]: class → references), so
+     * it moves with that class instead of holding it in place:
+     * - by name: the class's name, maybe with more words, and a test suffix (`PipelineSpec`, `PipelineExportSpec`: a
+     *   large spec split by size is still the class's own); the longest such name wins;
+     * - else by content: the class taking at least half of its references, three or more (the owner: a fat service may
+     *   have a spec per group of methods, named after the group, not the class).
+     * Null for a test of several classes alike, or not named like a test.
+     */
+    fun ownClass(test: String, references: Map<String, Int>): String? {
+        val name = test.substringAfterLast('.')
+        if (listOf("Test", "Tests", "Spec", "Specs", "IT").none { name.endsWith(it) }) return null
+        val byName = references.keys.filter { cls ->
+            val target = cls.substringAfterLast('.')
+            name.startsWith(target) && (name.length == target.length || name[target.length].isUpperCase())
+        }.maxByOrNull { it.substringAfterLast('.').length }
+        if (byName != null) return byName
+        val (top, count) = references.maxByOrNull { it.value } ?: return null
+        return top.takeIf { count >= 3 && count * 2 >= references.values.sum() }
+    }
+
+    /**
      * The scope of splitting [cls] into [groups] (method sets, the first staying as the class): from the main code's
      * references in [bytecode] and the tests' in [tests].
      */
