@@ -1,6 +1,7 @@
 package me.blzr.gda.optimize
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.math.abs
@@ -408,6 +409,24 @@ class LayoutTest {
         assertEquals(-10.0, layout.delta(Relocate.atom("R2", "pa")))
         layout.apply(Relocate.atom("R2", "pa"))
         assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
+    fun `offers a vendor package its vendor's module as a target, ties or not`() {
+        // core module m1 holds vendor-labelled x.v.A, x.v.B (one package) used by core's C; the vendor's module v
+        // holds nothing they touch.
+        val problem = problem(levels = listOf("class", "module", "project")) {
+            group("m1") { atoms("A", "B", "C") }
+            group("v") { atoms("V") }
+        }.copy(
+            atoms = mapOf("x.v.A" to "m1", "x.v.B" to "m1", "x.c.C" to "m1", "y.V" to "v"),
+            edges = listOf(Edge(Member("x.c.C"), Member("x.v.A")), Edge(Member("x.v.A"), Member("x.v.B"))),
+            labels = Labels(1, atomLabels = mapOf("x.v.A" to setOf("acme"), "x.v.B" to setOf("acme"), "y.V" to setOf("acme")),
+                groupLabels = mapOf("v" to setOf("acme"))),
+        )
+        val layout = Layout(problem, StructureCost(misplacedWeight = 10.0))
+
+        assertTrue(Relocate(setOf("x.v.A", "x.v.B"), 0, Target.Existing("v")) in PackageMoves.candidates(layout))
     }
 
     @Test
