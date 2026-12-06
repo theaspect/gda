@@ -4,7 +4,9 @@ import me.blzr.gda.optimize.CostFunction
 import me.blzr.gda.optimize.Layout
 import me.blzr.gda.optimize.Metrics
 import me.blzr.gda.optimize.Problem
+import me.blzr.gda.optimize.Relocate
 import me.blzr.gda.optimize.Result
+import me.blzr.gda.optimize.Target
 import me.blzr.gda.optimize.ScoredMove
 import java.util.Locale
 
@@ -63,6 +65,7 @@ object MoveReport {
             val arcsBefore = moduleArcs(layout, problem, moduleLevel)
             val ties = ties(layout, problem, atoms, moduleLevel)
             val partners = partners(layout, problem, atoms, moduleLevel)
+            val alternatives = alternatives(layout, move)
             layout.apply(move.move)
             val after = layout.terms()
             val arcsAfter = moduleArcs(layout, problem, moduleLevel)
@@ -78,7 +81,7 @@ object MoveReport {
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
                 (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, triage + risk)
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, triage + risk + alternatives)
         }
         appendLine()
         appendLine(
@@ -312,6 +315,31 @@ object MoveReport {
             appendLine("| $from | $to | ${atoms.size} | $shown |")
         }
         appendLine()
+    }
+
+    /**
+     * The other existing groups the same nodes could have gone to, with their deltas (Q14): why this target and not
+     * another. The best three, and every target a constraint forbids (a cycle, a frozen module) named as such.
+     */
+    private fun alternatives(layout: Layout, move: ScoredMove): List<String> {
+        val chosen = move.move.target
+        val targetLevel = move.level + 1
+        val current = move.from.values.toSet()
+        val options = layout.groupsAt(targetLevel).filter { it !in current && Target.Existing(it) != chosen && layout.isOpen(it) }
+        val scored = mutableListOf<Pair<String, Double>>()
+        val forbidden = mutableListOf<String>()
+        for (group in options) {
+            val alternative = Relocate(move.move.nodes, move.level, Target.Existing(group))
+            val allowed = runCatching { layout.allows(alternative) }.getOrDefault(false)
+            if (!allowed) { forbidden += group; continue }
+            scored += group to layout.delta(alternative)
+        }
+        if (scored.isEmpty() && forbidden.isEmpty()) return emptyList()
+        val best = scored.sortedBy { it.second }.take(3).joinToString(", ") { (group, delta) -> "$group ${signed(delta)}" }
+        val text = "Alternatives (Q14): " + best.ifEmpty { "none allowed" } +
+            if (forbidden.isEmpty()) "" else "; forbidden (a cycle or a frozen module): " +
+                if (forbidden.size <= 6) forbidden.sorted().joinToString() else "${forbidden.size} modules"
+        return listOf("", "$text.")
     }
 
     /** Module → module dependencies implied by the class edges, with their weight. */
