@@ -104,7 +104,9 @@ object CallIdioms {
                 "confine the library to one module ([Combine Functions into Class](https://refactoring.com/catalog/combineFunctionsIntoClass.html); " +
                 "Fowler's *Domain-Specific Languages*). *Heavy users*: classes with $MIN_CALLS calls or more into it. *Wrappers*: " +
                 "heavy users of the target that many classes use, a DSL in the making that others bypass. *Idioms*: runs of " +
-                "three calls repeated by the most classes. *Mirrored pairs*: an export and an import class of one stem, both heavy.",
+                "three calls repeated by the most classes. *Through wrappers*: classes whose calls into the library and its wrappers " +
+                "together reach $MIN_CALLS. *Mirrored pairs*: an export and an import class of one stem, both working with it, " +
+                "directly or through the wrappers: one description of the sheet could drive both.",
         )
         appendLine()
         for ((lib, heavy) in libraries.entries.sortedByDescending { it.value.size }.take(limit)) {
@@ -114,9 +116,13 @@ object CallIdioms {
             appendLine()
             val wrappers = heavy.map { it.cls to (usersOf[it.cls].orEmpty() - it.cls).size }.filter { it.second >= 5 }.sortedByDescending { it.second }
             if (wrappers.isNotEmpty()) appendLine("- Wrappers: " + wrappers.take(5).joinToString { "`${it.first.substringAfterLast('.')}` (${it.second} users)" } + "; direct heavy users beside them: ${heavy.size - wrappers.size}.")
-            val names = heavy.map { it.cls.substringAfterLast('.') }.toSet()
-            val pairs = names.filter { "Export" in it }.mapNotNull { e -> e.replace("Export", "Import").takeIf { it in names }?.let { e to it } }
-            if (pairs.isNotEmpty()) appendLine("- Mirrored pairs: ${pairs.size}, e.g. " + pairs.take(4).joinToString { "`${it.first}`/`${it.second}`" } + ".")
+            // R065: the export and import classes go through the wrappers, so none was a heavy user of the library itself.
+            val wrapperSet = wrappers.map { it.first }.toSet()
+            val engaged = engaged(bytecode, all, lib, wrapperSet)
+            val throughWrappers = engaged - heavy.map { it.cls }.toSet()
+            if (throughWrappers.isNotEmpty()) appendLine("- Through wrappers: ${throughWrappers.size} more classes.")
+            val pairs = pairs(engaged)
+            if (pairs.isNotEmpty()) appendLine("- Mirrored pairs: ${pairs.size}, e.g. " + pairs.take(6).joinToString { "`${it.first}`/`${it.second}`" } + ".")
             appendLine("- Modules calling it: ${modules.joinToString()}.")
             val idioms = idioms(heavy, 3) { library(it) == lib }
             if (idioms.isNotEmpty()) {
@@ -125,6 +131,22 @@ object CallIdioms {
             }
             appendLine()
         }
+    }
+
+    /** Classes whose calls into [lib] and into its [wrappers] (references, counted) reach [MIN_CALLS]. */
+    fun engaged(bytecode: Map<String, Bytecode>, all: List<Idioms>, lib: String, wrappers: Set<String>): Set<String> {
+        val direct = all.associate { it.cls to (it.calls[lib] ?: 0) }
+        val viaWrappers = HashMap<String, Int>()
+        for (read in bytecode.values) for (r in read.references) {
+            if (r.toClass in wrappers && r.fromClass != r.toClass && r.kind == ReferenceKind.CALL) viaWrappers.merge(r.fromClass, r.count, Int::plus)
+        }
+        return (direct.keys + viaWrappers.keys).filter { (direct[it] ?: 0) + (viaWrappers[it] ?: 0) >= MIN_CALLS && it !in wrappers }.toSet()
+    }
+
+    /** Export and import classes of one stem: `XExportService`/`XImportService`, `XExporter`/`XImporter`. */
+    fun pairs(classes: Set<String>): List<Pair<String, String>> {
+        val names = classes.map { it.substringAfterLast('.') }.toSet()
+        return names.filter { "Export" in it }.sorted().mapNotNull { e -> e.replace("Export", "Import").takeIf { it in names }?.let { e to it } }
     }
 
     /** Repeated test setup: runs of calls into the target's classes that many test classes repeat (F5). */
