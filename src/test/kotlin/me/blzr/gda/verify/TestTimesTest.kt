@@ -41,6 +41,15 @@ class TestTimesTest {
     }
 
     @Test
+    fun `writes a properties file that reads back, module paths and all`() {
+        val values = mapOf(":app:web.tests" to 4.0, "total.seconds" to 1.5)
+        val properties = java.util.Properties().apply { load(java.io.StringReader(TestTimes.propertiesText(values))) }
+
+        assertEquals("4.0", properties.getProperty(":app:web.tests"))
+        assertEquals("1.5", properties.getProperty("total.seconds"))
+    }
+
+    @Test
     fun `compares with a baseline, module by module`() {
         val table = TestTimes.table(mapOf(":lib.tests" to 5.0, ":lib.failed" to 0.0, ":lib.seconds" to 2.0), mapOf(":lib.tests" to 6.0, ":lib.failed" to 0.0, ":lib.seconds" to 2.5))
 
