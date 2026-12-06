@@ -1,6 +1,7 @@
 package me.blzr.gda.optimize
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -427,6 +428,9 @@ class LayoutTest {
         val layout = Layout(problem, StructureCost(misplacedWeight = 10.0))
 
         assertTrue(Relocate(setOf("x.v.A", "x.v.B"), 0, Target.Existing("v")) in PackageMoves.candidates(layout))
+        // The vendor's module emptied by a move is gone: no target, no failure (R034).
+        layout.apply(Relocate.atom("y.V", "m1"))
+        assertFalse(PackageMoves.candidates(layout).any { it.target == Target.Existing("v") })
     }
 
     @Test
