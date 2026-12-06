@@ -124,6 +124,8 @@ class JarCommand : CoreCliktCommand(name = "jar") {
 
     private val keepList by option("--keep-list", help = "Write the classes to keep for --uses at slimming level A (F039): class paths, one per line.").file(canBeDir = false)
 
+    private val stubList by option("--stub-list", help = "With --keep-list: slimming level B, the unused operations' classes to replace by stubs written here; the keep list then leaves them out.").file(canBeDir = false)
+
     private val lists by option("--lists", help = "Also write each proposed jar's class list into this directory (core.txt, async.txt, family-*.txt, families.tsv).").file(canBeFile = false)
 
     override fun help(context: Context) = "Propose splitting a generated library jar into a core and per-family jars, sized in extracted bytes."
@@ -137,7 +139,11 @@ class JarCommand : CoreCliktCommand(name = "jar") {
         lists?.let { me.blzr.gda.structure.JarSplit.writeLists(split, it) }
         keepList?.let { file ->
             val usedOps = uses.map { it.trim().replaceFirstChar(Char::uppercase) }.filter { it.isNotEmpty() }.toSet()
-            val keep = me.blzr.gda.structure.JarSplit.keepList(read, rootPackage, usedOps)
+            val levelA = me.blzr.gda.structure.JarSplit.keepList(read, rootPackage, usedOps)
+            val stubs = if (stubList == null) emptySet() else me.blzr.gda.structure.JarSplit.stubs(read, levelA, usedOps)
+            stubList?.writeText(stubs.sorted().joinToString("\n", postfix = "\n") { "$it.class" })
+            stubList?.let { echo("Stub list: $it (${stubs.size} classes)") }
+            val keep = levelA - stubs
             file.writeText(keep.sorted().joinToString("\n", postfix = "\n") { "$it.class" })
             echo("Keep list: $file (${keep.size} of ${read.size} classes, ${"%.1f".format(java.util.Locale.ROOT, keep.sumOf { read[it]?.size ?: 0L } / 1e6)} of ${"%.1f".format(java.util.Locale.ROOT, read.values.sumOf { it.size } / 1e6)} MB extracted)")
         }
