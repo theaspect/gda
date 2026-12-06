@@ -132,16 +132,23 @@ object StructureAdapter {
         val moduleLevel = levels.indexOfFirst { it.name == "module" }
         groups += Group(ROOT, levels.lastIndex, null)
 
-        // A Kotlin file facade (`FooKt`, the top-level code of Foo.kt) moves with a class of the same file: one atom.
-        // The class named like the file, else the file's first class (R036, Q17: a facade moved alone split its file).
+        // A source file moves whole: its classes are one atom, its main class (Q22, R041: a class declared in its
+        // user's file moved alone and lost access to an `internal` member). A Kotlin file facade (`FooKt`) folds into
+        // the class named `Foo`, or into its file's main class (Q17). The main class: the one named like the file,
+        // else the file's first class that isn't a facade.
         val facadeOf = projects.flatMap { p ->
             val read = bytecode[p.path] ?: return@flatMap emptyList()
-            val classesOfFile = read.sources.entries.groupBy({ it.value }, { it.key })
-            read.classes.filter { it.endsWith("Kt") }.mapNotNull { facade ->
-                val sameName = facade.removeSuffix("Kt").takeIf { it in read.classes }
-                val sameFile = read.sources[facade]?.let { file -> classesOfFile[file].orEmpty().filter { it != facade && !it.endsWith("Kt") }.minOrNull() }
-                (sameName ?: sameFile)?.let { (p.path to facade) to it }
+            val byFile = read.sources.entries.filter { it.key in read.classes }.groupBy({ it.value }, { it.key })
+            val fromFiles = byFile.flatMap { (file, classes) ->
+                if (classes.size < 2) return@flatMap emptyList()
+                val fileName = file.substringAfterLast('/').substringBeforeLast('.')
+                val main = classes.firstOrNull { it.substringAfterLast('.') == fileName }
+                    ?: classes.filter { !it.endsWith("Kt") }.minOrNull() ?: return@flatMap emptyList()
+                classes.filter { it != main }.map { (p.path to it) to main }
             }
+            // A facade whose file the read doesn't name still folds into its namesake.
+            val byName = read.classes.filter { it.endsWith("Kt") && it.removeSuffix("Kt") in read.classes }.map { (p.path to it) to it.removeSuffix("Kt") }
+            byName + fromFiles
         }.toMap()
         fun unfacade(cls: String, project: String) = facadeOf[project to cls] ?: cls
 
@@ -190,9 +197,12 @@ object StructureAdapter {
             val from = resolve(reference.fromClass, project) ?: continue
             val to = resolve(reference.toClass, project) ?: continue
             if (from == to || from !in atoms || to !in atoms) continue
-            // A facade's members keep their file's name: `FooKt.helper` becomes `Foo` member `Kt.helper`.
-            val fromMember = if (reference.fromClass != from.substringBefore('@') && reference.fromClass.endsWith("Kt")) "Kt.${reference.fromMember}" else reference.fromMember
-            val toMember = if (reference.toClass != to.substringBefore('@') && reference.toClass.endsWith("Kt")) "Kt.${reference.toMember}" else reference.toMember
+            // A folded class's members keep its name: `FooKt.helper` becomes `Foo` member `Kt.helper`, `Result.x` in
+            // `Service`'s file `Result.x`.
+            fun folded(cls: String, atom: String, member: String) =
+                if (cls == atom.substringBefore('@')) member else "${if (cls.endsWith("Kt")) "Kt" else cls.substringAfterLast('.')}.$member"
+            val fromMember = folded(reference.fromClass, from, reference.fromMember)
+            val toMember = folded(reference.toClass, to, reference.toMember)
             val key = Member(from, fromMember) to Member(to, toMember)
             weights.merge(key, reference.count, Int::plus)
         }
@@ -222,10 +232,18 @@ object StructureAdapter {
         // An inlined constant's user still needs its holder to compile: the bytecode doesn't show it, the sources do.
         val constantUsers = HashSet<String>()
         for ((pair, count) in constantUses) {
-            // The holder as the user's project sees it: its own repository's copy, if it has one.
-            val userProject = definedIn[pair.first]?.singleOrNull() ?: ""
+            // A user named in two projects (a copy in another repository) is the copy that can see the holder: the
+            // holder in its own project or one it depends on (R042: crediting the first copy made a cycle between
+            // repositories). The holder as that project sees it: its own repository's copy, if it has one.
+            val candidates = definedIn[pair.first].orEmpty().ifEmpty { listOf("") }
+            val seeing = candidates.firstNotNullOfOrNull { project ->
+                val holder = resolve(pair.second, project)?.takeIf { it in atoms } ?: return@firstNotNullOfOrNull null
+                val home = atoms.getValue(holder).substringBefore('/')
+                (project to holder).takeIf { project.isEmpty() || home == project || home in dependsOn[project].orEmpty() }
+            }
+            val userProject = seeing?.first ?: candidates.first()
             val from = resolve(pair.first, userProject) ?: continue
-            val to = resolve(pair.second, userProject) ?: continue
+            val to = seeing?.second ?: resolve(pair.second, userProject) ?: continue
             if (from == to || from !in atoms || to !in atoms) continue
             weights.merge(Member(from) to Member(to), count, Int::plus)
             constantUsers += to

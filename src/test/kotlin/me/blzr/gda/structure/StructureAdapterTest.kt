@@ -184,6 +184,15 @@ class StructureAdapterTest {
         assertTrue(Edge(Member("o.Api", "run"), Member("a.Same@other:dom", "x")) in problem.edges)
         assertTrue(ExternalUse("other:dom", "a.Same@:lib") in problem.externalUses)
         assertTrue(problem.edges.any { it.from.atom == "o.Api" && it.to.atom == "a.Kind" })
+        // A copy using a constant only its own repository holds: the use is the copy's, not the original's.
+        val copyUse = StructureAdapter.problem(
+            projects + info("other:rls"), code + ("other:rls" to Bytecode(setOf("a.Lib", "o.Sources"), emptyList())), Depth.MODULE, emptySet(),
+            dependsOn = mapOf(":app" to setOf(":lib"), "other:api" to setOf("other:dom", ":lib")),
+            constantUses = mapOf(("a.Lib" to "o.Sources") to 1),
+            repositoryOf = mapOf("other:api" to "other", "other:dom" to "other", "other:rls" to "other"),
+        ).problem
+        assertTrue(copyUse.edges.any { it.from.atom == "a.Lib@other:rls" && it.to.atom == "o.Sources" })
+        assertFalse(copyUse.edges.any { it.from.atom == "a.Lib@:lib" && it.to.atom == "o.Sources" })
         val apps = problem.applications!!
         assertEquals(setOf(":app", "other:api"), apps.groups)
         assertEquals(setOf(":lib", "other:api", "other:dom"), apps.consumerModules["other:api"])
@@ -226,6 +235,21 @@ class StructureAdapterTest {
         assertFalse(problem.edges.any { it.to.atom == "a.EnglishGreeter" && it.from.atom == "b.Provider" })
         // Two implementations: the container picks one by configuration, so neither is tied.
         assertFalse(problem.externalUses.any { it.atom in setOf("a.Disk", "a.Memory") })
+    }
+
+    @Test
+    fun `moves a source file whole - a class declared in another class's file folds into it`() {
+        val code = mapOf(
+            ":p" to Bytecode(
+                setOf("a.ImportService", "a.LineResult", "a.Other"),
+                listOf(Reference("a.Other", "run", "a.LineResult", "kind", ReferenceKind.CALL)),
+                sources = mapOf("a.ImportService" to "a/ImportService.kt", "a.LineResult" to "a/ImportService.kt", "a.Other" to "a/Other.kt"),
+            ),
+        )
+        val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":p", emptyList(), emptyMap())), code, Depth.MODULE, emptySet()).problem
+
+        assertEquals(setOf("a.ImportService", "a.Other"), problem.atoms.keys)
+        assertTrue(Edge(Member("a.Other", "run"), Member("a.ImportService", "LineResult.kind")) in problem.edges)
     }
 
     private fun structure(depth: Depth, frozen: Set<String> = emptySet()): Structure {

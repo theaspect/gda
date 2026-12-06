@@ -52,7 +52,7 @@ class GreedyOptimizer(
     override fun optimize(problem: Problem, cost: CostFunction): Result {
         val start = TimeSource.Monotonic.markNow()
         val layout = Layout(problem, cost)
-        require(layout.satisfiesConstraints()) { "The starting layout already breaks a constraint" }
+        require(layout.satisfiesConstraints()) { "The starting layout already breaks a constraint: a cycle ${layout.cycle()}" }
         val startCost = layout.total
         // The workers' own layouts, kept in step with the main one.
         val workers = List(maxOf(threads, 1) - 1) { Layout(problem, cost) }

@@ -47,6 +47,23 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R041 assessed: 25 Agree, 13 Partly, 2 Disagree of 40 (2026-12-06)
+
+**Setup.** An agent judged R041's two new moves.
+
+**Facts.**
+
+- A vendor's client-structure package into its module: Agree, an earlier finding again (its key changed because
+  the file facade now folds into its file, Q17).
+- A three-field result class into the vendor's module: Disagree. It is declared in the file of the service that
+  builds and reads it, and that service reads one of its `internal` fields: it doesn't compile apart. The flat
+  misplaced price (300) outweighed 16 references from the module it leaves (about 45).
+- The whole run: **25 / 13 / 2**, the best so far (R036: 23 / 13 / 4; R031: 24 / 11 / 5; R016: 13 / 6 / 1 of 20).
+
+**Conclusions.**
+
+- Q21's labels are right; moving a class by its label alone is not. gda: a source file moves whole (Q22).
+
 ## R041: packages named after a vendor (2026-12-06)
 
 **Setup.** R039's configuration (40 moves) on gda labelling a class whose package segment starts with a vendor
