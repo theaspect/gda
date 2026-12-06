@@ -15,11 +15,13 @@ object RepositoryReads {
      */
     fun imports(project: ProjectInfo, target: List<String>, group: String?): Set<String> {
         val byName = target.filter { it != ":" }.associateBy { it.substringAfterLast(':') }
-        return project.configurations.filter { it.name == "compileClasspath" }
+        val resolved = project.configurations.filter { it.name == "compileClasspath" }
             .flatMap { graph -> graph.all + graph.edges.values.flatten() }
             .filterIsInstance<Component.External>()
-            .filter { group == null || it.group == group }
-            .mapNotNull { byName[it.name] }.toSet()
+            .map { it.group to it.name }
+        // A cached read keeps no graphs, only the jars' ids (`module:group:name:version`).
+        val jars = project.artifacts.keys.mapNotNull { id -> id.split(':').takeIf { it.size >= 3 && it[0] == "module" }?.let { it[1] to it[2] } }
+        return (resolved + jars).filter { (g, _) -> group == null || g == group }.mapNotNull { (_, name) -> byName[name] }.toSet()
     }
 
     /** [read] of repository [name], renamed; each project depends on the target's projects it imports too. */

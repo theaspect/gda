@@ -5,6 +5,7 @@ import me.blzr.gda.model.ConfigurationGraph
 import me.blzr.gda.model.ProjectInfo
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.io.File
 
 /** Another repository's read, renamed and merged with the target's (D087). */
 class RepositoryReadsTest {
@@ -29,6 +30,13 @@ class RepositoryReadsTest {
         // org.elsewhere:util is not the target's :util: another group.
         assertEquals(setOf("other:dom", ":lib"), other.dependsOn.getValue("other:api"))
         assertEquals(setOf(":lib"), RepositoryReads.importedBy(other, target))
+    }
+
+    @Test
+    fun `finds the imports in a cached read, which keeps only the jars' ids`() {
+        val cached = ProjectInfo(":api", emptyList(), emptyMap(), artifacts = mapOf("module:com.example:lib:1.0" to File(""), "module:org.elsewhere:util:2.0" to File("")))
+
+        assertEquals(setOf(":lib"), RepositoryReads.imports(cached, target, "com.example"))
     }
 
     @Test

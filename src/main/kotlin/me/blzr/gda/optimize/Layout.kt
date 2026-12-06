@@ -549,6 +549,19 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         is Target.New -> targetIsOpen(target.under)
     }
 
+    /** The cycle the current layout already has, as `a → b → a` with the class edge closing each arc, or null. */
+    fun cycle(): String? {
+        for (constraint in problem.constraints.filterIsInstance<Constraint.AcyclicAt>()) {
+            val path = cycleAt(constraint.level) ?: continue
+            val arcs = path.zipWithNext().joinToString("; ") { (from, to) ->
+                val edge = edges.first { chain(atomGroup.getValue(it.from.atom))[constraint.level - 1] == from && chain(atomGroup.getValue(it.to.atom))[constraint.level - 1] == to }
+                "$from → $to (${edge.from.atom} → ${edge.to.atom})"
+            }
+            return arcs
+        }
+        return null
+    }
+
     /** Whether the current layout keeps every constraint; pinned and frozen nodes trivially do. */
     fun satisfiesConstraints(): Boolean = problem.constraints
         .filterIsInstance<Constraint.AcyclicAt>()

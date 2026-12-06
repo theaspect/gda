@@ -116,6 +116,7 @@ target (CLAUDE.md, Safety).
 | Q18 | Tie a bean to the modules that inject its interface | R035: the only implementation of an injected interface moved to an application; another module's tests lose the bean at runtime | M / medium → done (D089); actual S |
 | Q19 | The dropped-moves table names a cycle (and the arc forming it) instead of "a pin or a frozen module" | R036: three agreed moves mislabelled; each waited for a package past the budget | S / medium → done: `Layout.violation` names a pin, a frozen module or the cycle's path |
 | Q21 | A package segment starting with a vendor keyword (`<vendor>activity`) labels its classes | R040: two data classes in a vendor-named package counted as core and left the vendor module | S / high → done; actual S / high: R041 kept 24 of 36 Agree, dropped 13 of 14 Disagree, gain 96 672 against 62 547 |
+| Q22 | A source file's classes move together (one atom, the file's main class) | R041: a class declared in its user's file moved alone; an `internal` field broke it | S / high → done (D089 amended): a file's classes are one atom, its main class |
 | Q20 | Alternatives show the vendor module's own delta and terms, not only the best three | R036: the expected target was outbid, invisibly | S / medium → done: the vendor's modules are always listed, cycles and freezes apart |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
 

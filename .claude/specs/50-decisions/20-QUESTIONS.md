@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q59 | The sibling's main doesn't build against the local publish of the target (20 November); publish the target's main locally? | yes, safely; the sibling is read-only to the user | the target's main built in a detached worktree and its five published modules published to the local Maven repository, the old ones backed up privately; the sibling's main built in its own detached worktree, nothing changed in it |
+| — | Assess R041 | yes | 25 / 13 / 2 |
 | Q58 | "Keep the enum findings" with repositories as a level: the copies findings (the sibling's copies to merge into the published module), the enum `.name` inlined constants, or both? | both | D087; a test for each (copy ties, `.name` across repositories) |
 | Q57 | The skill reads source code: what must "can't leak" cover (network, web tools, pushes, the model API)? | as proposed: no web tools during a target's work, no pushes or `gh` on the target, builds local (network only for dependencies), read-only agents except the implementer in its worktree, the anonymized pull request the only way out, the sandbox optional | K1 |
 | Q56 | The skill's anonymized pull request: to gda, opened by the skill after a privacy scan and the user's yes? | yes; gda isn't published yet, so for now the skill prepares it (a branch's worth of files) and opens nothing | K1 |
