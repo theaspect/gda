@@ -31,6 +31,16 @@ class VendorSplitsTest {
     }
 
     @Test
+    fun `leaves interfaces and generated members alone`() {
+        val api = mapOf(":api" to Bytecode(setOf("c.Export"), code.getValue(":core").references, shapes = mapOf("c.Export" to setOf("interface"))))
+        assertEquals(emptyMap<String, VendorSplits.Split>(), VendorSplits.find(api, vendorOf))
+        val intercepted = mapOf(":core" to Bytecode(setOf("c.Export"), listOf(
+            Reference("c.Export", "Intercepted.acmeRows", "acme.Field", "x", ReferenceKind.CALL), Reference("c.Export", "Intercepted.acmeHeader", "acme.Field", "x", ReferenceKind.CALL),
+        )))
+        assertEquals(emptyMap<String, VendorSplits.Split>(), VendorSplits.find(intercepted, vendorOf))
+    }
+
+    @Test
     fun `labels a vendor's part with its vendor`() {
         val split = VendorSplits.find(code, vendorOf).getValue("c.Export")
         val problem = StructureAdapter.problem(
