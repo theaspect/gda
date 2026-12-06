@@ -59,6 +59,9 @@ object ValueFlow {
     fun read(bytes: ByteArray): ClassFlows {
         val node = ClassNode()
         ClassReader(bytes).accept(node, 0)
+        // A class generated for another (Micronaut's `$Bean$Definition`) passes values out of arrays it was handed:
+        // 611 of one id's origins in R059 were such array elements. Its flows say nothing about the program.
+        if (BytecodeReader.isGenerated(node.name)) return ClassFlows(emptyList(), emptyMap())
         val top = BytecodeReader.topLevel(node.name)
         val flows = mutableListOf<Flow>()
         val parameters = HashMap<String, List<String>>()
