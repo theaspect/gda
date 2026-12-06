@@ -53,6 +53,10 @@ data class Bytecode(
     val sources: Map<String, String> = emptyMap(),
     /** Each top-level interface's declared methods (Q65: what a narrower parameter type could offer). */
     val members: Map<String, Set<String>> = emptyMap(),
+    /** Where calls' arguments come from (F10). */
+    val flows: List<ValueFlow.Flow> = emptyList(),
+    /** Each method's parameters as `name:Type`, keyed `Class#member` (F10). */
+    val parameters: Map<String, List<String>> = emptyMap(),
 )
 
 /**
@@ -75,8 +79,11 @@ object BytecodeReader {
         val sources = mutableMapOf<String, String>()
         val withConstants = mutableSetOf<String>()
         val members = mutableMapOf<String, Set<String>>()
+        val flows = mutableListOf<ValueFlow.Flow>()
+        val parameters = mutableMapOf<String, List<String>>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
-            val reader = ClassReader(file.readBytes())
+            val bytes = file.readBytes()
+            val reader = ClassReader(bytes)
             if (reader.className.endsWith("module-info") || reader.className.endsWith("package-info")) continue
             val collector = Collector(references, annotations, mains)
             // Not SKIP_DEBUG: the SourceFile attribute is debug information; local variables are ignored anyway.
@@ -90,8 +97,9 @@ object BytecodeReader {
             if (collector.constants > 0) withConstants += top
             if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
+            ValueFlow.read(bytes).let { flows += it.flows; parameters += it.parameters }
         }
-        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members)
+        return Bytecode(classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters)
     }
 
     /** Merges identical references into one, counting them. */
