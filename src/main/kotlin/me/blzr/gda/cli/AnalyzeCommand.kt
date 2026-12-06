@@ -122,6 +122,8 @@ class JarCommand : CoreCliktCommand(name = "jar") {
 
     private val byResource by option("--by-resource", help = "One jar per resource (CreateModel, ListModels → Model) instead of per family (Model, ModelPackage, ModelCard… → Model).").flag()
 
+    private val keepList by option("--keep-list", help = "Write the classes to keep for --uses at slimming level A (F039): class paths, one per line.").file(canBeDir = false)
+
     private val lists by option("--lists", help = "Also write each proposed jar's class list into this directory (core.txt, async.txt, family-*.txt, families.tsv).").file(canBeFile = false)
 
     override fun help(context: Context) = "Propose splitting a generated library jar into a core and per-family jars, sized in extracted bytes."
@@ -133,6 +135,12 @@ class JarCommand : CoreCliktCommand(name = "jar") {
             ?: throw com.github.ajalt.clikt.core.UsageError("No *Client class in ${jar.name}: give --root")
         val split = me.blzr.gda.structure.JarSplit.split(read, rootPackage, byResource)
         lists?.let { me.blzr.gda.structure.JarSplit.writeLists(split, it) }
+        keepList?.let { file ->
+            val usedOps = uses.map { it.trim().replaceFirstChar(Char::uppercase) }.filter { it.isNotEmpty() }.toSet()
+            val keep = me.blzr.gda.structure.JarSplit.keepList(read, rootPackage, usedOps)
+            file.writeText(keep.sorted().joinToString("\n", postfix = "\n") { "$it.class" })
+            echo("Keep list: $file (${keep.size} of ${read.size} classes, ${"%.1f".format(java.util.Locale.ROOT, keep.sumOf { read[it]?.size ?: 0L } / 1e6)} of ${"%.1f".format(java.util.Locale.ROOT, read.values.sumOf { it.size } / 1e6)} MB extracted)")
+        }
         val text = me.blzr.gda.structure.JarSplit.report(split, jar.name, uses.map { it.trim().replaceFirstChar(Char::uppercase) }.filter { it.isNotEmpty() }.toSet())
         out?.writeText(text) ?: echo(text, trailingNewline = false)
         out?.let { echo("Report: $it") }

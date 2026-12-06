@@ -27,12 +27,43 @@ import java.util.zip.ZipFile
  */
 object JarSplit {
     /** One class file: its internal name, extracted size, and the classes of the jar it refers to. */
-    data class Entry(val name: String, val size: Long, val refs: Set<String>)
+    /** [supers]: its superclass and interfaces inside the jar, what the verifier loads with it. */
+    data class Entry(val name: String, val size: Long, val refs: Set<String>, val supers: Set<String> = emptySet())
 
     fun read(jar: File): Map<String, Entry> = ZipFile(jar).use { zip ->
         val raw = zip.entries().asSequence().filter { it.name.endsWith(".class") && !it.isDirectory }
             .associate { e -> e.name.removeSuffix(".class") to (e.size to zip.getInputStream(e).use { it.readBytes() }) }
-        raw.mapValues { (name, v) -> Entry(name, v.first, refs(v.second).filter { it in raw && it != name }.toSet()) }
+        raw.mapValues { (name, v) ->
+            val reader = ClassReader(v.second)
+            val supers = (listOfNotNull(reader.superName) + reader.interfaces).filter { it in raw }.toSet()
+            Entry(name, v.first, refs(v.second).filter { it in raw && it != name }.toSet(), supers)
+        }
+    }
+
+    /**
+     * Level A of slimming a generated client jar for one user (F039, Q83): keep what the JVM's verifier and the compiler
+     * see when the client is used, drop the rest. Kept: every class outside the model, transform and paginator packages
+     * (the asynchronous client aside, which a synchronous user never loads); every class the synchronous client
+     * classes name (each operation's request, response, builder, marshaller, iterable, the modeled exceptions), with
+     * their nested classes and supertypes; and the closures of the operations [uses] calls. Dropped: the deep shapes
+     * of the other operations, loaded only when those operations run.
+     */
+    fun keepList(jar: Map<String, Entry>, root: String, uses: Set<String>): Set<String> {
+        val deep = setOf("$root/model/", "$root/transform/", "$root/paginators/")
+        val client = jar.keys.filter { it.substringBeforeLast('/') == root && "Async" !in it.substringAfterLast('/') }.toSet()
+        val keep = HashSet<String>()
+        keep += jar.keys.filter { k -> deep.none { k.startsWith(it) } && !(k.substringBeforeLast('/') == root && "Async" in k.substringAfterLast('/')) }
+        for (c in client) keep += jar.getValue(c).refs.filter { r -> "Async" !in r.substringAfterLast('/') && !r.substringAfterLast('/').contains("Publisher") }
+        keep += jar.keys.filter { it.substringAfterLast('/').substringBefore('$').endsWith("Exception") }
+        // Every root-package class stops a closure: an async paginator's publisher names the async client, which names all.
+        val stop = jar.keys.filter { it.substringBeforeLast('/') == root }.toSet()
+        for (op in uses) keep += closure(jar, seeds(jar, op).filter { "Publisher" !in it }.toSet(), stop)
+        // Nested classes go with their outer class (a request's Builder in the client's signatures), supertypes too.
+        val outers = keep.map { it.substringBefore('$') }.toSet()
+        keep += jar.keys.filter { it.contains('$') && it.substringBefore('$') in outers && deep.any { d -> it.startsWith(d) } && it.substringAfterLast('$').let { n -> n == "Builder" || n == "BuilderImpl" } && it.substringBefore('$') in client.flatMap { c -> jar.getValue(c).refs } }
+        val queue = ArrayDeque(keep)
+        while (queue.isNotEmpty()) for (s in jar[queue.removeFirst()]?.supers.orEmpty()) if (keep.add(s)) queue += s
+        return keep
     }
 
     /** Every class a class file names: supertypes, field and method types, instructions, nested classes. */
