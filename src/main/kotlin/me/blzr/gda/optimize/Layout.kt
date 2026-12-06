@@ -158,21 +158,28 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
      */
     private data class Reach(val foreign: Int, val dragged: Long, val applications: Int, val outside: Long, val forbidden: Long, val beans: Long = 0L)
 
-    private fun closures(): Reach {
-        val apps = applications ?: return Reach(0, 0L, 0, 0L, 0L)
-        if (!closureWeighed()) return Reach(0, 0L, 0, 0L, 0L)
+    private fun closures(): Reach = closuresByApp().values.fold(Reach(0, 0L, 0, 0L, 0L)) { sum, r ->
+        Reach(sum.foreign + r.foreign, sum.dragged + r.dragged, sum.applications + r.applications, sum.outside + r.outside,
+            sum.forbidden + r.forbidden, sum.beans + r.beans)
+    }
+
+    /** [closures] per application, for the breakdown. */
+    private fun closuresByApp(): Map<String, Reach> {
+        val apps = applications ?: return emptyMap()
+        if (!closureWeighed()) return emptyMap()
         val counts = entryCounts ?: apps.entryPoints.filter { it in atomGroup }
             .groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount().also { entryCounts = it }
         val next = HashMap<String, MutableList<String>>()
         for ((key, _) in arcWeight) if (key.first == apps.level) next.getOrPut(key.second) { mutableListOf() } += key.third
-        var foreign = 0
-        var dragged = 0L
-        var reached = 0
-        var outside = 0L
-        var forbidden = 0L
-        var beans = 0L
+        val result = HashMap<String, Reach>()
         for (app in apps.groups) {
             if (app !in level) continue
+            var foreign = 0
+            var dragged = 0L
+            var reached = 0
+            var outside = 0L
+            var forbidden = 0L
+            var beans = 0L
             // A wrapper depends on what it wraps whatever its code refers to: the runtime brings it in whole.
             val own = apps.own(app).filter { it in level }
             val seen = own.toHashSet()
@@ -189,8 +196,49 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 if (allowed != null && to !in allowed && to in originalGroups) outside += size.getOrDefault(to, 0)
                 forbidden += forbiddenSum[app]?.get(to) ?: 0
             }
+            result[app] = Reach(foreign, dragged, reached, outside, forbidden, beans)
         }
-        return Reach(foreign, dragged, reached, outside, forbidden, beans)
+        return result
+    }
+
+    /**
+     * [total] by term, each named after its weight; the applications' terms also per application (`dragged :app`).
+     * The terms without an application sum to [total]. So a run says what its cost is made of without an
+     * investigation (R043).
+     */
+    fun breakdown(): Map<String, Double> {
+        val t = terms()
+        val result = linkedMapOf(
+            "node" to t.node, "exposure" to t.exposure, "modularity" to t.modularity, "edge" to t.edge, "library" to t.libraries,
+            "dependency" to dependencyCost(),
+            "misplaced" to cost.misplaced() * misplacedAtoms, "foreignVendor" to cost.foreignVendor() * foreignVendorAtoms,
+            "crossing" to cost.crossing() * badWeight, "crossingArc" to cost.crossingArc() * badArcWeight.size,
+            "contract" to cost.contract() * misplacedContracts,
+            "applicationArc" to cost.applicationArc() * applicationArcWeight.size,
+        )
+        val byApp = closuresByApp()
+        val reach = closures()
+        result["foreignEntry"] = cost.foreignEntry() * reach.foreign
+        result["dragged"] = cost.dragged() * reach.dragged
+        result["draggedBean"] = cost.draggedBean() * reach.beans
+        result["consumerApplication"] = cost.consumerApplication() * reach.applications
+        result["consumerOutside"] = cost.consumerOutside() * reach.outside
+        result["consumerForbidden"] = cost.consumerForbidden() * reach.forbidden
+        result["rebuild"] = rebuildCost()
+        result["team"] = teamCost()
+        result["coChange"] = cost.coChange() * coChangeSplit
+        result["featureScatter"] = cost.featureScatter() * scatter
+        result["newModule"] = cost.newModule() * newModules()
+        result["repositoryMove"] = cost.repositoryMove() * foreignRepositoryAtoms
+        for ((app, r) in byApp.toSortedMap()) {
+            result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
+            result["dragged $app"] = cost.dragged() * r.dragged
+            result["draggedBean $app"] = cost.draggedBean() * r.beans
+            result["consumerApplication $app"] = cost.consumerApplication() * r.applications
+            result["consumerOutside $app"] = cost.consumerOutside() * r.outside
+            result["consumerForbidden $app"] = cost.consumerForbidden() * r.forbidden
+        }
+        return result
     }
 
     private fun groupLabels(group: String) = labels?.groupLabels?.get(group) ?: createdLabels[group].orEmpty()

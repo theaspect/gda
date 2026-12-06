@@ -472,6 +472,24 @@ class LayoutTest {
     }
 
     @Test
+    fun `breaks the total down by term, the applications' terms also per application`() {
+        val problem = problem {
+            group("pub") { group("pp") { atoms("P") } }
+            group("priv") { group("pv") { atoms("Q") } }
+            group("x") { group("px") { atoms("X") } }
+            group("o") { group("po") { atoms("O") } }
+            edge("O", "X")
+            edge("X", "Q")
+        }.copy(applications = Applications(2, setOf("o"), consumerModules = mapOf("o" to setOf("pub", "x", "o"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.5, consumerOutsideWeight = 10.0, dependencyWeight = 7.0))
+
+        val breakdown = layout.breakdown()
+        assertTrue(abs(breakdown.filterKeys { ' ' !in it }.values.sum() - layout.total) < 1e-6, breakdown.toString())
+        assertEquals(10.0, breakdown["consumerOutside o"])
+        assertEquals(breakdown["consumerOutside"], breakdown["consumerOutside o"])
+    }
+
+    @Test
     fun `leaves another repository's dependencies on the target's vendor modules out of the vendor bounds`() {
         // X (the other repository's module x) uses V in acme's module v: not a crossing; A (core, the target's) using V is.
         val problem = problem {

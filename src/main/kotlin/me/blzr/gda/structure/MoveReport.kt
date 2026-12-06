@@ -1,5 +1,7 @@
 package me.blzr.gda.structure
 
+import kotlin.math.abs
+
 import me.blzr.gda.optimize.CostFunction
 import me.blzr.gda.optimize.Layout
 import me.blzr.gda.optimize.Metrics
@@ -59,9 +61,11 @@ object MoveReport {
         val reachedBefore = consumerReach(layout, problem, moduleLevel)
         val startModules = problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) }
         val metricsBefore = Metrics.compute(layout, moduleLevel)
+        val breakdownBefore = layout.breakdown()
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
+            val termsBefore = layout.breakdown()
             val arcsBefore = moduleArcs(layout, problem, moduleLevel)
             val ties = ties(layout, problem, atoms, moduleLevel)
             val partners = partners(layout, problem, atoms, moduleLevel)
@@ -69,6 +73,8 @@ object MoveReport {
             layout.apply(move.move)
             val after = layout.terms()
             val arcsAfter = moduleArcs(layout, problem, moduleLevel)
+            val changed = changes(termsBefore, layout.breakdown())
+            val breakdownLine = if (changed.isEmpty()) emptyList() else listOf("", "Breakdown: $changed.")
 
             appendLine("| ${i + 1} | ${what(move, atoms)} | ${source(move)} | ${target(move)} | ${number(move.delta)} |")
             val key = Assessments.key(atoms, move.from.values, if (move.created.isEmpty()) move.to else "new")
@@ -81,7 +87,7 @@ object MoveReport {
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
                 (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show."))
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, triage + risk + alternatives)
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + alternatives)
         }
         appendLine()
         appendLine(
@@ -97,6 +103,7 @@ object MoveReport {
                 why = { replayed -> runCatching { layout.violation(replayed) }.getOrNull() },
             ),
         )
+        append(breakdownSection(breakdownBefore, layout.breakdown()))
         appendLine("## Metrics")
         appendLine()
         appendLine("Plain counts, no weights (D070), before and after all the moves above.")
@@ -358,6 +365,30 @@ object MoveReport {
             (if (frozen.isEmpty()) "" else "; frozen or pinned: ${named(frozen)}") +
             (if (vendorBlocked.isEmpty() || (cycles + frozen).size <= 6) "" else ", among them ${vendorBlocked.joinToString()}")
         return listOf("", "$text.")
+    }
+
+    /** The terms a move changed, largest first: `crossing -58000, dragged rc:api -120`. */
+    private fun changes(before: Map<String, Double>, after: Map<String, Double>): String =
+        (before.keys + after.keys).map { it to (after[it] ?: 0.0) - (before[it] ?: 0.0) }
+            .filter { abs(it.second) >= 0.5 }.sortedByDescending { abs(it.second) }.take(8)
+            .joinToString(", ") { (term, delta) -> "$term ${signed(delta)}" }
+
+    /** Every non-zero term at the start and the end, so a run says what its cost is made of (R043). */
+    private fun breakdownSection(before: Map<String, Double>, after: Map<String, Double>): String = buildString {
+        val terms = (before.keys + after.keys).filter { abs(before[it] ?: 0.0) >= 0.5 || abs(after[it] ?: 0.0) >= 0.5 }
+        if (terms.isEmpty()) return ""
+        appendLine("## Cost terms")
+        appendLine()
+        appendLine("Each term of the cost by its weight's name, at the start and after the moves; a term with an application's name is that application's share.")
+        appendLine()
+        appendLine("| Term | Start | End | Change |")
+        appendLine("| --- | ---: | ---: | ---: |")
+        for (term in terms) {
+            val b = before[term] ?: 0.0
+            val a = after[term] ?: 0.0
+            appendLine("| $term | ${number(b)} | ${number(a)} | ${signed(a - b)} |")
+        }
+        appendLine()
     }
 
     /** Module → module dependencies implied by the class edges, with their weight. */
