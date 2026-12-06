@@ -26,6 +26,6 @@ themselves are in the private triage file. Newest kinds last. A contribution fro
 | 17 | Published a copied class to one module, replaced the copy from another | Copy and original priced apart | A copy free only joining its original (D093 amended) | R045 |
 | 18 | Moved an entity out of its domain module (both repositories) | A convention the cost can't see | `pinAnnotations` (D097) | R046 |
 | 19 | Moved command-line subcommands into a library without their framework | A framework used through annotations only | Annotation jars counted (D096); by meaning entry points: the command annotation a default entry point | R047 |
-| 20 | Moved a vendor package into a module a move created, then classes after it | Greedy order and the price of a new module | Open: the vendor module was outbid (journal R034–R036) | — |
+| 20 | Moved a vendor package into a module a move created, then classes after it | Tests' uses counted as a runtime dependency: the vendor module seemed to drag into every application (+16 272) | Tests' uses out of the applications' reach (D098) | R049 |
 | 21 | Moved the core's own sync metadata to a vendor module | A label from the package name only | `vendor.class.<class> = core` (configuration) | R048 |
-| 22 | Moved classes inside the sibling into a module lacking libraries they need | Libraries the target module lacks, possibly present transitively | Open: check the sibling's classpath | — |
+| 22 | Moved classes inside the sibling into a module lacking libraries they need | Four libraries the target module lacks (checked: not even transitively), priced by size only (+51) | A price per missing library (D099) | R050 (pending) |

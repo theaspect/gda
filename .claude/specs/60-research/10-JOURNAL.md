@@ -47,6 +47,26 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R049: tests' uses are no runtime dependency (2026-12-06)
+
+**Setup.** R048's configuration on gda keeping tests' uses out of what applications drag and reach (D098); the
+report now breaks the vendor's module alternative down by term.
+
+**Facts.**
+
+- Before the fix, the breakdown showed why a vendor package went to a module a move created: the vendor's own module
+  cost `dragged` +16 272 and `draggedBean` +3 240, because one test of a library used one of its classes, so every
+  application depending on that library seemed to drag the vendor module in at runtime.
+- R049: start 165 622 (R048: 185 508), 40 moves to 83 813. **No module is created at all**: the vendor package and
+  its result classes go straight to the vendor's module (eight moves new to the triage file). Agree kept 25 of 46,
+  Partly 6 of 29 (the chain into the created module is gone), **Disagree dropped 20 of 21**.
+- The one Disagree left is the sibling's move into a module lacking four libraries (priced by size only; D099 next).
+
+**Conclusions.**
+
+- The longest-open disagreement (since R034) was a model gap, read off one breakdown line. Next: R050 with
+  `missingLibraryWeight`; then assess the eight new moves.
+
 ## R047, R048: command-line commands as entry points; core data marked core (2026-12-06)
 
 **Setup.** R047: R046 on gda taking the command-line framework's command annotation as a default entry point.
