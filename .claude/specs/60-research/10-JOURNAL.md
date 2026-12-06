@@ -47,6 +47,28 @@ give.
 2. **Churn needs generated code excluded** before it means anything on long windows; commits are the sturdier metric.
 3. **Parsers need one test against the real tool**, not only prepared text.
 
+## R047, R048: command-line commands as entry points; core data marked core (2026-12-06)
+
+**Setup.** R047: R046 on gda taking the command-line framework's command annotation as a default entry point.
+R048: R047 plus four classes of sync metadata marked core (`vendor.class.<class> = core`): the core's own record of
+a vendor sync on each link, labelled vendor only by their package name (R043's assessment).
+
+**Facts.**
+
+- R047: all 40 judged before; Agree kept 25 of 46, Disagree dropped 18 of 21: the subcommands stay in their module.
+- R048: 185 508 → 120 107; all 40 judged before; Agree kept 25 of 46, Partly 13 of 29, **Disagree dropped 19 of
+  21**: the sync metadata stays.
+- The two Disagree left: a chain into a module a move created (open since R034), and a move inside the sibling
+  whose target the agent judged to lack libraries the library term doesn't see missing (possibly present
+  transitively: unchecked).
+- The run ended unwatched: the session dropped while it ran in the foreground, without a monitor. Runs go in the
+  background with a monitor, as the cycle says.
+
+**Conclusions.**
+
+- Of the 21 judged Disagree moves still applicable, 19 no longer come back. Next: the created-module chain (a
+  modularity or new-module price question), and checking the sibling's library classpath.
+
 ## R046: entities pinned by annotation (2026-12-06)
 
 **Setup.** R045 plus `pinAnnotations` for the mapped-entity annotation (D097: 79 files in the target, 45 in the
