@@ -41,6 +41,28 @@ class VendorSplitsTest {
     }
 
     @Test
+    fun `gives a vendor part a contract the core calls instead`() {
+        // c.Pipeline (core) calls the acme methods of c.Export; with contracts, it calls c.Export#2^ instead.
+        val withCaller = mapOf(
+            ":core" to Bytecode(
+                setOf("c.Export", "c.Pipeline"),
+                code.getValue(":core").references + Reference("c.Pipeline", "run", "c.Export", "acmeRows", ReferenceKind.CALL),
+            ),
+        )
+        val split = VendorSplits.find(withCaller, vendorOf).getValue("c.Export")
+        val problem = StructureAdapter.problem(
+            listOf(me.blzr.gda.model.ProjectInfo(":core", emptyList(), emptyMap())), withCaller, Depth.MODULE, emptySet(),
+            vendors = Vendors(sortedMapOf("acme" to listOf("acme"), "zeta" to listOf("zeta"))),
+            splits = mapOf("c.Export" to split.groups), splitVendors = mapOf("c.Export" to split.vendors), contracts = true,
+        ).problem
+
+        assertTrue(problem.edges.any { it.from.atom == "c.Pipeline" && it.to.atom == "c.Export#2^" })
+        assertTrue(problem.edges.any { it.from.atom == "c.Export#2" && it.to.atom == "c.Export#2^" })
+        assertTrue("c.Export#2^" in problem.splits!!.parts.getValue("c.Export"))
+        assertEquals(1, problem.splits!!.scope["c.Export"])
+    }
+
+    @Test
     fun `labels a vendor's part with its vendor`() {
         val split = VendorSplits.find(code, vendorOf).getValue("c.Export")
         val problem = StructureAdapter.problem(

@@ -46,6 +46,8 @@ data class RunConfig(
     val splitVendors: Boolean = false,
     /** Split interfaces by their clients into role interfaces (Q64, D104: interface segregation). */
     val splitInterfaces: Boolean = false,
+    /** Extract contracts so a vendor part or class can leave the core with the dependency inverted (M2, D106). */
+    val extractContracts: Boolean = false,
     /** API modules (Q43); empty: those whose path ends with `-api`. */
     val apiModules: List<String> = emptyList(),
     /** How many days of git history weigh how often classes change (D044); 0: no history. */
@@ -115,6 +117,7 @@ data class RunConfig(
         add("splitClasses = $splitClasses")
         add("splitVendors = $splitVendors")
         add("splitInterfaces = $splitInterfaces")
+        add("extractContracts = $extractContracts")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
         add("historyMetric = $historyMetric")
@@ -201,7 +204,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -242,6 +245,7 @@ data class RunConfig(
                 splitClasses = text("splitClasses")?.toBooleanStrict() ?: false,
                 splitVendors = text("splitVendors")?.toBooleanStrict() ?: false,
                 splitInterfaces = text("splitInterfaces")?.toBooleanStrict() ?: false,
+                extractContracts = text("extractContracts")?.toBooleanStrict() ?: false,
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
