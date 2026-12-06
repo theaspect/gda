@@ -39,12 +39,14 @@ fun interface MoveGenerator {
 }
 
 /**
- * The existing groups labelled exactly as [atoms] all are (their vendor's modules), as targets other than [current]
+ * The existing groups labelled as [atoms]' one vendor (unlabelled atoms aside): its modules, as targets other than [current]
  * (Q10: R031 sent a vendor package to a new module because package moves offered only modules it was tied to).
  */
 internal fun vendorHomes(layout: Layout, atoms: Collection<String>, current: String): List<Target> {
     val labels = layout.problem.labels ?: return emptyList()
-    val shared = atoms.map { labels.atomLabels[it].orEmpty() }.toSet().singleOrNull()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+    // One vendor among the labelled atoms; unlabelled helpers of a vendor package go with it (R034: a vendor package
+    // with a few neutral classes was never offered its vendor's module).
+    val shared = atoms.map { labels.atomLabels[it].orEmpty() }.filter { it.isNotEmpty() }.toSet().singleOrNull() ?: return emptyList()
     // A labelled group a move emptied is gone: only live groups (R034).
     val live = layout.groupsAt(labels.level).toHashSet()
     val homes = labels.groupLabels.filter { (group, groupLabels) -> group in live && groupLabels == shared && layout.isOpen(group) }.keys
