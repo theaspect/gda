@@ -36,4 +36,15 @@ class InlinedConstantsTest {
             InlinedConstants.find(sources, classesOf),
         )
     }
+
+    @Test
+    fun `counts an enum entry's name as an inlined constant, credited to the file's main class`() {
+        val sources = mapOf(
+            "e/Kind.kt" to "package e\n\nenum class Kind { BPAY, CARD }\n",
+            "p/Line.kt" to "package p\n\nimport e.Kind\n\nclass Line { val k = Kind.BPAY.name }\nclass Helper\n",
+        )
+        val classesOf = mapOf("e/Kind.kt" to listOf("e.Kind"), "p/Line.kt" to listOf("p.Line", "p.Helper"))
+
+        assertEquals(mapOf(("p.Line" to "e.Kind") to 1), InlinedConstants.find(sources, classesOf))
+    }
 }

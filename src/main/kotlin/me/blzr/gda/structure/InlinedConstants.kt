@@ -14,6 +14,8 @@ object InlinedConstants {
     private val KOTLIN_CONST = Regex("""\bconst\s+val\s+(\w+)""")
     private val JAVA_CONST = Regex("""\bstatic\s+final\s+[\w<>\[\], ]+?\s+(\w+)\s*=""")
     private val QUALIFIED = Regex("""\b([A-Z]\w*)\.([A-Z_][A-Z0-9_]*)\b""")
+    private val ENUM = Regex("""\benum\s+(?:class\s+)?(\w+)""")
+    private val ENUM_NAME = Regex("""\b([A-Z]\w*)\.([A-Z_][A-Z0-9_]*)\.(?:name|ordinal)\b""")
 
     private class Source(val key: String, val pkg: String, val imports: Set<String>, val wildcards: Set<String>, val text: String)
 
@@ -45,9 +47,19 @@ object InlinedConstants {
             holder.constants.map { "${holder.pkg}.$it" to (key to holder.classes.values.first()) }
         }.groupBy({ it.first }, { it.second })
 
+        // Enums: `Enum.ENTRY.name` folds to a string constant at compile time too (R031).
+        val enums = parsed.flatMap { source ->
+            val classes = classesOf[source.key].orEmpty().associateBy { it.substringAfterLast('.') }
+            ENUM.findAll(source.text).mapNotNull { m -> classes[m.groupValues[1]]?.let { m.groupValues[1] to Triple(source.key, source.pkg, it) } }.toList()
+        }.groupBy({ it.first }, { it.second })
+
         val uses = HashMap<Pair<String, String>, Int>()
         for (source in parsed) {
-            val users = classesOf[source.key].orEmpty().ifEmpty { continue }
+            // A file's use is its main class's (named after the file) when it has one: crediting every class of the
+            // file made false ties (R031).
+            val all = classesOf[source.key].orEmpty().ifEmpty { continue }
+            val fileName = source.key.substringAfterLast('/').substringBeforeLast('.')
+            val users = all.filter { it.substringAfterLast('.') == fileName }.ifEmpty { all }
             val used = HashSet<String>()
             // `import pkg.CONST` (a top-level constant) and `import pkg.Holder.CONST` or `import pkg.Holder`.
             for (import in source.imports) {
@@ -64,6 +76,12 @@ object InlinedConstants {
                     val holder = holders.getValue(key)
                     if (match.groupValues[2] !in holder.constants) continue
                     if (holder.pkg == source.pkg || holder.pkg in source.wildcards) used += cls
+                }
+            }
+            for (match in ENUM_NAME.findAll(source.text)) {
+                for ((key, pkg, cls) in enums[match.groupValues[1]].orEmpty()) {
+                    if (key == source.key) continue
+                    if (pkg == source.pkg || pkg in source.wildcards || cls in source.imports) used += cls
                 }
             }
             for (holder in used) for (user in users) if (user != holder) uses.merge(user to holder, 1, Int::plus)
