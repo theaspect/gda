@@ -22,6 +22,28 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R075: the library weight as a cost term (2026-12-07)
+
+**Setup.** R058's configuration plus `cost.libraryMBWeight = 30` (L2, D122; a guess: a 48 MB library dropped from one
+application weighs about 1 400, like 470 dragged classes); 15 moves. (A first start ran without the weight: a script
+took the header comment naming the key for the key itself.)
+
+**Facts.**
+
+- At the start the term is 94 762 (about 3 160 MB over 11 applications and consumers, each library once per
+  application); the applications carry 280 to 420 MB each by the model.
+- The first move: a three-function authentication file from the common library to the domain module, delta −11 021,
+  of it `libraryMB` −5 899 for the public API alone: its only reference to the common library was that file (the thin
+  dependency section shows the same arc held by one call). Two more moves cut the term by 63 and 452.
+- The other moves are the run's usual vendor moves (the vendor misplacement term still dominates).
+
+**Conclusions.**
+
+- The term finds the cheap, large wins: an application tied to a heavy shared library by one call.
+- The model's closure follows class references; the build's declared but unused dependencies (F031) bring the same
+  libraries at run time. The real saving needs both (a private finding); closures from declared dependencies too is
+  plan Q33.
+
 ## R074: classpath clashes (2026-12-07)
 
 **Setup.** R058's configuration, no moves; the clash scan over each deployable's runtime jars (D121).
