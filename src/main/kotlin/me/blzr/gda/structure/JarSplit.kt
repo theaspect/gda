@@ -101,7 +101,23 @@ object JarSplit {
     /** The operations: a `…Request` class with its `…Response` (`CreateModelRequest`, `CreateModelResponse` → `CreateModel`). */
     fun operations(jar: Map<String, Entry>): Set<String> {
         val simple = jar.keys.map { it.substringAfterLast('/') }.toSet()
-        return simple.filter { it.endsWith("Request") && it.removeSuffix("Request") + "Response" in simple }.map { it.removeSuffix("Request") }.toSet()
+        // A base request others extend (`SageMakerRequest`) is no operation (R: level B stubbed it, breaking compilation).
+        val bases = jar.values.flatMap { it.supers }.map { it.substringAfterLast('/') }.toSet()
+        return simple.filter { it.endsWith("Request") && it !in bases && it.removeSuffix("Request") + "Response" in simple }.map { it.removeSuffix("Request") }.toSet()
+    }
+
+    /**
+     * Level B (F039): of level A's [keep], the classes of operations [uses] doesn't call (their request, response,
+     * marshaller and iterable, nested classes too), to be replaced by empty stubs of the same name and superclass. The
+     * verifier only needs the class hierarchy when it links the client; the compiler refuses a call that needs more.
+     */
+    fun stubs(jar: Map<String, Entry>, keep: Set<String>, uses: Set<String>): Set<String> {
+        val unused = operations(jar) - uses
+        val roles = listOf("Request", "Response", "RequestMarshaller", "Iterable")
+        return keep.filter { k ->
+            val outer = k.substringAfterLast('/').substringBefore('$')
+            roles.any { r -> outer.endsWith(r) && outer.removeSuffix(r) in unused }
+        }.toSet()
     }
 
     /** An operation's seeds: its request, response, marshaller and paginators, wherever they are in the jar. */
