@@ -25,6 +25,7 @@ object Metrics {
         "contractsMisplaced" to "non-contracts in api modules, contracts outside them",
         "teamForeignShare" to "% of commits to a module by a team other than its main one",
         "coChangeSplitShare" to "% of class pairs' joint commits that span two modules (hidden coupling)",
+        "subtreeTiesSplit" to "classes referring to a class of their own package or one above it in another module (Q67)",
         "taskModules" to "modules an average task's commits touch (features cut by module bounds)",
         "appLibraryMB" to "external libraries on the applications' runtime classpaths, MB extracted, summed (L1)",
         "appUnneededLibraryMB" to "of them, libraries some class of the build uses but the application's code doesn't (L1)",
@@ -134,6 +135,7 @@ object Metrics {
             val split = c.pairs.entries.filter { (pair, _) -> moduleOf[pair.first] != moduleOf[pair.second] }.sumOf { it.value }
             if (total > 0) result["coChangeSplitShare"] = 100.0 * split / total
         }
+        problem.subtreeTies?.let { t -> result["subtreeTiesSplit"] = t.pairs.count { (a, b) -> moduleOf[a] != moduleOf[b] }.toDouble() }
         return result
     }
 

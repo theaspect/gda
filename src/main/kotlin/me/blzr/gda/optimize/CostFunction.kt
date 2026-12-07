@@ -106,6 +106,9 @@ interface CostFunction {
     /** Per commit changing two atoms in different groups ([CoChanges]). */
     fun coChange(): Double = 0.0
 
+    /** Per class pair of one package subtree split between groups ([SubtreeTies]). */
+    fun subtreeTie(): Double = 0.0
+
     /** Per group a task touches beyond its first ([Features]). */
     fun featureScatter(): Double = 0.0
 
@@ -187,6 +190,8 @@ data class StructureCost(
     val teamWeight: Double = 0.0,
     /** Per commit that changed two classes now in different modules: hidden coupling (D071). */
     val coChangeWeight: Double = 0.0,
+    /** Per class referring to a class of its own package or one above it, the two in different modules (Q67). */
+    val subtreeTieWeight: Double = 0.0,
     /** Per module a task's commits touch beyond the first: features cut by module bounds (D073). */
     val featureScatterWeight: Double = 0.0,
     /** Per class of the external libraries a module needs, transitively (D046). */
@@ -249,6 +254,8 @@ data class StructureCost(
     override fun team() = teamWeight
 
     override fun coChange() = coChangeWeight
+
+    override fun subtreeTie() = subtreeTieWeight
 
     override fun featureScatter() = featureScatterWeight
 

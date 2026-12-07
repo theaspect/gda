@@ -247,6 +247,7 @@ A8 in the journal).
 | `rebuildWeight` | each change of a class × the test suites it reruns (D062) | depends on the history window: compare the term with the others in one report |
 | `teamWeight` | each commit to a module by a team other than its main one (D064) | 20: a class another team changed 10 times earns 200 by moving to its team's module |
 | `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 2: at 10 it held back moves judged right (journal R021, R022) |
+| `subtreeTieWeight` | each class referring to a class of its own package or one above it, the two in different modules (D132, Q67) | 0; R081 tries 300 (a guess: one misplaced class) |
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |

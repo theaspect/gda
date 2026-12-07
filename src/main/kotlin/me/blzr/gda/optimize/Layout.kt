@@ -311,6 +311,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["rebuild"] = rebuildCost()
         result["team"] = teamCost()
         result["coChange"] = cost.coChange() * coChangeSplit
+        result["subtreeTie"] = cost.subtreeTie() * subtreeSplit
         result["featureScatter"] = cost.featureScatter() * scatter
         result["newModule"] = cost.newModule() * newModules()
         result["repositoryMove"] = cost.repositoryMove() * foreignRepositoryAtoms
@@ -397,6 +398,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         .flatMap { (pair, commits) -> listOf(pair.first to (pair.second to commits), pair.second to (pair.first to commits)) }
         .groupBy({ it.first }, { it.second })
 
+    private val subtreeTies = problem.subtreeTies?.takeIf { cost.subtreeTie() != 0.0 }
+
+    /** Per atom: the atoms it is tied to in its package subtree, either way. */
+    private val tiedWith: Map<String, List<String>> = subtreeTies?.pairs.orEmpty()
+        .flatMap { (a, b) -> listOf(a to b, b to a) }.groupBy({ it.first }, { it.second })
+
     private val splits = problem.splits?.takeIf { cost.classSplit() != 0.0 || cost.splitScope() != 0.0 }
 
     /** Σ of the scopes of the classes split now (parts in two groups or more). */
@@ -462,6 +469,24 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val apart = chain(atomGroup.getValue(atom))[coChanges.level - 1] != chain(atomGroup.getValue(other))[coChanges.level - 1]
             if (apart) coChangeSplit += sign * commits
         }
+    }
+
+    /** Subtree ties split between groups at their level. */
+    private var subtreeSplit = 0
+
+    /** Adds or removes the split ties touching [moved], each pair once. */
+    private fun countSubtreeTies(moved: Collection<String>, sign: Int) {
+        val ties = subtreeTies ?: return
+        val inMove = moved as? Set<String> ?: moved.toHashSet()
+        for (atom in moved) for (other in tiedWith[atom].orEmpty()) {
+            if (other in inMove && other < atom) continue
+            if (other !in atomGroup) continue
+            if (chain(atomGroup.getValue(atom))[ties.level - 1] != chain(atomGroup.getValue(other))[ties.level - 1]) subtreeSplit += sign
+        }
+    }
+
+    private fun subtreeSplitFromScratch(ties: SubtreeTies): Int = ties.pairs.count { (a, b) ->
+        a in atomGroup && b in atomGroup && chain(atomGroup.getValue(a))[ties.level - 1] != chain(atomGroup.getValue(b))[ties.level - 1]
     }
 
     private fun countTeams(atom: String, sign: Int) {
@@ -545,7 +570,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The global terms: those not owned by one group. */
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
-        cost.coChange() * coChangeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
+        cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
@@ -592,6 +617,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             else if (chain(atomGroup.getValue(pair.first))[coChanges.level - 1] != chain(atomGroup.getValue(pair.second))[coChanges.level - 1]) commits
             else 0.0
         }
+        if (subtreeTies != null) subtreeSplit = subtreeSplitFromScratch(subtreeTies)
         atomGroup.keys.forEach { countForbidden(it, +1) }
         atomGroup.keys.forEach { countBeans(it, +1) }
         atomGroup.keys.forEach { countLibraryNeed(it, +1) }
@@ -654,6 +680,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "rebuild" to rebuildCost(),
             "teams" to teamCost(),
             "co-change" to cost.coChange() * coChangeSplit,
+            "subtree ties" to cost.subtreeTie() * subtreeSplit,
             "tasks" to cost.featureScatter() * scatter,
             "new modules" to cost.newModule() * newModules(),
             "repositories" to cost.repositoryMove() * foreignRepositoryAtoms,
@@ -795,6 +822,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 else 0.0
             }
         }
+        subtreeTies?.let { result += cost.subtreeTie() * subtreeSplitFromScratch(it) }
         teams?.let { t ->
             val sums = HashMap<String, HashMap<String, Double>>()
             for ((atom, owners) in t.atomTeams) {
@@ -961,6 +989,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countFeatures(it, -1) }
         moved.forEach { countSplit(it, -1) }
         countCoChanges(moved, -1)
+        countSubtreeTies(moved, -1)
         moved.forEach { countForbidden(it, -1) }
         moved.forEach { countBeans(it, -1) }
         moved.forEach { countLibraryNeed(it, -1) }
@@ -996,6 +1025,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countFeatures(it, +1) }
         moved.forEach { countSplit(it, +1) }
         countCoChanges(moved, +1)
+        countSubtreeTies(moved, +1)
         moved.forEach { countForbidden(it, +1) }
         moved.forEach { countBeans(it, +1) }
         moved.forEach { countLibraryNeed(it, +1) }
