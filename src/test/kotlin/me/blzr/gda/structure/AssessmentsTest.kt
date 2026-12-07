@@ -8,6 +8,17 @@ import java.io.File
 
 /** The triage file: moves judged once are known by key and skipped while their sources stay the same. */
 class AssessmentsTest {
+    @Test
+    fun `replays a class judged whole with the parts it has since gained`() {
+        // S was judged whole; its contract S^ and split part S#2 exist now, both still beside it in :app. T#2 is a part
+        // named by itself, and O^ belongs to another class: neither joins.
+        val atoms = listOf("a.S", "a.S^", "a.S#2", "a.T#2", "a.T", "a.O^")
+        val module = mapOf("a.S" to ":app", "a.S^" to ":app", "a.S#2" to ":app", "a.T#2" to ":app", "a.T" to ":app", "a.O^" to ":app")
+        val move = me.blzr.gda.optimize.Relocate(setOf("a.S", "a.T#2"), 0, me.blzr.gda.optimize.Target.Existing(":lib"))
+        assertEquals(setOf("a.S", "a.S^", "a.S#2", "a.T#2"), Assessments.whole(move, atoms) { module[it] }.nodes)
+        assertEquals(setOf("a.S", "a.T#2"), Assessments.whole(move, atoms) { if (it == "a.S") ":app" else ":lib" }.nodes, "parts elsewhere stay")
+    }
+
     @TempDir
     lateinit var dir: File
 

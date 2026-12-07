@@ -139,6 +139,12 @@ data class Applications(
      * these, the closures follow code alone and promise savings a stale declaration keeps (R075, F031).
      */
     val declaredArcs: Set<Pair<String, String>> = emptySet(),
+    /**
+     * (A, B) → M: A declares B for its runtime and no class of A refers to B, but A refers to a module of M, which B
+     * exports through `api` (R079: an API module re-exporting the client A uses). The line holds while A uses any of
+     * M; the move ending the last such use deletes it too. Kept apart from [declaredArcs], where it would hold forever.
+     */
+    val reexportArcs: Map<Pair<String, String>, Set<String>> = emptyMap(),
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }

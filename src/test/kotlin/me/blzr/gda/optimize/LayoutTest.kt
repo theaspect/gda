@@ -473,6 +473,33 @@ class LayoutTest {
     }
 
     @Test
+    fun `holds a declaration used through its api exports while the use lasts`() {
+        // app declares api and uses only C of client, which api exports; api's P needs the 40 MB library big. The line
+        // carries big onto app while app uses client: moving C into app ends that use, and the line goes with it.
+        val problem = problem {
+            group("app") { group("pa") { atoms("A") } }
+            group("client") { group("pc") { atoms("C") } }
+            group("api") { group("pp") { atoms("P") } }
+            edge("A", "C")
+        }.copy(
+            applications = Applications(2, setOf("app"), libraryBytes = mapOf("g:big" to 40_000_000L),
+                reexportArcs = mapOf(("app" to "api") to setOf("client"))),
+            libraries = Libraries(2, atomArtifacts = mapOf("P" to setOf("g:big")), size = emptyMap(), dependsOn = emptyMap()),
+        )
+        val cost = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, libraryMBWeight = 1.0)
+        val layout = Layout(problem, cost)
+        assertEquals(40.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+        assertEquals(-40.0, layout.delta(Relocate.atom("C", "pa")), 1e-9)
+        layout.apply(Relocate.atom("C", "pa"))
+        assertEquals(0.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+        // As a stale line, the same declaration would keep big whatever moves.
+        val stale = Layout(problem.copy(applications = problem.applications!!.copy(reexportArcs = emptyMap(), declaredArcs = setOf("app" to "api"))), cost)
+        assertEquals(0.0, stale.delta(Relocate.atom("C", "pa")), 1e-9)
+    }
+
+    @Test
     fun `drops a module's declarations with the module a move empties`() {
         // app declares stale, stale declares other, where O needs big. Moving stale's one class T into app deletes
         // stale and its declaration: app no longer carries big. The delta sees it before the emptied group goes.

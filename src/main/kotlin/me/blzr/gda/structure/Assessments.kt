@@ -126,6 +126,22 @@ object Assessments {
     }
 
     /**
+     * [move] with the parts of each whole class it names: a split's `X#2`, a contract's `X^` (`X#2^`), among [atoms] in
+     * the same module as `X` ([moduleOf]). A key recorded before those parts existed named `X` for all of it; a key
+     * naming `X#2` itself is a part and stays as it is. Class moves only.
+     */
+    fun whole(move: Relocate, atoms: Collection<String>, moduleOf: (String) -> String?): Relocate {
+        if (move.level != 0) return move
+        val whole = move.nodes.filter { '#' !in it && !it.endsWith("^") }.toSet()
+        if (whole.isEmpty()) return move
+        val parts = atoms.filter { atom ->
+            atom !in move.nodes && ('#' in atom || atom.endsWith("^")) &&
+                atom.substringBefore('#').removeSuffix("^").let { base -> base in whole && moduleOf(atom) == moduleOf(base) }
+        }
+        return if (parts.isEmpty()) move else move.copy(nodes = move.nodes + parts)
+    }
+
+    /**
      * The judged moves this run no longer recommends, by verdict. With [replay] (a move's delta on the final layout, or
      * null when it can't be replayed, NaN when a constraint forbids it), each says why: still wanted (a negative delta: past the move budget), a term
      * now fights it (a positive delta), or gone (its classes or target no longer exist). A3: after R028, half the

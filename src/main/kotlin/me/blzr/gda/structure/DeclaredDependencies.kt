@@ -54,11 +54,37 @@ object DeclaredDependencies {
         }.toSet()
 
     /**
+     * (A, B) → M for each declaration [stale] would list where A uses a module of M, what B exports through `api`
+     * (transitively, B's own `api` exports' too): the line isn't dead, it carries those modules (R079: a library
+     * declared an API module for the client that module re-exports). It holds while A uses any of M.
+     */
+    fun reexported(declared: Map<String, Map<String, Set<String>>>, used: Map<String, Map<String, Int>>): Map<Pair<String, String>, Set<String>> {
+        fun exports(module: String): Set<String> {
+            val seen = HashSet<String>()
+            val queue = ArrayDeque(listOf(module))
+            while (queue.isNotEmpty()) for ((dep, configurations) in declared[queue.removeFirst()].orEmpty()) {
+                if ("api" in configurations && dep != module && seen.add(dep)) queue += dep
+            }
+            return seen
+        }
+        return stale(declared, used).mapNotNull { arc ->
+            val via = exports(arc.second) - arc.first
+            arc.takeIf { used[arc.first].orEmpty().any { (dep, count) -> count > 0 && dep in via } }?.let { it to via }
+        }.toMap()
+    }
+
+    /**
      * The stale declarations priced (Q86): what deleting each alone takes off the applications' classpaths, and all
      * together, from [savings] (`Layout.staleSavings`, its null key the total).
      */
-    fun staleSection(savings: Map<Pair<String, String>?, me.blzr.gda.optimize.Layout.Saving>, limit: Int = 30): String = buildString {
-        val all = savings[null] ?: return ""
+    fun staleSection(
+        savings: Map<Pair<String, String>?, me.blzr.gda.optimize.Layout.Saving>,
+        /** Declarations used through their `api` exports ([reexported]): listed apart, to replace by direct ones. */
+        reexported: Map<Pair<String, String>, Set<String>> = emptyMap(),
+        limit: Int = 30,
+    ): String = buildString {
+        if (savings.isEmpty() && reexported.isEmpty()) return ""
+        val all = savings[null] ?: me.blzr.gda.optimize.Layout.Saving(0, 0, emptySet())
         val rows = savings.filterKeys { it != null }.entries.sortedWith(
             compareByDescending<Map.Entry<Pair<String, String>?, me.blzr.gda.optimize.Layout.Saving>> { it.value.libraryBytes }
                 .thenByDescending { it.value.dragged }.thenBy { "${it.key}" },
@@ -68,9 +94,7 @@ object DeclaredDependencies {
         appendLine(
             "Project dependencies a build file declares for the runtime that no class of the module uses (Q86, D128), on " +
                 "the starting layout: each keeps its module, and what that brings, on the applications' classpaths whatever " +
-                "moves. *Alone*: what deleting that line only would take off (another declaration may bring the same). A " +
-                "module the code reaches only through that one's `api` must then be declared itself (R079: a client " +
-                "re-exported by an API module): replace the line rather than delete it. " +
+                "moves. *Alone*: what deleting that line only would take off (another declaration may bring the same). " +
                 "Deleting them all: ${mb(all.libraryBytes)} MB of libraries and ${all.dragged} classes over " +
                 "${all.applications.size} applications${if (all.applications.isEmpty()) "" else " (${all.applications.sorted().joinToString()})"}.",
         )
@@ -79,6 +103,17 @@ object DeclaredDependencies {
         appendLine("| --- | ---: | ---: | --- |")
         for ((arc, s) in rows.take(limit)) appendLine("| ${arc!!.first} → ${arc.second} | ${mb(s.libraryBytes)} | ${s.dragged} | ${s.applications.sorted().joinToString()} |")
         if (rows.size > limit) appendLine("| ${rows.size - limit} more | | | |")
+        appendLine()
+        if (reexported.isEmpty()) return@buildString
+        appendLine(
+            "Used only through what they export by `api` (R079): not stale, each holds while its module uses one of " +
+                "those exports, and a move ending the last use deletes it. Replacing it by the modules used takes the " +
+                "rest of its exports off the classpaths.",
+        )
+        appendLine()
+        appendLine("| Declaration | Its `api` exports |")
+        appendLine("| --- | --- |")
+        for ((arc, via) in reexported.entries.sortedBy { "${it.key}" }) appendLine("| ${arc.first} → ${arc.second} | ${via.sorted().joinToString()} |")
         appendLine()
     }
 

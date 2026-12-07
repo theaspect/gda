@@ -248,7 +248,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         for ((key, weight) in arcWeight) if (key.first == apps.level && weight > testArcWeight.getOrDefault(key, 0L)) next.getOrPut(key.second) { mutableListOf() } += key.third
         // Stale declarations put their module on the classpath though no code needs it (Q86). A module a move empties
         // is deleted, its declarations with it: skipped by size, as a delta sees it before the group goes (R079 drifted).
-        for ((from, to) in declared) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) next.getOrPut(from) { mutableListOf() } += to
+        // A declaration used through its `api` exports holds while the code uses one of them (R079).
+        val held = apps.reexportArcs.filter { (arc, via) -> next[arc.first].orEmpty().any { it in via } }.keys
+        for ((from, to) in declared + held) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) next.getOrPut(from) { mutableListOf() } += to
         val result = HashMap<String, Reach>()
         for (app in apps.groups) {
             if (app !in level) continue
@@ -817,7 +819,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             result += cost.applicationArc() * moduleArcs.count { arc -> arc.second in apps.groups && arc !in apps.wraps }
             val counts = apps.entryPoints.filter { it in atomGroup }.groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount()
             // Stale declarations between non-empty modules (Q86), as in closuresByApp.
-            val declared = apps.declaredArcs.filter { (from, to) -> inside[from].orEmpty().isNotEmpty() && inside[to].orEmpty().isNotEmpty() }
+            val references = allModuleArcs.groupBy({ it.first }, { it.second })
+            val held = apps.reexportArcs.filter { (arc, via) -> references[arc.first].orEmpty().any { it in via } }.keys
+            val declared = (apps.declaredArcs + held).filter { (from, to) -> inside[from].orEmpty().isNotEmpty() && inside[to].orEmpty().isNotEmpty() }
             val next = (allModuleArcs + declared).groupBy({ it.first }, { it.second })
             var foreign = 0
             var dragged = 0L
@@ -1218,9 +1222,25 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (!(move.nodes.all { isMovable(it, move.level) } && targetIsOpen(move.target))) return "a frozen module"
         for (constraint in problem.constraints.filterIsInstance<Constraint.AcyclicAt>()) {
             if (move.level >= constraint.level) continue
-            val cycle = trial(move) { cycleAt(constraint.level) } ?: continue
-            return "a cycle ${cycle.joinToString(" → ")}"
+            val moved = move.nodes.flatMapTo(HashSet()) { atomsUnder(it, move.level) }
+            val (cycle, witness) = trial(move) { cycleAt(constraint.level)?.let { it to witness(it, constraint.level, moved) } } ?: continue
+            return "a cycle ${cycle.joinToString(" → ")}" + witness?.let { " ($it)" }.orEmpty()
         }
         return null
+    }
+
+    /**
+     * The reference that closes [cycle], one of [moved]'s (`A → B`, simple names), so a blocked move says which class
+     * holds it back (R079: judged moves "blocked by a cycle" whose classes' imports all resolved in the target).
+     */
+    private fun witness(cycle: List<String>, arcLevel: Int, moved: Set<String>): String? {
+        val hops = cycle.zipWithNext().toSet()
+        val onCycle = edges.filter { edge ->
+            (edge.from.atom in moved || edge.to.atom in moved) &&
+                (chain(atomGroup.getValue(edge.from.atom))[arcLevel - 1] to chain(atomGroup.getValue(edge.to.atom))[arcLevel - 1]) in hops
+        }
+        // A moved class's own reference back to what stays is what closes it; a user's reference to it only follows it.
+        val edge = onCycle.firstOrNull { it.from.atom in moved && it.to.atom !in moved } ?: onCycle.firstOrNull() ?: return null
+        return "${edge.from.atom.substringAfterLast('.')} → ${edge.to.atom.substringAfterLast('.')}"
     }
 }

@@ -199,10 +199,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             // The target's own build files: a stale declaration keeps its module on the classpath whatever moves (Q86).
             val d = me.blzr.gda.structure.DeclaredDependencies
             val groups = p.groups.map { it.id }.toSet()
-            val stale = d.stale(d.declared(projectDir, read.projects.map { it.path }), d.used(read.bytecode))
-                .filter { (from, to) -> from in groups && to in groups }.toSet()
-            progress("stale project declarations on the classpaths: ${stale.size}")
-            p.copy(applications = apps.copy(declaredArcs = stale))
+            val declared = d.declared(projectDir, read.projects.map { it.path })
+            val used = d.used(read.bytecode)
+            // One used through its `api` exports holds only while that use lasts (R079).
+            val reexported = d.reexported(declared, used).filterKeys { (from, to) -> from in groups && to in groups }
+            val stale = (d.stale(declared, used) - reexported.keys).filter { (from, to) -> from in groups && to in groups }.toSet()
+            progress("stale project declarations on the classpaths: ${stale.size}; used through re-exports: ${reexported.size}")
+            p.copy(applications = apps.copy(declaredArcs = stale, reexportArcs = reexported))
         }
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
@@ -246,7 +249,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             threads = run.threads.takeIf { it > 0 } ?: Runtime.getRuntime().availableProcessors(),
         )
         val result = optimizer.optimize(problem, run.cost)
-        if (run.checkpointEvery > 0) Checkpoint.save(checkpoint, result.moves.map { it.move })
+        // A look at the start alone (`--max-moves 0`) keeps the last real run's checkpoint (R079's was emptied by one).
+        if (run.checkpointEvery > 0 && result.moves.isNotEmpty()) Checkpoint.save(checkpoint, result.moves.map { it.move })
         echo("Cost ${format(result.startCost)} -> ${format(result.endCost)} in ${result.moves.size} moves; total ${clock.elapsedNow()}")
         result.moves.forEachIndexed { i, move -> echo("${i + 1}. ${describe(move, run.depth)}") }
 
@@ -348,6 +352,22 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             )
             val weight = libraryWeight(read, run.entry)
             val librarySection = me.blzr.gda.structure.LibraryWeight.section(weight, me.blzr.gda.structure.LibraryWeight.slims(weight, read.bytecode, read.libraries.classArtifact))
+            // Alternative implementations side by side (Q75): the catalogue's conflicts, and candidates from the jars.
+            val alternativesSection = me.blzr.gda.structure.Alternatives.let { alt ->
+                val groups = alt.catalogue()
+                val runtime = weight.apps.associate { it.path to it.runtime }
+                val conflicts = alt.conflicts(groups, read.bytecode, read.libraries.classArtifact, runtime)
+                val local = weight.files.mapValues { alt.facts(it.value) }
+                // A short summary from each conflicting library's site, when asked (it goes on the network).
+                val cache = java.io.File(System.getProperty("user.home"), ".gda/cache/library-summaries.tsv")
+                val members = conflicts.flatMap { c -> c.members.map { it.library } }.toSet()
+                val facts = if (!run.describeLibraries) local else local.mapValues { (key, f) ->
+                    if (key !in members || f.url.isEmpty()) f
+                    else f.copy(description = listOf(f.description, me.blzr.gda.structure.Summaries.of(f.url, cache)).filter { it.isNotBlank() }.distinct().joinToString(" · "))
+                }
+                val used = read.libraries.classArtifact.values.mapTo(HashSet()) { me.blzr.gda.structure.LibraryWeight.key(it) }
+                alt.section(conflicts, alt.candidates(facts, groups, used), facts, run.freeze.toSet())
+            }
             val configSection = me.blzr.gda.structure.ConfigKeys.let { c ->
                 val own = read.projects.map { it.path }.filter { it !in run.freeze }
                 val yaml = c.yamlTexts(projectDir, own)
@@ -358,7 +378,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val constantSection = me.blzr.gda.structure.Constants.let { c -> c.section(c.read(c.texts(projectDir, read.projects.map { it.path }.filter { it !in run.freeze }))) }
             // What each stale declaration keeps on the classpaths, on the starting layout (Q86).
             val staleSection = if (!run.declaredDependencies) ""
-            else me.blzr.gda.structure.DeclaredDependencies.staleSection(me.blzr.gda.optimize.Layout(problem, run.cost).staleSavings())
+            else me.blzr.gda.structure.DeclaredDependencies.staleSection(me.blzr.gda.optimize.Layout(problem, run.cost).staleSavings(), problem.applications?.reexportArcs.orEmpty())
             val thinSection = me.blzr.gda.structure.ThinArcs.let { t -> t.section(t.find(read.bytecode, read.dependsOn, generatedOrFrozen)) }
             val clashSection = me.blzr.gda.structure.ClasspathClashes.let { c -> c.section(c.find(read.projects)) }
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
@@ -366,7 +386,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + alternativesSection + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                 ),
