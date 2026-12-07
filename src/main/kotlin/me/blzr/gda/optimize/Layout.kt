@@ -578,17 +578,28 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         a in atomGroup && b in atomGroup && chain(atomGroup.getValue(a))[ties.level - 1] != chain(atomGroup.getValue(b))[ties.level - 1]
     }
 
+    /**
+     * Commits to atoms outside the modules their vendor label puts them in: all foreign, whoever made them (Q72,
+     * D136). Ownership isn't vendor: a neutral class the vendor's team edits most moved into the vendor's module on the
+     * team term alone (R079), crediting its commits as the module's own.
+     */
+    private var misplacedTeamCommits = 0.0
+
     private fun countTeams(atom: String, sign: Int) {
         val teams = teams ?: return
         val owners = teams.atomTeams[atom] ?: return
+        if (isMisplaced(atom)) {
+            misplacedTeamCommits += sign * owners.values.sum()
+            return
+        }
         val sums = teamSum.getOrPut(chain(atomGroup.getValue(atom))[teams.level - 1]) { HashMap() }
         for ((team, commits) in owners) sums.merge(team, sign * commits, Double::plus)
     }
 
-    /** Σ over groups of the commits by teams other than the group's main one. */
+    /** Σ over groups of the commits by teams other than the group's main one, plus the misplaced atoms' commits. */
     private fun teamCost(): Double {
         if (teams == null) return 0.0
-        return cost.team() * teamSum.values.sumOf { sums -> sums.values.sum() - (sums.values.maxOrNull() ?: 0.0) }
+        return cost.team() * (teamSum.values.sumOf { sums -> sums.values.sum() - (sums.values.maxOrNull() ?: 0.0) } + misplacedTeamCommits)
     }
 
     private val contracts = problem.contracts?.takeIf { cost.contract() != 0.0 }
@@ -923,12 +934,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         subtreeTies?.let { result += cost.subtreeTie() * subtreeSplitFromScratch(it) }
         teams?.let { t ->
             val sums = HashMap<String, HashMap<String, Double>>()
+            var misplaced = 0.0
             for ((atom, owners) in t.atomTeams) {
                 if (atom !in atomGroup) continue
+                if (isMisplaced(atom)) { misplaced += owners.values.sum(); continue }
                 val group = sums.getOrPut(chain(atomGroup.getValue(atom))[t.level - 1]) { HashMap() }
                 for ((team, commits) in owners) group.merge(team, commits, Double::plus)
             }
-            result += cost.team() * sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0.0) }
+            result += cost.team() * (sums.values.sumOf { it.values.sum() - (it.values.maxOrNull() ?: 0.0) } + misplaced)
         }
         changes?.let { ch ->
             val sums = HashMap<String, Long>()

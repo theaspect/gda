@@ -114,13 +114,14 @@ private fun parseProject(path: String, raw: Map<String, Any?>): ProjectInfo {
     val failures = raw.mapOf("failures").mapValues { (_, message) -> message as String }
     val classesDirs = (raw["classesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
     val testClassesDirs = (raw["testClassesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
+    val testFixturesClassesDirs = (raw["testFixturesClassesDirs"] as List<*>? ?: emptyList<Any>()).map { File(it as String) }
     val artifacts = (raw["artifacts"] as Map<*, *>? ?: emptyMap<Any, Any>()).entries
         .associate { (id, file) -> id as String to File(file as String) }
     val processors = (raw["processors"] as List<*>? ?: emptyList<Any>()).map { it as String }.toSet()
     val deployable = raw["deployable"] as Boolean? ?: false
     val runtimeArtifacts = (raw["runtimeArtifacts"] as Map<*, *>? ?: emptyMap<Any, Any>()).entries
         .associate { (id, file) -> id as String to File(file as String) }
-    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, testClassesDirs, artifacts, processors, deployable, runtimeArtifacts)
+    return ProjectInfo(path, configurations.sortedBy { it.name }, failures, classesDirs, testClassesDirs, artifacts, processors, deployable, runtimeArtifacts, testFixturesClassesDirs)
 }
 
 private fun parseGraph(name: String, raw: Map<String, Any?>): ConfigurationGraph {
