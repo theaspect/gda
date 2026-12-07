@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | A price for emptying a module the owner keeps? | don't know: evaluate first | plan Q96 |
+| — | Q95 (library use density): try it; other languages (JS) into the TODO, not to do | the owner | D142 (the section); plan TODO |
 | — | Measure whether a library is needed at all: how densely it is used, concentration against spread over the code | the owner's idea | plan Q95 |
 | — | The API services' moves are good: they isolate vendor code from the business logic | the owner | Q90's led-to corrected; the findings restored or revised |
 | Q90 | Is the second vendor API module (created in July next to the first, which the sibling takes) meant for the sibling too? Then a finding folding it into its vendor module undoes that, and it needs a consumer or a pin | a third core-system API module, like the others, still young: sync, projects and operations will follow; the first vendor refers to it, or will | clarified: moving the services out of the API modules is good (vendor code isolated from the business logic); the modules stay, each with a contract. The first API module's finding restored, the second's revised (keep the module, add a contract); R090's pins dropped (R089 stays the reference) |
