@@ -69,64 +69,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
      */
     private val runtimeNext = HashMap<String, HashSet<String>>()
 
-    /**
-     * A trial's write set (D138, the owner's MVCC idea): while a trial counts its edges and uses, each change to their
-     * maps is noted as four slots (kind, container, key, old value) and undone in reverse, instead of counting every
-     * edge back. Null outside a trial's forward move.
-     */
-    private var journal: ArrayList<Any?>? = null
-    private val journalBuffer = ArrayList<Any?>()
-
-    private companion object {
-        val MAP = Any()
-        val SET = Any()
-        val COUNT = Any()
-        val ABSENT = Any()
-    }
-
-    private fun <K, V> note(map: MutableMap<K, V>, key: K) {
-        val j = journal ?: return
-        j.add(MAP); j.add(map); j.add(key); j.add(map[key] ?: ABSENT)
-    }
-
-    private fun noteSet(set: MutableSet<String>, element: String) {
-        val j = journal ?: return
-        j.add(SET); j.add(set); j.add(element); j.add(element in set)
-    }
-
-    private fun noteCount(arcLevel: Int) {
-        val j = journal ?: return
-        j.add(COUNT); j.add(null); j.add(arcLevel); j.add(arcCount[arcLevel])
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun undo(entries: ArrayList<Any?>) {
-        var i = entries.size - 4
-        while (i >= 0) {
-            when (entries[i]) {
-                MAP -> {
-                    val map = entries[i + 1] as MutableMap<Any?, Any?>
-                    val old = entries[i + 3]
-                    if (old === ABSENT) map.remove(entries[i + 2]) else map[entries[i + 2]] = old
-                }
-                SET -> {
-                    val set = entries[i + 1] as MutableSet<Any?>
-                    if (entries[i + 3] as Boolean) set.add(entries[i + 2]) else set.remove(entries[i + 2])
-                }
-                COUNT -> arcCount[entries[i + 2] as Int] = entries[i + 3] as Int
-            }
-            i -= 4
-        }
-    }
-
     private fun refreshRuntimeArc(key: Triple<Int, String, String>) {
         if (key.first != problem.applications?.level) return
-        val runtime = arcWeight.getOrDefault(key, 0L) > testArcWeight.getOrDefault(key, 0L)
-        val arcs = runtimeNext[key.second]
-        if (runtime == (arcs != null && key.third in arcs)) return
-        note(runtimeNext, key.second)
-        val changed = if (runtime) runtimeNext.getOrPut(key.second) { HashSet() }.let { noteSet(it, key.third); it.add(key.third) }
-        else arcs!!.let { noteSet(it, key.third); it.remove(key.third).also { _ -> if (it.isEmpty()) runtimeNext.remove(key.second) } }
+        val changed = if (arcWeight.getOrDefault(key, 0L) > testArcWeight.getOrDefault(key, 0L)) runtimeNext.getOrPut(key.second) { HashSet() }.add(key.third)
+        else runtimeNext[key.second]?.let { arcs -> arcs.remove(key.third).also { if (arcs.isEmpty()) runtimeNext.remove(key.second) } } ?: false
         if (changed) dirty += key.second
     }
 
@@ -1108,25 +1054,17 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val from = move.nodes.associateWith { parentOf(it, move.level) }
         val totalBefore = total
         val versionBefore = version
-        val badBefore = badWeight
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
         provideCreated(created, move)
         repositoryCreated(created, move)
         // A new group may change the global terms before anything moves into it: not the cached version.
         if (created.isNotEmpty()) version = ++versions
-        journalBuffer.clear()
-        journal = journalBuffer
-        val delta = try {
-            rehang(move.nodes.associateWith { to }, move.level)
-        } finally {
-            journal = null
-        }
+        val delta = rehang(move.nodes.associateWith { to }, move.level)
         try {
             return inspect(delta)
         } finally {
-            rehang(from, move.level, score = false, undoing = journalBuffer)
-            badWeight = badBefore
+            rehang(from, move.level, score = false)
             created.asReversed().forEach(::deleteGroup)
             total = totalBefore
             version = versionBefore
@@ -1174,7 +1112,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
      * Moves [placement]'s nodes and returns the change in cost; with [score] false (a trial undoing itself, which
      * restores the total and the version anyway) it only moves them.
      */
-    private fun rehang(placement: Map<String, String>, nodeLevel: Int, score: Boolean = true, undoing: ArrayList<Any?>? = null): Double {
+    private fun rehang(placement: Map<String, String>, nodeLevel: Int, score: Boolean = true): Double {
         val oldParents = placement.keys.map { parentOf(it, nodeLevel) }
         val affected = (oldParents + placement.values).flatMap(::chain).toSet()
         val before = if (score) affected.sumOf(::contribution) + globalCostCached() else 0.0
@@ -1198,11 +1136,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countBeans(it, -1) }
         moved.forEach { countLibraryNeed(it, -1) }
         moved.forEach { countLibraries(it, -1) }
-        // Undoing a trial, the edges' and uses' maps come back from its journal (D138), not by counting.
-        val touched = if (undoing != null) emptySet() else moved.flatMap { incident[it].orEmpty() }.toSet()
+        val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
         touched.forEach { count(it, -1) }
-        val touchedUses = if (undoing != null) emptyList() else moved.flatMap { usesOf[it].orEmpty() }
+        val touchedUses = moved.flatMap { usesOf[it].orEmpty() }
         touchedUses.forEach { countUse(it, -1) }
         for ((node, to) in placement) {
             val atomCount = if (nodeLevel == 0) 1 else size.getOrDefault(node, 0)
@@ -1221,7 +1158,6 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         touched.forEach { count(it, +1) }
         touchedUses.forEach { countUse(it, +1) }
-        if (undoing != null) undo(undoing)
         moved.forEach(::markDirty)
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
@@ -1334,14 +1270,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val key = Triple(arcLevel, from, to)
             val old = arcWeight.getOrDefault(key, 0L)
             val new = old + sign.toLong() * use.weight
-            note(arcWeight, key)
             if (new == 0L) arcWeight.remove(key) else arcWeight[key] = new
-            if ((old == 0L) != (new == 0L)) noteCount(arcLevel)
             if (old == 0L && new != 0L) arcCount[arcLevel]++
             if (old != 0L && new == 0L) arcCount[arcLevel]--
             if (use.test) {
                 val tests = testArcWeight.getOrDefault(key, 0L) + sign.toLong() * use.weight
-                note(testArcWeight, key)
                 if (tests == 0L) testArcWeight.remove(key) else testArcWeight[key] = tests
             }
             refreshRuntimeArc(key)
@@ -1356,23 +1289,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         for ((arcLevel, arcs) in edgeArcs) {
             val from = source[arcLevel - 1]
             val to = target[arcLevel - 1]
-            if (from != to) {
-                val pair = from to to
-                note(arcs, pair)
-                arcs.merge(pair, sign) { a, b -> (a + b).takeIf { it != 0 } }
-            }
+            if (from != to) arcs.merge(from to to, sign) { a, b -> (a + b).takeIf { it != 0 } }
         }
-        for (i in lca until target.size) {
-            note(inside, target[i])
-            inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
-        }
+        for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
         applications?.let { apps ->
             val from = source[apps.level - 1]
             val to = target[apps.level - 1]
             if (from != to && to in apps.groups && (from to to) !in apps.wraps) {
                 val key = from to to
                 val weight = applicationArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
-                note(applicationArcWeight, key)
                 if (weight == 0L) applicationArcWeight.remove(key) else applicationArcWeight[key] = weight
             }
         }
@@ -1382,7 +1307,6 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             for (vendor in badVendors(source[level], target[level])) {
                 val key = source[level] to vendor
                 val weight = badArcWeight.getOrDefault(key, 0L) + sign.toLong() * edge.weight
-                note(badArcWeight, key)
                 if (weight == 0L) badArcWeight.remove(key) else badArcWeight[key] = weight
             }
         }
@@ -1392,32 +1316,25 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val key = Triple(arcLevel, source[i], target[i])
             val old = arcWeight.getOrDefault(key, 0L)
             val new = old + sign.toLong() * edge.weight
-            note(arcWeight, key)
             if (new == 0L) arcWeight.remove(key) else arcWeight[key] = new
-            if ((old == 0L) != (new == 0L)) noteCount(arcLevel)
             if (old == 0L && new != 0L) arcCount[arcLevel]++
             if (old != 0L && new == 0L) arcCount[arcLevel]--
             refreshRuntimeArc(key)
         }
-        note(weightSum, target[lca])
         weightSum.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
         // The pairs are needed only for the joined size above level 1.
         if (lca > 0 && cost.sizeMeasure == SizeMeasure.JOINED) {
             val children = source[lca - 1] to target[lca - 1]
-            note(weight, target[lca])
             val pairs = weight.getOrPut(target[lca]) { mutableMapOf() }
             val key = if (children.first <= children.second) children else children.second to children.first
             val pairWeight = pairs.getOrDefault(key, 0L) + sign.toLong() * edge.weight
-            note(pairs, key)
             if (pairWeight == 0L) pairs.remove(key) else pairs[key] = pairWeight
         }
         // The groups below the LCA on the target's side hold the target but not the source.
         for (i in 0 until lca) {
-            note(inbound, target[i])
             val counters = inbound.getOrPut(target[i]) { mutableMapOf() }
             val element = key(i + 1, edge.to)
             val count = counters.getOrDefault(element, 0) + sign
-            note(counters, element)
             if (count == 0) counters.remove(element) else counters[element] = count
         }
     }
