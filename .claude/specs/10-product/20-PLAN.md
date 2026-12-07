@@ -108,10 +108,9 @@ agent's reading, or a check in a worktree. Open items first; an item is done whe
   `internal` public. Remedy: read visibility per member from the sources (Q4's remainder).
 - [ ] **Ideas from the target's own history (the owner).** Read the target's work history read-only: its commits,
   its tech-debt items, and especially its umbrella items (one gathers an application cleanup before a framework
-  upgrade; its upkeep sweeps; another imports the module-structure findings this model produced and lags behind them).
-  For each refactoring the team did or planned by hand, ask which input or move would have let the model propose it,
-  and add those to this list or the plan. Then propose to the owner an update of the module-structure umbrella from
-  the current findings (the verified ones above all); the target's files stay the owner's to change.
+  upgrade; its upkeep sweeps; another imports the module-structure findings this model produced, kept current by the
+  owner, so it needs no comparison). For each refactoring the team did or planned by hand, ask which input or move
+  would have let the model propose it, and add those to this list or the plan.
 - [x] **A library every module declares.** Credited as leaving when its users moved (F045's check). Done: D140.
 - [x] **A declaration used through re-exports.** Counted as stale and fixed (R079). Done: D129.
 - [x] **Ownership taken for vendor.** A neutral class moved into its editors' vendor module (R079). Done: D136.
