@@ -22,6 +22,18 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R090: the core-system API modules pinned (2026-12-08)
+
+**Setup.** R089 plus the vendor API modules' packages pinned (Q90: each holds its system's API service on purpose; two
+findings that emptied them, judged Agree before, withdrawn).
+
+**Facts.** All 40 moves judged before; Agree kept 31 of 77 (R089: 33, the two withdrawn findings' moves now pinned),
+Partly 9 of 39, Disagree dropped 32 of 32.
+
+**Conclusions.** The owner's design overrode two verdicts the agents agreed with: an agent judging from the code saw
+an implementation in an API module; the owner meant the module as the system's API layer. A verdict is only as good
+as the intent it can read; the pin carries it now.
+
 ## S019: the undo journal, expected against actual (2026-12-07)
 
 **Expected** (the owner's MVCC idea, D138): M / about a quarter of a step: undoing a trial was half of edge counting.
