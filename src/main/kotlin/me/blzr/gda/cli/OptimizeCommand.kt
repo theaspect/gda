@@ -356,7 +356,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val alternativesSection = me.blzr.gda.structure.Alternatives.let { alt ->
                 val groups = alt.catalogue()
                 val runtime = weight.apps.associate { it.path to it.runtime }
-                val conflicts = alt.conflicts(groups, read.bytecode, read.libraries.classArtifact, runtime)
+                val deps = read.libraries.dependsOn.entries.groupBy({ me.blzr.gda.structure.LibraryWeight.key(it.key) }, { it.value.map(me.blzr.gda.structure.LibraryWeight::key) })
+                    .mapValues { it.value.flatten().toSet() }
+                val conflicts = alt.conflicts(groups, read.bytecode, read.libraries.classArtifact, runtime, deps)
                 val local = weight.files.mapValues { alt.facts(it.value) }
                 // A short summary from each conflicting library's site, when asked (it goes on the network).
                 val cache = java.io.File(System.getProperty("user.home"), ".gda/cache/library-summaries.tsv")

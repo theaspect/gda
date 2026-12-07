@@ -25,10 +25,20 @@ object Alternatives {
             Group(parts[0], parts[1].split(',').map { it.trim() }.filter { it.isNotEmpty() }, parts.getOrElse(2) { "" })
         }
 
-    /** One member present in the build: the modules whose classes use it directly, the applications carrying it. */
-    data class Member(val library: String, val users: Map<String, Set<String>>, val apps: Set<String>, val bytes: Long)
+    /**
+     * One library present in the build: the modules whose classes use it directly, the applications carrying it, the
+     * libraries bringing it ([broughtBy], its dependents among the carried ones), and the catalogue member it matches
+     * ([family]: `okhttp` and `okhttp-jvm`, a client and its core, are one alternative).
+     */
+    data class Member(
+        val library: String, val users: Map<String, Set<String>>, val apps: Set<String>, val bytes: Long,
+        val family: String = library, val broughtBy: Set<String> = emptySet(),
+    )
 
-    data class Conflict(val group: Group, val members: List<Member>)
+    data class Conflict(val group: Group, val members: List<Member>) {
+        /** How many different alternatives: catalogue members present, a family's jars counted once. */
+        val alternatives get() = members.map { it.family }.distinct().size
+    }
 
     private fun matches(member: String, key: String) =
         if (member.endsWith("*")) key.startsWith(member.removeSuffix("*")) else key == member
@@ -43,6 +53,8 @@ object Alternatives {
         bytecode: Map<String, Bytecode>,
         classArtifact: Map<String, String>,
         runtime: Map<String, Map<String, Long>>,
+        /** Each library's dependencies (`g:a` keys), to tell who brings a transitive one. */
+        libraryDeps: Map<String, Set<String>> = emptyMap(),
     ): List<Conflict> {
         // library key → module → classes using it; JDK packages by their prefix.
         val uses = HashMap<String, MutableMap<String, MutableSet<String>>>()
@@ -55,12 +67,15 @@ object Alternatives {
         }
         val carried = runtime.flatMap { (app, libs) -> libs.map { it.key to (app to it.value) } }.groupBy({ it.first }, { it.second })
         val keys = uses.keys + carried.keys
+        val dependents = libraryDeps.flatMap { (lib, deps) -> deps.map { it to lib } }.groupBy({ it.first }, { it.second })
         return groups.mapNotNull { group ->
-            val members = group.members.flatMap { member -> keys.filter { matches(member, it) }.sorted() }.distinct().map { key ->
-                val apps = carried[key].orEmpty()
-                Member(key, uses[key].orEmpty(), apps.map { it.first }.toSet(), apps.maxOfOrNull { it.second } ?: 0L)
-            }
-            Conflict(group, members).takeIf { members.size >= 2 }
+            val members = group.members.flatMap { member -> keys.filter { matches(member, it) }.sorted().map { member to it } }
+                .distinctBy { it.second }.map { (member, key) ->
+                    val apps = carried[key].orEmpty()
+                    val bringing = dependents[key].orEmpty().filter { it in carried }.toSortedSet()
+                    Member(key, uses[key].orEmpty(), apps.map { it.first }.toSet(), apps.maxOfOrNull { it.second } ?: 0L, member, bringing)
+                }
+            Conflict(group, members).takeIf { it.alternatives >= 2 }
         }
     }
 
@@ -101,7 +116,11 @@ object Alternatives {
     private val NOT_A_CAPABILITY = listOf(
         "javax.annotation.processing.", "org.jetbrains.kotlin.", "kotlin.", "org.gradle.", "com.fasterxml.jackson.databind.Module",
         "io.micronaut.", "jakarta.validation.", "javax.validation.", "org.junit.", "io.kotest.", "com.google.inject.",
+        "javax.servlet.", "jakarta.servlet.", "org.codehaus.groovy.", "reactor.blockhound.", "org.apache.logging.log4j.util.",
     )
+
+    /** `org.apache.poi:poi` → `org.apache`: libraries of one publisher's family (a module and its extension) aren't alternatives. */
+    private fun publisher(key: String) = key.substringBefore(':').split('.').take(2).joinToString(".")
 
     /**
      * Candidate conflicts the catalogue doesn't hold: service interfaces two libraries or more of [facts] provide
@@ -113,7 +132,7 @@ object Alternatives {
         return facts.flatMap { (key, f) -> f.services.map { it to key } }
             .filter { (service, key) -> NOT_A_CAPABILITY.none { service.startsWith(it) } && !listed(key) }
             .groupBy({ it.first }, { it.second })
-            .filterValues { keys -> keys.size >= 2 && keys.any { it in used } }
+            .filterValues { keys -> keys.size >= 2 && keys.any { it in used } && keys.map(::publisher).distinct().size >= 2 }
             .mapValues { it.value.sorted() }
             .toSortedMap()
     }
@@ -132,12 +151,12 @@ object Alternatives {
         )
         appendLine()
         for (c in conflicts) {
-            appendLine("### ${c.group.capability}: ${c.members.size} alternatives" + if (c.group.note.isEmpty()) "" else " (${c.group.note})")
+            appendLine("### ${c.group.capability}: ${c.alternatives} alternatives" + if (c.group.note.isEmpty()) "" else " (${c.group.note})")
             appendLine()
             appendLine("| Library | Users (classes) | Applications carrying it | Its jar (MB) | What it says |")
             appendLine("| --- | --- | --- | ---: | --- |")
             for (m in c.members.sortedByDescending { it.users.values.sumOf { s -> s.size } }) {
-                val users = if (m.users.isEmpty()) "none (transitive)" else m.users.entries.sortedWith(compareByDescending<Map.Entry<String, Set<String>>> { it.value.size }.thenBy { it.key })
+                val users = if (m.users.isEmpty()) "none (transitive${if (m.broughtBy.isEmpty()) "" else ", brought by " + m.broughtBy.take(3).joinToString { "`$it`" } + if (m.broughtBy.size > 3) ", ${m.broughtBy.size - 3} more" else ""})" else m.users.entries.sortedWith(compareByDescending<Map.Entry<String, Set<String>>> { it.value.size }.thenBy { it.key })
                     .joinToString { (module, classes) -> "$module${if (module in frozen) " (frozen)" else ""} ${classes.size}" }
                 val apps = if (m.apps.isEmpty()) "—" else "${m.apps.size}"
                 val jar = if (m.library.startsWith("jdk:")) "JDK" else mb(m.bytes)

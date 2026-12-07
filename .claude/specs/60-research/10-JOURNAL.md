@@ -22,6 +22,37 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R080: declarations used through re-exports; alternative implementations (2026-12-07)
+
+**Setup.** R079's configuration, the model with D129 (a declaration used only through its module's `api` exports
+holds while that use lasts) and D131; `describeLibraries = true` for the new *Alternative implementations* section
+(D130, report only). 40 moves.
+
+**Facts.**
+
+- 22 declarations unused by code split into 17 stale and 5 used through re-exports.
+- The first move is now the split part of the shared library's admin service (a vendor's update) leaving the library:
+  −18 025, of it dragged −16 722 over four applications, against −13 692 for the same part in R079 (move 3, Agree).
+  The greedy search takes it through the core application module first and on to the vendor's module at move 15.
+- End cost 245 864 (R079: 246 652). Library megabytes at the end equal R079's (−1 034 libraryMB): the end layout keeps
+  the same libraries off the same applications; D129 changed the order and the credit, not the result.
+- Triage: 38 of 40 judged before; Disagree dropped 23 of 27 (the 4 kept are R079's single-class vendor tails, which
+  D129 doesn't touch). The two new moves are R079's agreed move in two steps: Partly (the stop on the way), Agree.
+- Alternative implementations (from a three-line catalogue): HTTP clients 5 alternatives (the framework's declarative
+  client in 7 modules, OkHttp in 3 generated clients and 2 hand-written modules, the JDK's client in 4 modules, two
+  Apache clients brought only by other libraries); JSON 2 (one used in 20 modules, the other in 3); the SDK's HTTP
+  transports 2 (one used by one class, the other transitive). OkHttp's two major versions sit side by side (one brought
+  by a chat-service client). 13 service-interface candidates before filtering framework hooks and one publisher's
+  family, 2 after (JAX-RS body providers: not alternatives, kept out of the catalogue).
+- Site summaries: good for libraries with their own site (OkHttp), generic for a framework's umbrella site, empty for
+  some project sites; the POM's description is often enough.
+
+**Conclusions.**
+
+- D129 credits the right move earlier and with its real reach; the run's outcome is otherwise R079's.
+- The alternatives section turns "which HTTP client do we use" into counts per module; the frozen generated clients
+  carry most OkHttp uses, so consolidating there is a generator option, not a move.
+
 ## R079 assessed; the Partly verdicts; the replay's cycles (2026-12-07)
 
 **Setup.** An agent with the target's context judged R079's 22 new moves (read-only on the target). A second agent
