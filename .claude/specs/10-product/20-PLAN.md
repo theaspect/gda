@@ -116,6 +116,33 @@ agent's reading, or a check in a worktree. Open items first; an item is done whe
 - [x] **Ownership taken for vendor.** A neutral class moved into its editors' vendor module (R079). Done: D136.
 - [x] **A stale read after a change.** A worktree's after-measurement saw nothing (F045's check). Done: D139.
 
+## Next: from the target's own history (2026-12-08)
+
+Two agents read the target's last six months of commits (2 604, all before gda's first run there) and its tech-debt
+notes (95 items, 16 upkeep sweeps; private: `runs/history-refactorings.md`, `runs/techdebt-ideas.md`). The team rarely
+moved classes between modules (about 20 commits); most of its structural work was deleting, decoupling a module for
+the sibling, splitting inside modules, merging copies and narrowing declarations. Each row: what gda would need, and
+how often the team did it by hand (commits) or how many debt items ask for it.
+
+| # | Item | Why | Expected |
+| --- | --- | --- | --- |
+| Q78 | **Architecture rules as configuration**: `rule.<name> = <from glob> !-> <to glob>` (and "implements X ⇒ extends Y"); violations listed, optionally priced, an exit code so a team runs gda as its rule check in CI | Three debt items ask for checked bounds, one enforced today by a grep; generalizes vendor bounds, application arcs and contracts | S / high |
+| Q79 | **What a packaging application runs**: name its real entry points (its handlers), so the closures and the library terms start from them, not from every entry point of what it wraps | A packaged image ships the whole service, 188 MB, including an 18 MB SDK it never runs (three debt items) | S / high |
+| Q80 | **Dead code by member, inside out**: methods nothing calls in live classes, then what only they call; one-off admin actions (by name and how long since they changed) | 13 commits removing members and finished one-off actions; four debt items; class-level dead code hides them | S–M / high |
+| Q81 | **A test suite's cost before CI data**: weigh each rerun suite by its test classes and the specs that start an application context or a container; local JUnit reports' seconds when present (a stopgap for C1) | Two modules with 40 and 42 context starts take about 300 s each; three debt items | S / high |
+| Q82 | **Declarations per origin**: each module's declared libraries with where they come from (its build file, a convention plugin, a BOM), unused ones flagged per declaration; a convention plugin applied to a module that uses none of its libraries | 27 commits narrowing declarations, two dropping convention plugins from modules that didn't use them; D140 hides such libraries from the cost, so the report must show them | S–M / medium-high |
+| Q83 | **A move merging copies**: near-duplicates differing only in their own names, kept once in the lowest module all users reach; co-change pairs inside one module as copies drifting together | 18 commits merging copies (a retry loop copied three times, each with its own exception); seven debt items | M / high |
+| Q84 | **Splits inside a module**: a file of top-level declarations split by group or vendor (one became 21 files), oversized test specs, package moves within a module | 16 commits; class splits (LCOM4) cover only classes | M / medium |
+| Q85 | **Interface extraction for a consumer**: D106's contract parts for non-vendor classes the sibling takes; typealiases (Q76) | 17 commits extracting interfaces and moving typealiases so the sibling could take a shared module | M / medium |
+| Q86 | **Unused parts of generated sources**: what hand-written callers reach in a generated source module ("keep 65 of 487"), and the project dependencies only its hand-written wrappers need (pin the generated packages, not the module) | 5 commits, about 680 files cut; a generated client held under two hot modules by 8 wrappers | S / medium-high |
+| Q87 | **Version drift across deployables**: per library, the versions each deployable resolves, and a BOM pinning older than what the libraries were built on | 8 commits aligning versions; two debt items | S / medium |
+| Q88 | **Known debt on the moved classes**: each move lists the `TODO`/`FIXME` comments in its files and the debt items they cite | The target links each debt item to its code both ways; moves would meet the team's backlog | S / medium-high |
+| Q89 | **Dormant code from history**: files or packages untouched for months, or touched only by wide sweeps | A page broken for 21 months unnoticed, a client gone since 2023 (three debt items) | S / medium-high |
+| Q90 | **Unused resources and assets by MB per deployable** | The cleanup's largest wins were assets: 91.6 MB of documentation media shipped twice, 27.6 MiB of an old manual, unused vendor scripts | M / high |
+| Q91 | **A `@Deprecated` inventory**: callers to migrate, members with no caller to delete | Five debt items | S / medium |
+| Q92 | **Library types in public signatures** (`api` against `implementation`), and beans an annotation processor would silently drop | D083 left `api` aside; two debt items | M / medium-high |
+| Q93 | **Dead code: test-only and resource users**: a class only tests or a migration changelog use is not dead; a file holding only typealiases is used through them | R089's dead-code list: six typealias-only files the team placed on purpose (one alias named in 196 files), one class a changelog uses | S / high (correctness) |
+
 ## Next: signals
 
 ### From git (cheap: the history is read already)
