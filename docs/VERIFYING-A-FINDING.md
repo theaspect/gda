@@ -50,7 +50,8 @@ and make no commit. Remove the worktree afterwards.
        --baseline R021.metrics.properties --metrics-file R021-F001.metrics.properties
    ```
 
-   The worktree gets its own read cache. Its git history is the main repository's. History-based metrics
+   The worktree gets its own read cache, read again whenever its sources change (D139: before D139, an after
+   measurement on the same worktree needed `--refresh`). Its git history is the main repository's. History-based metrics
    (`suitesPerChange`, `teamForeignShare`, `coChangeSplitShare`) key files by their path under the source root, so
    a moved file keeps its history and counts in its new module.
 

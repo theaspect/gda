@@ -30,6 +30,25 @@ class VendorsTest {
         assertEquals(mapOf("c.Structures" to setOf("acme"), "z.ZetaBridge" to emptySet<String>()), changed)
     }
 
+    @Test
+    fun `keeps a registry's members, a base's factory and a small leak as named`() {
+        val vendors = Vendors(mapOf("acme" to listOf("acme"), "zeta" to listOf("zeta")))
+        val byName = mapOf("a.AcmeA" to setOf("acme"), "a.AcmeB" to setOf("acme"), "a.AcmeC" to setOf("acme"), "a.AcmeUtils" to setOf("acme"),
+            "z.ZetaA" to setOf("zeta"), "z.ZetaB" to setOf("zeta"), "c.FirstCfg" to emptySet(), "c.Base" to emptySet())
+        val references = mapOf(
+            // A customer configuration: a core base three classes extend; its acme references don't make it acme's.
+            "c.FirstCfg" to setOf("a.AcmeA", "a.AcmeB", "a.AcmeC", "c.Base"),
+            // A base whose factory builds its three acme subclasses: they don't count.
+            "c.Factory" to setOf("a.AcmeA", "a.AcmeB", "a.AcmeC"),
+            // An acme utility touching two zeta fields among many of its own: a leak, still acme's.
+            "a.AcmeUtils" to setOf("z.ZetaA", "z.ZetaB", "a.AcmeA", "a.AcmeB", "a.AcmeC") + (1..4).map { "a.AcmeX$it" },
+        )
+        val supertypes = mapOf("c.FirstCfg" to setOf("c.Base"), "c.SecondCfg" to setOf("c.Base"), "c.ThirdCfg" to setOf("c.Base"),
+            "a.AcmeA" to setOf("c.Factory"), "a.AcmeB" to setOf("c.Factory"), "a.AcmeC" to setOf("c.Factory"))
+        val byNameAll = byName + (1..4).associate { "a.AcmeX$it" to setOf("acme") }
+        assertEquals(emptyMap<String, Set<String>>(), vendors.fromContent(byNameAll, references, overridden = { false }, supertypes = supertypes))
+    }
+
     private val vendors = Vendors(sortedMapOf("acme" to listOf("acme")), mapOf("x.acmeactivity.Bridge" to emptySet()))
 
     @Test

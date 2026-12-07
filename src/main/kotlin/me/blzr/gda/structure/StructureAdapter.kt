@@ -75,7 +75,33 @@ object StructureAdapter {
         for (p in projects) for ((id, file) in p.runtimeArtifacts) runtime.putIfAbsent(LibraryWeight.key(id), LibraryWeight.extracted(file))
         if (runtime.isEmpty()) return emptyMap()
         val ids = libraries.size.keys + libraries.classArtifact.values + libraries.dependsOn.keys + libraries.dependsOn.values.flatten()
-        return ids.mapNotNull { id -> runtime[LibraryWeight.key(id)]?.let { id to it } }.toMap()
+        val everywhere = conventionLibraries(projects)
+        return ids.filter { LibraryWeight.key(it) !in everywhere }.mapNotNull { id -> runtime[LibraryWeight.key(id)]?.let { id to it } }.toMap()
+    }
+
+    /**
+     * The libraries (`g:a`) on every code module's runtime classpath by declaration (D140): direct dependencies of at
+     * least nine in ten modules with classes, as a convention plugin gives them, and what they bring. No move takes one
+     * off an application, so they weigh nothing (F045's check: a move credited a library every module declares).
+     */
+    fun conventionLibraries(projects: List<ProjectInfo>): Set<String> {
+        val code = projects.filter { it.classesDirs.isNotEmpty() }
+        if (code.size < 2) return emptySet()
+        val graphs = code.mapNotNull { p -> p.configurations.firstOrNull { it.name == "runtimeClasspath" } ?: p.configurations.firstOrNull { it.name == "compileClasspath" } }
+        val direct = graphs.flatMap { g -> g.direct.filterIsInstance<me.blzr.gda.model.Component.External>().map { it.group + ":" + it.name }.distinct() }
+            .groupingBy { it }.eachCount().filterValues { it * 10 >= code.size * 9 }.keys
+        if (direct.isEmpty()) return emptySet()
+        val result = HashSet<String>()
+        for (g in graphs) {
+            val queue = ArrayDeque(g.direct.filter { it is me.blzr.gda.model.Component.External && (it.group + ":" + it.name) in direct })
+            val seen = HashSet(queue)
+            while (queue.isNotEmpty()) {
+                val c = queue.removeFirst()
+                if (c is me.blzr.gda.model.Component.External) result += c.group + ":" + c.name
+                for (next in g.edges[c].orEmpty()) if (seen.add(next)) queue += next
+            }
+        }
+        return result
     }
 
     fun problem(
@@ -386,6 +412,7 @@ object StructureAdapter {
             byName,
             edges.groupBy({ it.from.atom }, { it.to.atom }).filterKeys { atoms[it]?.substringBefore('/') !in repositoryOf }.mapValues { it.value.toSet() },
             overridden = { atom -> classOf(atom) in vendors.overrides || atom in partVendor },
+            supertypes = supertypes.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() },
         )
         val labels = if (vendors.isEmpty) null else Labels(
             level = moduleLevel,

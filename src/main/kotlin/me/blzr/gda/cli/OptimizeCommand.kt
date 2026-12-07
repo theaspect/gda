@@ -401,15 +401,24 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
     }
 
-    /** The read of the build at [dir], from its cache unless stale or `--refresh`. */
+    /**
+     * The read of the build at [dir], from its cache unless stale or `--refresh`. Stale: another format, or other
+     * sources (D139): the cache keeps the sources' fingerprint beside it (`.sources`), so a change in a worktree, or
+     * new commits, read again (F045's check measured a change it couldn't see).
+     */
     private fun cachedRead(dir: java.io.File): StructureCache.Read {
         val cache = StructureCache.fileFor(dir, null)
-        if (StructureCache.isCurrent(cache) && !refresh) {
+        val stamp = java.io.File(cache.path + ".sources")
+        val fingerprint = me.blzr.gda.history.Git.fingerprint(dir)
+        val sameSources = fingerprint.isEmpty() || (stamp.isFile && stamp.readText() == fingerprint)
+        if (StructureCache.isCurrent(cache) && sameSources && !refresh) {
             progress("using the cached read $cache (from ${java.time.Instant.ofEpochMilli(cache.lastModified())}); --refresh reads again")
             return StructureCache.load(cache)
         }
+        if (StructureCache.isCurrent(cache) && !sameSources && !refresh) progress("the sources changed since the cached read: reading again")
         return read(dir).also {
             StructureCache.save(cache, it)
+            stamp.writeText(fingerprint)
             progress("cached the read in $cache")
         }
     }
