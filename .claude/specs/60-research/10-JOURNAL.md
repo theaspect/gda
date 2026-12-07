@@ -22,6 +22,34 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R089 and three findings verified in worktrees (2026-12-07)
+
+**Setup.** R089: R087 with the package its owner keeps general pinned (`pin = <package>.*`, now accepted). Agents
+applied three findings in detached worktrees of the target (the owner's yes, Q89), built, tested and measured each
+with `--metrics` before and after (`historyUntil` fixed, the read taken again).
+
+**Facts.**
+
+- R089: all 40 moves judged before; Agree kept 33 of 77 (the best so far), Partly 7 of 39, Disagree dropped 32 of 32.
+- A payload moved to its one user module, a dead model deleted: 2 074 → 2 073 tests, 0 failures; classes dragged −15;
+  the library credit the model gave (≈ −380) didn't happen (a convention library: D140).
+- Auth and cron beans moved to the module of their only users: 2 089 tests, 0 failures; dragged −15, foreign entries
+  −5; the library move dropped (two Grails applications use it; the read sees no Groovy).
+- An API-module declaration replaced by the one client it was kept for: 1 768 tests, 0 failures (a network-bound
+  test failed once on the unchanged base and passed alone); application libraries −24.2 MB summed (about 6 MB on each
+  of four applications), dragged classes unchanged. The model had said 7.5 MB and 1 480 classes.
+- On top of it, a vendor's update method split out of a shared service into the vendor's module, the client line
+  deleted: 1 768 tests, 0 failures; application libraries −210 MB summed (about 53 MB per application), dragged
+  −3 072, module dependencies −1. The model can't propose a method split; an assessing agent did (R079).
+
+**Conclusions.**
+
+- Verified effects: the two declaration findings remove 234 MB from four applications; the class moves alone remove
+  little. The model's library figures were off both ways: a convention library credited, a client's weight missed
+  because it was never stale.
+- Declarations used through re-exports (D129) and convention libraries (D140) were the right corrections; a method
+  split remains the agents' (plan Q35).
+
 ## R087–R088: convention libraries weigh nothing; labels from content amended (2026-12-07)
 
 **Setup.** R087: R085 on the build with D140 (libraries nine in ten modules declare weigh nothing) and D139. R088:
