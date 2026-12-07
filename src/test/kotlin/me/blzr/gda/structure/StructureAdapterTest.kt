@@ -78,6 +78,14 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `lists apart what only tests use`() {
+        val findings = DeadCode.find(structure(Depth.MODULE).problem, bytecode, EntryPoints(), pinned = emptySet(), testUsed = setOf("core.Unused"))
+
+        assertEquals(emptySet<String>(), findings.unreachable)
+        assertEquals(setOf("core.Unused"), findings.testOnly)
+    }
+
+    @Test
     fun `counts a class another project uses as an entry point`() {
         val findings = DeadCode.find(structure(Depth.MODULE).problem, bytecode, EntryPoints(), pinned = setOf("core.Unused"))
 

@@ -119,9 +119,13 @@ agent's reading, or a check in a worktree. Open items first; an item is done whe
 ## Next: from the target's own history (2026-12-08)
 
 Two agents read the target's last six months of commits (2 604, all before gda's first run there) and its tech-debt
-notes (95 items, 16 upkeep sweeps; private: `runs/history-refactorings.md`, `runs/techdebt-ideas.md`). The team rarely
-moved classes between modules (about 20 commits); most of its structural work was deleting, decoupling a module for
-the sibling, splitting inside modules, merging copies and narrowing declarations. Each row: what gda would need, and
+notes (95 items, 16 upkeep sweeps; private: `runs/history-refactorings.md`, `runs/techdebt-ideas.md`). Within the six
+months few classes moved by rename (about 20 commits), but the foundation modules are extractions (the owner): a
+utilities module was cut out of the domain and common modules in 2023 (about 20 files in 11 commits), a shared module
+for a generated client and the sibling was created a year ago and filled since (28 files renamed in, 27 more deleted
+elsewhere and re-added there, 77 files added), and the common module itself came out of an application and a platform
+module. The rest of the structural work was deleting, splitting inside modules, merging copies and narrowing
+declarations. Each row: what gda would need, and
 how often the team did it by hand (commits) or how many debt items ask for it.
 
 | # | Item | Why | Expected |
@@ -141,7 +145,8 @@ how often the team did it by hand (commits) or how many debt items ask for it.
 | Q90 | **Unused resources and assets by MB per deployable** | The cleanup's largest wins were assets: 91.6 MB of documentation media shipped twice, 27.6 MiB of an old manual, unused vendor scripts | M / high |
 | Q91 | **A `@Deprecated` inventory**: callers to migrate, members with no caller to delete | Five debt items | S / medium |
 | Q92 | **Library types in public signatures** (`api` against `implementation`), and beans an annotation processor would silently drop | D083 left `api` aside; two debt items | M / medium-high |
-| Q93 | **Dead code: test-only and resource users**: a class only tests or a migration changelog use is not dead; a file holding only typealiases is used through them | R089's dead-code list: six typealias-only files the team placed on purpose (one alias named in 196 files), one class a changelog uses | S / high (correctness) |
+| Q93 | **Dead code: test-only and resource users**: a class only tests or a migration changelog use is not dead; a file holding only typealiases is used through them | R089's dead-code list: six typealias-only files the team placed on purpose (one alias named in 196 files), one class a changelog uses | S / high (correctness) → built (D141): test-only users and typealias-only facades listed apart |
+| Q94 | **Extract a foundation module for a light consumer**: for a module that must stay light (a generated client, a module the sibling takes), the classes it needs from heavy modules, proposed as one new low module (or an existing one), with interfaces where a class drags too much | The owner: the shared and utilities modules are exactly such extractions, done by hand over months (a generated client's dependencies cleaned up in two passes, then decoupling commits); the consumer move generator does it only for a planned consumer's classes, one at a time | M / high |
 
 ## Next: signals
 
