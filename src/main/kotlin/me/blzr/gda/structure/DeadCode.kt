@@ -47,8 +47,19 @@ data class EntryPoints(
  * call may dispatch to it. Reflection, class names in configuration files and inlined constants stay invisible.
  */
 object DeadCode {
-    /** [constantsOnly] are unreachable classes holding only constants: inlined, so their use can't be judged. */
-    data class Findings(val roots: Map<String, String>, val unreachable: Set<String>, val constantsOnly: Set<String> = emptySet())
+    /**
+     * [constantsOnly] are unreachable classes holding only constants: inlined, so their use can't be judged.
+     * [testOnly]: unreachable classes some test uses (a test helper, a fixture's subject: not dead, not production's);
+     * [aliasesOnly]: unreachable file facades referring to nothing, a file of typealiases (used through its aliases,
+     * which bytecode doesn't show: R089 listed six, one alias named in 196 files). Q93.
+     */
+    data class Findings(
+        val roots: Map<String, String>,
+        val unreachable: Set<String>,
+        val constantsOnly: Set<String> = emptySet(),
+        val testOnly: Set<String> = emptySet(),
+        val aliasesOnly: Set<String> = emptySet(),
+    )
 
     /** The classes among [atoms] called from outside, each with why. */
     fun roots(atoms: Set<String>, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Map<String, String> {
@@ -75,7 +86,7 @@ object DeadCode {
         return roots
     }
 
-    fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Findings {
+    fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>, testUsed: Set<String> = emptySet()): Findings {
         val atoms = problem.atoms.keys
         val roots = roots(atoms, bytecode, entry, pinned)
 
@@ -99,7 +110,10 @@ object DeadCode {
         }
         val holders = bytecode.values.flatMap { it.constantHolders }.toSet()
         val unreachable = atoms - reached
-        return Findings(roots, unreachable - holders, unreachable intersect holders)
+        val referring = bytecode.values.flatMapTo(HashSet()) { read -> read.references.map { it.fromClass } }
+        val aliases = unreachable.filter { it.substringBefore('@').endsWith("Kt") && it.substringBefore('@') !in referring && it !in holders }.toSet()
+        val tested = unreachable.filter { it.substringBefore('@').substringBefore('#').removeSuffix("^") in testUsed }.toSet() - holders - aliases
+        return Findings(roots, unreachable - holders - aliases - tested, unreachable intersect holders, tested, aliases)
     }
 
     /** The report section: roots by kind, then the unreachable classes per module, frozen modules left out. */
@@ -114,7 +128,8 @@ object DeadCode {
         val holders = findings.constantsOnly.filter { moduleOf(it) !in frozen }
         appendLine("Unreachable from them, outside frozen modules: ${candidates.size} classes, besides ${holders.size} that hold only")
         appendLine("constants, whose uses the compiler inlined (listed last). Candidates, not verdicts:")
-        appendLine("reflection, class names in configuration files, inlined constants and code only tests use stay invisible.")
+        appendLine("reflection, class names in configuration files and inlined constants stay invisible; classes only tests use, and files of")
+        appendLine("typealiases, are listed apart (Q93).")
         appendLine()
         appendLine("| Module | Unreachable | Classes |")
         appendLine("| --- | --- | --- |")
@@ -128,6 +143,20 @@ object DeadCode {
             val users = usedBy[cls].orEmpty().distinct()
             appendLine("- `$cls` (${moduleOf(cls)})" + if (users.isEmpty()) ": no users" else ": used by ${users.size} other candidate(s)")
         }
+        appendLine()
+        appendLine("</details>")
+        appendLine()
+        val tested = findings.testOnly.filter { moduleOf(it) !in frozen }
+        appendLine("<details><summary>${tested.size} unreachable classes only tests use (test helpers or untested leftovers: check, not delete)</summary>")
+        appendLine()
+        tested.sortedWith(compareBy(moduleOf, { it })).forEach { appendLine("- `$it` (${moduleOf(it)})") }
+        appendLine()
+        appendLine("</details>")
+        appendLine()
+        val aliases = findings.aliasesOnly.filter { moduleOf(it) !in frozen }
+        appendLine("<details><summary>${aliases.size} file facades referring to nothing: files of typealiases, used through the aliases (can't be judged from bytecode)</summary>")
+        appendLine()
+        aliases.sortedWith(compareBy(moduleOf, { it })).forEach { appendLine("- `$it` (${moduleOf(it)})") }
         appendLine()
         appendLine("</details>")
         appendLine()
