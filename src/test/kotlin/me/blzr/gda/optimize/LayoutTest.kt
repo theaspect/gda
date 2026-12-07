@@ -473,6 +473,30 @@ class LayoutTest {
     }
 
     @Test
+    fun `prices a class leaving the classes of its package subtree that use it`() {
+        // x.A serves x.C (its package) and x.sub.B (a package under it), both in m2; A in m1 pays two ties. A's use of
+        // y.D and of x.sub.B (a package below A's) ties nothing.
+        val references = listOf("x.sub.B" to "x.A", "x.C" to "x.A", "x.A" to "y.D", "x.A" to "x.sub.B")
+        val ties = me.blzr.gda.structure.StructureAdapter.subtreeTies(references, 2)
+        assertEquals(SubtreeTies(2, setOf("x.A" to "x.sub.B", "x.A" to "x.C")), ties)
+        val problem = problem {
+            group("m1") { group("p1") { atoms("x.A") } }
+            group("m2") { group("p2") { atoms("x.sub.B", "x.C") } }
+            group("m3") { group("p3") { atoms("y.D") } }
+        }.copy(subtreeTies = ties, edges = references.map { (from, to) -> Edge(Member(from), Member(to)) })
+        val cost = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, subtreeTieWeight = 300.0)
+        val layout = Layout(problem, cost)
+        assertEquals(600.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+        assertEquals(-600.0, layout.delta(Relocate.atom("x.A", "p2")), 1e-9)
+        // C leaving A's module instead splits nothing new: A and C were apart already.
+        assertEquals(0.0, layout.delta(Relocate.atom("x.C", "p3")), 1e-9)
+        layout.apply(Relocate.atom("x.A", "p2"))
+        assertEquals(0.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+    }
+
+    @Test
     fun `holds a declaration used through its api exports while the use lasts`() {
         // app declares api and uses only C of client, which api exports; api's P needs the 40 MB library big. The line
         // carries big onto app while app uses client: moving C into app ends that use, and the line goes with it.

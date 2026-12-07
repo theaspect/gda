@@ -326,6 +326,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `rebuildWeight` | each change of a class times the test suites it reruns; history from `historyDays` of git (D062) |
   | `teamWeight` | each commit to a module by a team other than its main one; teams as `team.<name>` (D064) |
   | `coChangeWeight` | each commit that changed two classes now in different modules; `coChangeMaxFiles`, `coChangeMin` (D071) |
+  | `subtreeTieWeight` | each class referring to a class of its own package or one above it, the two in different modules (D132) |
   | `featureScatterWeight` | each module a task's commits touch beyond the first; `taskPattern` (D073) |
   | `newModuleWeight` | each module a move creates (D078) |
   | `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) |

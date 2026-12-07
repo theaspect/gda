@@ -178,6 +178,7 @@ data class RunConfig(
         add("cost.rebuildWeight = ${cost.rebuildWeight}")
         add("cost.teamWeight = ${cost.teamWeight}")
         add("cost.coChangeWeight = ${cost.coChangeWeight}")
+        add("cost.subtreeTieWeight = ${cost.subtreeTieWeight}")
         add("cost.featureScatterWeight = ${cost.featureScatterWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
@@ -186,7 +187,7 @@ data class RunConfig(
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
-            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "featureScatterWeight", "libraryWeight",
+            "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "subtreeTieWeight", "featureScatterWeight", "libraryWeight",
             "processorWeight",
         ).map { "cost.$it" }
 
@@ -327,6 +328,7 @@ data class RunConfig(
                     rebuildWeight = number("cost.rebuildWeight", defaults.rebuildWeight),
                     teamWeight = number("cost.teamWeight", defaults.teamWeight),
                     coChangeWeight = number("cost.coChangeWeight", defaults.coChangeWeight),
+                    subtreeTieWeight = number("cost.subtreeTieWeight", defaults.subtreeTieWeight),
                     featureScatterWeight = number("cost.featureScatterWeight", defaults.featureScatterWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),

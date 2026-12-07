@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Take the package-subtree tie next (plan Q67), if no question is open | yes (the owner) | D132; R081 |
 | — | Alternative implementations of the same logic: YAML and JSON parsers, two LLM libraries, HTTP clients; find them, maybe from Maven's descriptions or the library itself | the owner's idea | Q87, Q88; plan Q75; D130 |
 | Q88 | Alternative implementations: a report section first (who uses which, the MB each adds, the migration's size), a cost term only after a run shows it right? | yes | D130 |
 | Q87 | Alternative implementations: where a library's category comes from: a built-in catalogue, shared service-provider interfaces and the POM's description, all offline (proposed); the network (Maven Central, a category site) only to refresh gda's catalogue in gda's repository, never during an analysis? | from everywhere possible; keep the catalogue and commit it, conflicts only, not every library; look at what Maven Central adds (it shows the POM's description); a short summary from the library's own site (its POM's URL) | D130: `alternatives.tsv`, service interfaces, the POM's description, `describeLibraries` |

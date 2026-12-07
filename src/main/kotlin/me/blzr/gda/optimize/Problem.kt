@@ -71,6 +71,15 @@ data class Teams(val level: Int, val atomTeams: Map<String, Map<String, Double>>
 data class CoChanges(val level: Int, val pairs: Map<Pair<String, String>, Double>)
 
 /**
+ * Package-subtree ties (Q67): class pairs (a, b), a referring to b, where b's package is a's or one above it: b serves
+ * its own package or the packages under it. A pair split between groups at [level] costs one tie: a class leaving the
+ * classes of its subtree that use it (R079's Partly verdicts: a helper moved away from its sub-packages' callers, a
+ * pipeline step away from its orchestrator). A user in an unrelated package ties nothing: a data class's users rarely
+ * share its package. Parts of one split class aren't pairs; the split term prices those.
+ */
+data class SubtreeTies(val level: Int, val pairs: Set<Pair<String, String>>)
+
+/**
  * Tasks and the atoms their commits changed (D073): a task whose atoms sit in several groups at [level] costs each
  * group beyond its first. Module bounds that cut across features make every such task touch several modules.
  */
@@ -235,6 +244,7 @@ data class Problem(
     val features: Features? = null,
     val repositories: Repositories? = null,
     val splits: ClassSplits? = null,
+    val subtreeTies: SubtreeTies? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

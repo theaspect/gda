@@ -558,11 +558,33 @@ object StructureAdapter {
                     scopeText = parts.keys.mapNotNull { cls -> splitScopes[cls]?.let { s -> cls to "${s.callers} callers, ${s.testsToChange} test classes to change (${s.testsToSplit} touching both parts)" } }.toMap(),
                 )
             },
+            subtreeTies = subtreeTies(edges.map { it.from.atom to it.to.atom }, moduleLevel),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")
+
+    /** An atom's class: `a.B#2^` → `a.B`. */
+    private fun atomClass(atom: String) = atom.substringBefore('#').removeSuffix("^")
+
+    /**
+     * The package-subtree ties among [references] (from, to atoms), Q67: `to`'s package is `from`'s or one above it.
+     * Parts of one class aside; each pair once, ordered. Null when there are none.
+     */
+    fun subtreeTies(references: Collection<Pair<String, String>>, level: Int): me.blzr.gda.optimize.SubtreeTies? {
+        val pairs = HashSet<Pair<String, String>>()
+        for ((from, to) in references) {
+            val a = atomClass(from)
+            val b = atomClass(to)
+            if (a == b) continue
+            val pa = a.substringBeforeLast('.', "")
+            val pb = b.substringBeforeLast('.', "")
+            if (pb.isEmpty() || (pa != pb && !pa.startsWith("$pb."))) continue
+            pairs += if (from < to) from to to else to to from
+        }
+        return if (pairs.isEmpty()) null else me.blzr.gda.optimize.SubtreeTies(level, pairs)
+    }
 
     /** The prefix of a planned consumer's module id (D065). */
     const val CONSUMER = "consumer:"
