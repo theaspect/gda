@@ -131,8 +131,19 @@ object MoveReport {
         append(
             Assessments.droppedSection(
                 assessments, currentKeys,
-                replay = { replayed -> runCatching { if (layout.allows(replayed)) layout.delta(replayed) else Double.NaN }.getOrNull() },
-                why = { replayed -> runCatching { layout.violation(replayed) }.getOrNull() },
+                // A class judged whole before its parts existed (a split's `#n`, a contract's `^`) moves with them: left
+                // behind, the part closes a cycle the judged move never had (R079).
+                replay = { replayed ->
+                    runCatching {
+                        val whole = Assessments.whole(replayed, problem.atoms.keys) { layout.ancestorOf(it, moduleLevel) }
+                        when {
+                            layout.allows(replayed) -> layout.delta(replayed)
+                            whole != replayed && layout.allows(whole) -> layout.delta(whole)
+                            else -> Double.NaN
+                        }
+                    }.getOrNull()
+                },
+                why = { replayed -> runCatching { layout.violation(Assessments.whole(replayed, problem.atoms.keys) { layout.ancestorOf(it, moduleLevel) }) }.getOrNull() },
             ),
         )
         append(breakdownSection(breakdownBefore, layout.breakdown()))

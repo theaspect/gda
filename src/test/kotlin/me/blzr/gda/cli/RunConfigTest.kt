@@ -38,6 +38,7 @@ class RunConfigTest {
         threads = 5,
         pinUnplaceable = false,
         declaredDependencies = true,
+        describeLibraries = true,
         apiModules = listOf(":svc-api"),
         historyDays = 180,
         historyMetric = "churn",

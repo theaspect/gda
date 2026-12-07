@@ -1,0 +1,6 @@
+# Alternative implementations of one capability (plan Q75, D130): only conflicts met in an analyzed build, not every
+# library of a kind. capability <TAB> members (g:a, a trailing * a prefix, jdk:<package>) <TAB> note.
+# A new line comes from a confirmed candidate (the report's Alternative implementations section).
+http-client	io.micronaut:micronaut-http-client*,com.squareup.okhttp3:okhttp*,jdk:java.net.http,org.apache.httpcomponents.client5:httpclient5,org.apache.httpcomponents:httpclient	generated API clients often bring their own
+json	com.fasterxml.jackson.core:jackson-databind,org.jetbrains.kotlinx:kotlinx-serialization-json*	
+aws-sdk-http-transport	software.amazon.awssdk:apache-client,software.amazon.awssdk:netty-nio-client,software.amazon.awssdk:url-connection-client,software.amazon.awssdk:aws-crt-client,software.amazon.awssdk:apache5-client	the SDK picks one per client type through SdkHttpService; the others are dead weight unless set explicitly

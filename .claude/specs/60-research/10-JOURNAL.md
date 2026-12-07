@@ -22,6 +22,38 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R079 assessed; the Partly verdicts; the replay's cycles (2026-12-07)
+
+**Setup.** An agent with the target's context judged R079's 22 new moves (read-only on the target). A second agent
+classified every Partly verdict so far (52 rows, 30 keys, plus 18 in keyless early reports: 48 entries) by what the
+expert disagreed with. Then R079 replayed from its checkpoint with the blocked moves' witness (D131).
+
+**Facts.**
+
+- R079: Agree 12, Partly 5, Disagree 5 (counted from the verdict lines). Agreement over runs: R001 1/6/13 → R016
+  13/6/1 → R079 12/5/5. Most agreed moves repeat filed findings; one finding grew by two packages written since.
+- The disagreements: constants-only objects and an 8-line private holder moved alone for the vendor term (3);
+  a vendor's package under a neutral name counted as core, so the crossing term pulled a planner out of the vendor's
+  module (1); a hand-written client folded into its service module (1). The Partly ones: tests the move must carry (3),
+  the team term pulling neutral code into its owners' vendor module (1), a move inside the sibling a better finding
+  covers (1).
+- D128 counted an API module's declaration as stale though the module used the client that API module re-exports:
+  fixed as D129.
+- Partly: 41 of 48 entries are closed by later changes; 7 open (5 problems), 4 of them a class leaving the classes of
+  its own package subtree that use it. The Partly share fell from 30–40 % (R001–R040) to 11 % (R079). In 98 of 185
+  assessed moves the vendor term paid ≥ 85 % of the delta: 36 Partly, 12 Disagree.
+- 22 judged moves showed "blocked by a cycle". The witness: in the agreed service moves, each service referred to its
+  own contract (`X^`), extracted after the move was judged and left behind. Replayed with its parts (D131), the moves
+  showed their real state: two fought by a term (+41, +125); the cycles left are real (a helper package not moved yet).
+- A look at the start with `--max-moves 0` had emptied R079's checkpoint: fixed (no moves, no save).
+
+**Conclusions.**
+
+- The vendor term on single-class tails is the main remaining source of disagreement; a package-subtree tie
+  (plan Q67) is the cheapest fix the data supports. Unchecked: its weight (300, a guess) and that no agreed move drops.
+- "Blocked" in the dropped table needs its witness to be read; without it the table misled the assessment into
+  suspecting a bug where the replay, not the model, was stale.
+
 ## S017: declared closures, expected against actual (2026-12-07)
 
 **Expected** (plan Q33): M / medium: a stub application's reach shrank by no move (R050).

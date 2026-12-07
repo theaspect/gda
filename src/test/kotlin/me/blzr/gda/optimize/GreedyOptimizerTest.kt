@@ -93,10 +93,10 @@ class GreedyOptimizerTest {
     }
 
     @Test
-    fun `names why a move is forbidden - a pin, or the cycle it would close`() {
+    fun `names why a move is forbidden - a pin, or the cycle it would close and the reference closing it`() {
         val layout = Layout(moduleCycle { acyclicAt("module") }, levelsOnly)
 
-        assertEquals("a cycle m1 → m2 → m1", layout.violation(Relocate.atom("C", "p1")))
+        assertEquals("a cycle m1 → m2 → m1 (B → C)", layout.violation(Relocate.atom("C", "p1")))
         assertEquals("a pinned class", layout.violation(Relocate.atom("A", "p2")))
         assertEquals(null, layout.violation(Relocate.atom("B", "p1")))
     }

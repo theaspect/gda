@@ -46,6 +46,19 @@ class DeclaredDependenciesTest {
     }
 
     @Test
+    fun `tells a declaration used through its api exports from a stale one`() {
+        // :app declares :api and :dead and uses neither; :api exports :facade, which exports :client, the one :app uses.
+        val declared = mapOf(
+            ":app" to mapOf(":api" to setOf("implementation"), ":dead" to setOf("implementation")),
+            ":api" to mapOf(":facade" to setOf("api"), ":other" to setOf("implementation")),
+            ":facade" to mapOf(":client" to setOf("api")),
+        )
+        val used = mapOf(":app" to mapOf(":client" to 3), ":api" to mapOf(":facade" to 1, ":other" to 1), ":facade" to mapOf(":client" to 1))
+        assertEquals(mapOf((":app" to ":api") to setOf(":facade", ":client")), DeclaredDependencies.reexported(declared, used))
+        assertEquals(setOf(":app" to ":api", ":app" to ":dead"), DeclaredDependencies.stale(declared, used), "stale() alone doesn't tell")
+    }
+
+    @Test
     fun `tells an unused import, and an inlined constant, apart from no import`() {
         // :app declares :lib and :consts; its bytecode uses neither, but a source file imports from both.
         File(dir, "app/src/main/kotlin/a").mkdirs()
