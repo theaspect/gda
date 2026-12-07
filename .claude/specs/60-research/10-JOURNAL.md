@@ -30,7 +30,9 @@ findings that emptied them, judged Agree before, withdrawn).
 **Facts.** All 40 moves judged before; Agree kept 31 of 77 (R089: 33, the two withdrawn findings' moves now pinned),
 Partly 9 of 39, Disagree dropped 32 of 32.
 
-**Conclusions.** The owner's design overrode two verdicts the agents agreed with: an agent judging from the code saw
+**Correction (the owner, same day).** The two moves are good: they isolate vendor code from the business logic; the owner's point was that the modules stay, each keeping a contract, not that the services stay. The pins are dropped; R089 remains the reference. What follows was the misreading.
+
+**Conclusions (withdrawn).** The owner's design overrode two verdicts the agents agreed with: an agent judging from the code saw
 an implementation in an API module; the owner meant the module as the system's API layer. A verdict is only as good
 as the intent it can read; the pin carries it now.
 
