@@ -114,6 +114,7 @@ Read from the target's git history, read-only, each run.
 | Key | Default | What and why |
 | --- | --- | --- |
 | `historyDays` | 90 | The window. 30 to 365 days barely changed the ranking of modules on one real build (journal H001); pick the period that reflects the current team. |
+| `historyUntil` | empty (now) | The window's end, an ISO date-time with its offset (`2026-12-07T11:00:00+07:00`): the run reads the same history after new commits, so two runs, or two builds of gda, compare exactly (D134). |
 | `historyMetric` | `commits` | How a file's change frequency is counted: `commits`, `churn` (lines added and removed: skewed by regenerated code) or `none` (D062, D063). |
 | `team.<name> = author,…` | none | A team and its people, by name or email, **every identity of each person**. Commits by anyone in no team (a manager, a bot) don't count (D064, D066). |
 | `coChangeMaxFiles` | 20 | Commits touching more files say nothing about coupling (renames, reformats, upgrades) and are skipped (D071). |

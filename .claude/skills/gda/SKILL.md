@@ -81,6 +81,9 @@ One run at a time, one change per run.
    `**Assessment** (agent with project context): <verdict>. <reasons>. Finding: F0NN.`
    It checks compile and build risks: inlined constants, Kotlin `internal`, test fixtures extending a moved class,
    `api(...)` re-exports. Then `gda analyze assessments <report>` records the verdicts, so the next run skips them.
+   Ask the agent to end with **a summary of its Disagree and Partly verdicts by kind**: what each move did, what the
+   model missed, which term drove it. Keep those summaries: they are phase 4's material, and the reason gda runs with
+   agents at all (the report proposes, the agents decide, and their disagreements improve the model).
    Count the verdicts yourself (the first word of each line) before reporting them.
 3. **Findings**: an Agree move or chain that is a self-contained pull request becomes `runs/findings/F0NN-<what>.md`:
    Summary, Team (commit counts per team), Status, Source, Why, Change, What follows, Checks. Problems met on the

@@ -153,6 +153,8 @@ object Assessments {
         replay: (Relocate) -> Double? = { null },
         /** Why a forbidden move is forbidden (Q19): a pin, a frozen module, or the cycle it would close. */
         why: (Relocate) -> String? = { null },
+        /** The terms against a move a term fights (R081: which one, without a rerun): `subtreeTie +600, team +200`. */
+        against: (Relocate) -> String? = { null },
     ): String = buildString {
         val dropped = known.values.filter { it.key !in current }
         if (dropped.isEmpty()) return ""
@@ -175,7 +177,7 @@ object Assessments {
                 delta.isNaN() -> "blocked by ${move.let(why) ?: "a constraint"}"
                 kotlin.math.abs(delta) < 0.5 -> "done already, or neutral (delta 0)"
                 delta < 0 -> "still wanted (delta ${"%.0f".format(Locale.ROOT, delta)}): past the move budget"
-                else -> "a term fights it (delta +${"%.0f".format(Locale.ROOT, delta)})"
+                else -> "a term fights it (delta +${"%.0f".format(Locale.ROOT, delta)}${move.let(against)?.let { ": $it" }.orEmpty()})"
             }
             appendLine("| ${entry.verdict} | `${entry.key}` | ${entry.run} | ${entry.finding} | $now | $reason |")
         }

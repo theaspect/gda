@@ -204,13 +204,22 @@ object Authors {
 }
 
 internal object Git {
+    /**
+     * The history window's end, when a run fixes it (`historyUntil`): the window is then the days before it, so the
+     * same configuration reads the same history after new commits (D134). Null: up to now.
+     */
+    @Volatile
+    var until: java.time.OffsetDateTime? = null
+
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 
     /** The path under its source root of a main source file, or null for anything else. */
     fun sourceKey(path: String): String? = SOURCE_ROOT.find(path)?.groupValues?.get(1)
 
     fun log(projectDir: File, days: Int, vararg options: String): String {
-        val command = listOf("git", "log", "--since=$days.days", "--no-merges") + options + listOf("--", "*.kt", "*.java", "*.groovy")
+        val end = until
+        val window = if (end == null) listOf("--since=$days.days") else listOf("--since=${end.minusDays(days.toLong())}", "--until=$end")
+        val command = listOf("git", "log") + window + listOf("--no-merges") + options + listOf("--", "*.kt", "*.java", "*.groovy")
         val process = ProcessBuilder(command).directory(projectDir).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         check(process.waitFor(2, TimeUnit.MINUTES)) { "git log took too long in $projectDir" }

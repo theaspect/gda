@@ -41,11 +41,17 @@ data class Libraries(
      * The libraries in [direct] that [provided] has in no version (D099): each a dependency to add to the build file,
      * however small its jar (R048: four missing libraries weighed less than a modularity gain at 0.05 a class).
      */
-    fun missingCount(direct: Collection<String>, provided: Set<String>): Int {
-        fun module(id: String) = id.removePrefix("module:").split(':').take(2).joinToString(":")
-        val have = provided.mapTo(HashSet(), ::module)
-        return direct.map(::module).toSet().count { it !in have }
-    }
+    fun missingCount(direct: Collection<String>, provided: Set<String>): Int = missingCountOf(direct, modulesOf(provided))
+
+    /** As [missingCount], against [have], the provided libraries as [moduleOf] names them (a caller's cache). */
+    fun missingCountOf(direct: Collection<String>, have: Set<String>): Int = direct.mapTo(HashSet(), ::moduleOf).count { it !in have }
+
+    fun modulesOf(provided: Set<String>): Set<String> = provided.mapTo(HashSet(), ::moduleOf)
+
+    private val modules = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** `module:g:a:v` → `g:a`, remembered: a step asked it hundreds of thousands of times (D133). */
+    fun moduleOf(id: String): String = modules.getOrPut(id) { id.removePrefix("module:").split(':').take(2).joinToString(":") }
 
     /** The processors [needed] that the group, if it is an existing one, doesn't declare. */
     fun missing(group: String, needed: Collection<String>): Int {

@@ -11,6 +11,21 @@ changing any of its files, and does two things:
 > **gda runs the analyzed project's build scripts** in a Gradle daemon, as any Gradle build does, and compiles its
 > projects. Only analyze projects you trust.
 
+**gda is meant to run with agents reviewing its findings.** A report is a ranked list of candidate moves scored by a
+cost model, not a list of decisions: the model sees bytecode, the build files and git history, and misses what only
+the sources and the team know (an inlined constant, a test fixture, a convention, a package that is a feature). After
+each run an agent with the target's context judges every new move *Agree*, *Partly* or *Disagree* from the sources,
+and only agreed moves become pull requests. Over this repository's runs, the agents' verdicts are what turned a
+model the experts disagreed with on 13 of its first 20 moves into one that no longer proposes 30 of the 31 moves they
+ever rejected (journal R001 → R082).
+
+**Please report your disagreements back.** Each *Disagree*, and each *Partly* whose reason is something the model
+lacked, is a piece of knowledge gda doesn't have yet. Ask the assessing agent to end with a summary of them by kind
+(what the move did, what the model missed, which cost term drove it), and send that summary, anonymized, as an issue
+or a pull request to gda ([the skill's phase 4](.claude/skills/gda/SKILL.md) writes it for you). That is how the
+model improves: this repository's [disagreements log](.claude/specs/60-research/20-DISAGREEMENTS.md) and
+[plan](.claude/specs/10-product/20-PLAN.md) come from exactly such summaries.
+
 ## How the work goes
 
 The optimizer's cost model is a hypothesis, tuned against expert judgment run by run. The

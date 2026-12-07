@@ -21,6 +21,22 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         .flatMap { listOf(edges[it].from.atom to it, edges[it].to.atom to it) }
         .groupBy({ it.first }, { it.second })
 
+    /**
+     * Atoms by number, each edge's ends as numbers, and each atom's chain in an array (D133): counting an edge read two
+     * maps per end, keyed by long class names, and that was the largest part of a step.
+     */
+    private val atomNames: Array<String> = atomGroup.keys.toTypedArray()
+    private val atomIndex: Map<String, Int> = atomNames.withIndex().associate { it.value to it.index }
+    private val edgeFrom = IntArray(edges.size) { atomIndex.getValue(edges[it].from.atom) }
+    private val edgeTo = IntArray(edges.size) { atomIndex.getValue(edges[it].to.atom) }
+    private val atomChains = arrayOfNulls<List<String>>(atomNames.size)
+
+    private fun atomChain(atom: Int): List<String> = atomChains[atom] ?: chain(atomGroup.getValue(atomNames[atom])).also { atomChains[atom] = it }
+
+    /** Per acyclic constraint level: the edges between each pair of groups there, kept as edges move (no scan per check). */
+    private val edgeArcs: Map<Int, HashMap<Pair<String, String>, Int>> =
+        problem.constraints.filterIsInstance<Constraint.AcyclicAt>().associate { it.level to HashMap() }
+
     private val size = mutableMapOf<String, Int>()
 
     /** External uses (tests) of each atom, by index into the problem's list. */
@@ -46,6 +62,19 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** The part of each arc's weight that comes from tests' uses: no runtime dependency for the applications' reach. */
     private val testArcWeight = HashMap<Triple<Int, String, String>, Long>()
+
+    /**
+     * The runtime arcs at the applications' level (weight above its tests' part), kept in step with [arcWeight]: every
+     * closure walks them, and rebuilding them from all arcs of all levels on each trial was most of a step's time.
+     */
+    private val runtimeNext = HashMap<String, HashSet<String>>()
+
+    private fun refreshRuntimeArc(key: Triple<Int, String, String>) {
+        if (key.first != problem.applications?.level) return
+        val changed = if (arcWeight.getOrDefault(key, 0L) > testArcWeight.getOrDefault(key, 0L)) runtimeNext.getOrPut(key.second) { HashSet() }.add(key.third)
+        else runtimeNext[key.second]?.let { arcs -> arcs.remove(key.third).also { if (arcs.isEmpty()) runtimeNext.remove(key.second) } } ?: false
+        if (changed) dirty += key.second
+    }
 
     /** The dependency term: the price of every distinct arc at every level that has one. */
     private fun dependencyCost() = arcLevels.sumOf { cost.dependency(it) * arcCount[it] }
@@ -145,6 +174,15 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Per group at the applications' level: the libraries its atoms need (transitively), with how many atoms (L2). */
     private val libraryNeed = HashMap<String, HashMap<String, Int>>()
 
+    /** The weighed libraries by number, and their bytes: [libraryBits] holds a group's needed libraries as bits. */
+    private val libraryIds: Map<String, Int> = problem.applications?.libraryBytes.orEmpty().keys.sorted().withIndex().associate { it.value to it.index }
+    private val libraryBytesById = LongArray(libraryIds.size).also { bytes ->
+        for ((lib, id) in libraryIds) bytes[id] = problem.applications!!.libraryBytes.getValue(lib)
+    }
+
+    /** Per group, the libraries [libraryNeed] counts above zero: a closure ORs them instead of merging name sets. */
+    private val libraryBits = HashMap<String, java.util.BitSet>()
+
     /** An atom's libraries that weigh something: its own and their dependencies, with bytes known. */
     private val atomLibraries = HashMap<String, Set<String>>()
 
@@ -159,8 +197,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (cost.libraryMB() == 0.0 || apps.libraryBytes.isEmpty()) return
         val needed = librariesOf(atom)
         if (needed.isEmpty()) return
-        val counts = libraryNeed.getOrPut(chain(atomGroup.getValue(atom))[apps.level - 1]) { HashMap() }
-        for (lib in needed) counts.merge(lib, sign) { a, b -> (a + b).takeIf { it != 0 } }
+        val group = chain(atomGroup.getValue(atom))[apps.level - 1]
+        val counts = libraryNeed.getOrPut(group) { HashMap() }
+        for (lib in needed) {
+            val now = counts.merge(lib, sign) { a, b -> (a + b).takeIf { it != 0 } }
+            val id = libraryIds[lib] ?: continue
+            if (now == null) libraryBits[group]?.clear(id) else if (now == sign && sign > 0) libraryBits.getOrPut(group) { java.util.BitSet(libraryIds.size) }.set(id)
+        }
     }
 
     private fun countBeans(atom: String, sign: Int) {
@@ -223,7 +266,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     fun staleSavings(): Map<Pair<String, String>?, Saving> {
         val declared = applications?.declaredArcs.orEmpty()
         if (declared.isEmpty()) return emptyMap()
-        val base = closuresByApp()
+        val base = closuresByApp(declared)
         if (base.isEmpty()) return emptyMap()
         fun saving(without: Set<Pair<String, String>>): Saving {
             val after = closuresByApp(declared - without)
@@ -237,23 +280,56 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return result
     }
 
-    /** [closures] per application, for the breakdown; [declared]: the stale declarations counted. */
-    private fun closuresByApp(declared: Set<Pair<String, String>> = applications?.declaredArcs.orEmpty()): Map<String, Reach> {
+    /**
+     * The closures of the layout at [reachVersion], with what each application reached ([seenCache]); [dirty]: the
+     * groups a trial changed since (their arcs out, size, libraries, beans, entry points). A trial then recomputes only
+     * the applications reaching a dirty group: most moves touch two modules few applications reach (D133).
+     */
+    private var reachVersion = -1L
+    private var reachCache: Map<String, Reach> = emptyMap()
+    private var seenCache: Map<String, Set<String>> = emptyMap()
+    private val dirty = HashSet<String>()
+    private var dirtyBase = -1L
+
+    /** The application-level group of [atom], marked as changed by the move under way. */
+    private fun markDirty(atom: String) {
+        val apps = applications ?: return
+        dirty += chain(atomGroup.getValue(atom))[apps.level - 1]
+    }
+
+    /** [closures] per application, for the breakdown; [declared]: the stale declarations counted (default: the problem's). */
+    private fun closuresByApp(declared: Set<Pair<String, String>>? = null): Map<String, Reach> {
         val apps = applications ?: return emptyMap()
         if (!closureWeighed()) return emptyMap()
+        if (declared != null) return computeClosures(declared, null).first
+        if (reachVersion == version) return reachCache
+        if (reachVersion >= 0 && dirtyBase == reachVersion) {
+            val stale = apps.groups.filterTo(HashSet()) { app -> seenCache[app]?.any { it in dirty } ?: true }
+            return reachCache + computeClosures(apps.declaredArcs, stale).first
+        }
+        val (reach, seen) = computeClosures(apps.declaredArcs, null)
+        reachCache = reach
+        seenCache = seen
+        reachVersion = version
+        return reach
+    }
+
+    /** Each application's reach and the groups it reached, for the applications in [only] (all when null). */
+    private fun computeClosures(declared: Set<Pair<String, String>>, only: Set<String>?): Pair<Map<String, Reach>, Map<String, Set<String>>> {
+        val apps = applications!!
         val counts = entryCounts ?: apps.entryPoints.filter { it in atomGroup }
             .groupingBy { chain(atomGroup.getValue(it))[apps.level - 1] }.eachCount().also { entryCounts = it }
-        val next = HashMap<String, MutableList<String>>()
-        // Runtime arcs only: an arc held by tests' uses alone puts nothing on an application's classpath.
-        for ((key, weight) in arcWeight) if (key.first == apps.level && weight > testArcWeight.getOrDefault(key, 0L)) next.getOrPut(key.second) { mutableListOf() } += key.third
+        // Runtime arcs only ([runtimeNext]): an arc held by tests' uses alone puts nothing on an application's classpath.
         // Stale declarations put their module on the classpath though no code needs it (Q86). A module a move empties
         // is deleted, its declarations with it: skipped by size, as a delta sees it before the group goes (R079 drifted).
         // A declaration used through its `api` exports holds while the code uses one of them (R079).
-        val held = apps.reexportArcs.filter { (arc, via) -> next[arc.first].orEmpty().any { it in via } }.keys
-        for ((from, to) in declared + held) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) next.getOrPut(from) { mutableListOf() } += to
+        val extra = HashMap<String, MutableList<String>>()
+        val held = apps.reexportArcs.filter { (arc, via) -> runtimeNext[arc.first].orEmpty().any { it in via } }.keys
+        for ((from, to) in declared + held) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) extra.getOrPut(from) { mutableListOf() } += to
         val result = HashMap<String, Reach>()
+        val reachedBy = HashMap<String, Set<String>>()
         for (app in apps.groups) {
-            if (app !in level) continue
+            if (app !in level || (only != null && app !in only)) continue
             var foreign = 0
             var dragged = 0L
             var reached = 0
@@ -264,24 +340,37 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val own = apps.own(app).filter { it in level }
             val seen = own.toHashSet()
             val queue = ArrayDeque(own)
-            val libs = HashSet<String>()
-            for (group in own) libraryNeed[group]?.let { libs += it.keys }
-            while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) {
+            val libs = java.util.BitSet(libraryIds.size)
+            for (group in own) libraryBits[group]?.let(libs::or)
+            val allowed = apps.consumerModules[app]
+            val consumer = app in apps.consumers || allowed != null
+            val appBeans = beanCount[app]
+            val appForbidden = forbiddenSum[app]
+            fun visit(to: String) {
+                if (!seen.add(to)) return
                 queue += to
                 foreign += counts[to] ?: 0
                 dragged += size.getOrDefault(to, 0)
-                beans += beanCount[app]?.get(to) ?: 0
-                libraryNeed[to]?.let { libs += it.keys }
+                beans += appBeans?.get(to) ?: 0
+                libraryBits[to]?.let(libs::or)
                 // Another repository's application is a consumer of what it may take (D087).
-                val allowed = apps.consumerModules[app]
-                if (app !in apps.consumers && allowed == null) continue
+                if (!consumer) return
                 if (to in apps.groups && (allowed == null || to !in allowed)) reached++
                 if (allowed != null && to !in allowed && to in originalGroups) outside += size.getOrDefault(to, 0)
-                forbidden += forbiddenSum[app]?.get(to) ?: 0
+                forbidden += appForbidden?.get(to) ?: 0
             }
-            result[app] = Reach(foreign, dragged, reached, outside, forbidden, beans, libs.sumOf { apps.libraryBytes[it] ?: 0L })
+            while (queue.isNotEmpty()) {
+                val from = queue.removeFirst()
+                runtimeNext[from]?.forEach(::visit)
+                extra[from]?.forEach(::visit)
+            }
+            var bytes = 0L
+            var bit = libs.nextSetBit(0)
+            while (bit >= 0) { bytes += libraryBytesById[bit]; bit = libs.nextSetBit(bit + 1) }
+            result[app] = Reach(foreign, dragged, reached, outside, forbidden, beans, bytes)
+            reachedBy[app] = seen
         }
-        return result
+        return result to reachedBy
     }
 
     /**
@@ -523,6 +612,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The missing closure size per group, cached until its set of libraries changes. */
     private val librarySize = HashMap<String, Long>()
 
+    /** Per group, the libraries it lacks in any version (D099), cached like [librarySize]: a fifth of a step otherwise. */
+    private val libraryMissing = HashMap<String, Int>()
+
+    /** Per group, what it provides as `g:a` names: fixed for a group's life. */
+    private val providedModules = HashMap<String, Set<String>>()
+
     /** The classpath of groups created by moves: what their first atoms' groups provided. */
     private val createdProvides = HashMap<String, Set<String>>()
 
@@ -545,7 +640,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 if ((old == 0) != (new == 0)) onChange()
             }
         }
-        count(libraryRefs, libraries.atomArtifacts[atom].orEmpty()) { librarySize.remove(group) }
+        count(libraryRefs, libraries.atomArtifacts[atom].orEmpty()) { librarySize.remove(group); libraryMissing.remove(group) }
         count(processorRefs, libraries.atomProcessors[atom].orEmpty()) {}
     }
 
@@ -555,7 +650,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (level[group] != libraries.level) return 0.0
         val size = librarySize.getOrPut(group) { libraries.missingSize(libraryRefs[group]?.keys.orEmpty(), provides(group)) }
         val direct = libraryRefs[group]?.keys.orEmpty()
-        val missing = if (cost.missingLibrary() == 0.0) 0 else libraries.missingCount(direct, provides(group))
+        val missing = if (cost.missingLibrary() == 0.0) 0 else libraryMissing.getOrPut(group) {
+            libraries.missingCountOf(direct, providedModules.getOrPut(group) { libraries.modulesOf(provides(group)) })
+        }
         return cost.library() * size + cost.processor() * libraries.missing(group, processorRefs[group]?.keys.orEmpty()) +
             cost.missingLibrary() * missing
     }
@@ -702,6 +799,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         repositoryCreated(created, move)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         val removed = removeEmptied(from.values.toSet())
+        version = ++versions
         return ScoredMove(move, move.nodes, move.level, from, to, created, removed, delta)
     }
 
@@ -942,17 +1040,21 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         validate(move)
         val from = move.nodes.associateWith { parentOf(it, move.level) }
         val totalBefore = total
+        val versionBefore = version
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
         provideCreated(created, move)
         repositoryCreated(created, move)
+        // A new group may change the global terms before anything moves into it: not the cached version.
+        if (created.isNotEmpty()) version = ++versions
         val delta = rehang(move.nodes.associateWith { to }, move.level)
         try {
             return inspect(delta)
         } finally {
-            rehang(from, move.level)
+            rehang(from, move.level, score = false)
             created.asReversed().forEach(::deleteGroup)
             total = totalBefore
+            version = versionBefore
         }
     }
 
@@ -968,17 +1070,44 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val id = generateSequence(1) { it + 1 }.map { "new-$it" }.first { it !in level }
             level[id] = targetLevel
             parent[id] = under
-            chains.clear()
+            clearChains()
             id to created + id
         }
     }
 
     /** Moves each node to its new parent in [placement]; returns the change in [total]. */
-    private fun rehang(placement: Map<String, String>, nodeLevel: Int): Double {
+    /**
+     * The layout's version, bumped by every change: [globalCost] is cached for the version it was computed on. A trial
+     * restores the version with the layout, so the next trial's "before" comes from the cache (the global terms walk
+     * every application's closure, and a trial used to compute them four times).
+     */
+    private var version = 0L
+    /** The last version handed out: a restored version is an old one, a change always takes a new one. */
+    private var versions = 0L
+    private var globalVersion = -1L
+    private var globalCached = 0.0
+
+    private fun globalCostCached(): Double {
+        if (globalVersion != version) {
+            globalCached = globalCost()
+            globalVersion = version
+        }
+        return globalCached
+    }
+
+    /**
+     * Moves [placement]'s nodes and returns the change in cost; with [score] false (a trial undoing itself, which
+     * restores the total and the version anyway) it only moves them.
+     */
+    private fun rehang(placement: Map<String, String>, nodeLevel: Int, score: Boolean = true): Double {
         val oldParents = placement.keys.map { parentOf(it, nodeLevel) }
         val affected = (oldParents + placement.values).flatMap(::chain).toSet()
-        val before = affected.sumOf(::contribution) + globalCost()
+        val before = if (score) affected.sumOf(::contribution) + globalCostCached() else 0.0
+        if (version == reachVersion) dirtyBase = version else dirtyBase = -1L
+        dirty.clear()
+        version = ++versions
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
+        moved.forEach(::markDirty)
         val misplacedBefore = moved.count(::isMisplaced)
         val foreignBefore = moved.count(::isForeignVendor)
         val repositoryBefore = moved.count(::isForeignRepository)
@@ -1006,15 +1135,17 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             addDegrees(node, nodeLevel, from, -1)
             if (nodeLevel == 0) {
                 atomGroup[node] = to
+                atomIndex[node]?.let { atomChains[it] = null }
             } else {
                 parent[node] = to
-                chains.clear()
+                clearChains()
             }
             chain(to).forEach { size.merge(it, atomCount, Int::plus) }
             addDegrees(node, nodeLevel, to, +1)
         }
         touched.forEach { count(it, +1) }
         touchedUses.forEach { countUse(it, +1) }
+        moved.forEach(::markDirty)
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
         foreignRepositoryAtoms += moved.count(::isForeignRepository) - repositoryBefore
@@ -1032,7 +1163,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
 
-        val delta = affected.sumOf(::contribution) + globalCost() - before
+        if (!score) return 0.0
+        val delta = affected.sumOf(::contribution) + globalCostCached() - before
         total += delta
         return delta
     }
@@ -1065,9 +1197,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         libraryRefs.remove(group)
         processorRefs.remove(group)
         librarySize.remove(group)
+        libraryMissing.remove(group)
+        providedModules.remove(group)
         createdProvides.remove(group)
         weightSum.remove(group)
-        chains.clear()
+        clearChains()
         level.remove(group)
         parent.remove(group)
         size.remove(group)
@@ -1076,6 +1210,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** The group, its parent, and so on up to the root: index i holds the ancestor at level `level + i`. */
+    /** Forgets every cached chain, the atoms' too: a group's parent changed, or a group came or went. */
+    private fun clearChains() {
+        chains.clear()
+        atomChains.fill(null)
+    }
+
     private fun chain(group: String): List<String> =
         chains.getOrPut(group) { generateSequence(group) { parent.getValue(it) }.toList() }
 
@@ -1124,14 +1264,20 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 val tests = testArcWeight.getOrDefault(key, 0L) + sign.toLong() * use.weight
                 if (tests == 0L) testArcWeight.remove(key) else testArcWeight[key] = tests
             }
+            refreshRuntimeArc(key)
         }
     }
 
     private fun count(index: Int, sign: Int) {
         val edge = edges[index]
-        val source = chain(atomGroup.getValue(edge.from.atom))
-        val target = chain(atomGroup.getValue(edge.to.atom))
+        val source = atomChain(edgeFrom[index])
+        val target = atomChain(edgeTo[index])
         val lca = target.indices.first { source[it] == target[it] }
+        for ((arcLevel, arcs) in edgeArcs) {
+            val from = source[arcLevel - 1]
+            val to = target[arcLevel - 1]
+            if (from != to) arcs.merge(from to to, sign) { a, b -> (a + b).takeIf { it != 0 } }
+        }
         for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
         applications?.let { apps ->
             val from = source[apps.level - 1]
@@ -1160,6 +1306,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             if (new == 0L) arcWeight.remove(key) else arcWeight[key] = new
             if (old == 0L && new != 0L) arcCount[arcLevel]++
             if (old != 0L && new == 0L) arcCount[arcLevel]--
+            refreshRuntimeArc(key)
         }
         weightSum.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
         // The pairs are needed only for the joined size above level 1.
@@ -1220,9 +1367,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** A cycle among the groups at [arcLevel], as its path (`a, b, a`), or null when there is none. */
     private fun cycleAt(arcLevel: Int): List<String>? {
         val arcs = mutableMapOf<String, MutableSet<String>>()
-        for (edge in edges) {
-            val source = chain(atomGroup.getValue(edge.from.atom))[arcLevel - 1]
-            val target = chain(atomGroup.getValue(edge.to.atom))[arcLevel - 1]
+        val kept = edgeArcs[arcLevel]
+        if (kept != null) for ((from, to) in kept.keys) arcs.getOrPut(from) { mutableSetOf() } += to
+        else for (index in edges.indices) {
+            val source = atomChain(edgeFrom[index])[arcLevel - 1]
+            val target = atomChain(edgeTo[index])[arcLevel - 1]
             if (source != target) arcs.getOrPut(source) { mutableSetOf() } += target
         }
         val done = HashSet<String>()

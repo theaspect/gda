@@ -301,10 +301,12 @@ object StructureAdapter {
             read.annotations.filterValues { names -> names.any { it in BEAN_ANNOTATIONS || it in STEREOTYPES } }.keys.mapNotNull { resolve(it, project) }
         }.toSet()
         val implementations = HashMap<String, MutableSet<String>>()
+        val supertypes = HashSet<Pair<String, String>>()
         for ((project, read) in bytecode) for (reference in read.references) {
             if (reference.kind != ReferenceKind.INHERIT) continue
             val implementation = resolve(reference.fromClass, project) ?: continue
             val contract = resolve(reference.toClass, project) ?: continue
+            supertypes += implementation to contract
             if (implementation in beanAtoms && implementation != contract && contract in atoms) implementations.getOrPut(contract) { HashSet() } += implementation
         }
         val soleImplementation = implementations.filterValues { it.size == 1 }.mapValues { it.value.single() }
@@ -558,7 +560,7 @@ object StructureAdapter {
                     scopeText = parts.keys.mapNotNull { cls -> splitScopes[cls]?.let { s -> cls to "${s.callers} callers, ${s.testsToChange} test classes to change (${s.testsToSplit} touching both parts)" } }.toMap(),
                 )
             },
-            subtreeTies = subtreeTies(edges.map { it.from.atom to it.to.atom }, moduleLevel),
+            subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
     }
@@ -569,21 +571,24 @@ object StructureAdapter {
     private fun atomClass(atom: String) = atom.substringBefore('#').removeSuffix("^")
 
     /**
-     * The package-subtree ties among [references] (from, to atoms), Q67: `to`'s package is `from`'s or one above it.
-     * Parts of one class aside; each pair once, ordered. Null when there are none.
+     * The package ties among [references] (from, to atoms, weight), Q67: two classes of one package, one referring to
+     * the other. Not a subtype's reference to its supertype (a framework's base class, R081), not the parts of one
+     * class; one pair per class pair, the parts referring most (R081: a class split in two counted each use twice).
+     * Null when there are none.
      */
-    fun subtreeTies(references: Collection<Pair<String, String>>, level: Int): me.blzr.gda.optimize.SubtreeTies? {
-        val pairs = HashSet<Pair<String, String>>()
-        for ((from, to) in references) {
+    fun subtreeTies(references: Collection<Triple<String, String, Int>>, supertypes: Set<Pair<String, String>>, level: Int): me.blzr.gda.optimize.SubtreeTies? {
+        val best = HashMap<Pair<String, String>, Pair<Pair<String, String>, Int>>()
+        for ((from, to, weight) in references) {
             val a = atomClass(from)
             val b = atomClass(to)
-            if (a == b) continue
-            val pa = a.substringBeforeLast('.', "")
-            val pb = b.substringBeforeLast('.', "")
-            if (pb.isEmpty() || (pa != pb && !pa.startsWith("$pb."))) continue
-            pairs += if (from < to) from to to else to to from
+            if (a == b || (from to to) in supertypes) continue
+            if (a.substringBeforeLast('.', "") != b.substringBeforeLast('.', "")) continue
+            val classes = if (a < b) a to b else b to a
+            val atoms = if (from < to) from to to else to to from
+            val known = best[classes]
+            if (known == null || weight > known.second) best[classes] = atoms to weight
         }
-        return if (pairs.isEmpty()) null else me.blzr.gda.optimize.SubtreeTies(level, pairs)
+        return if (best.isEmpty()) null else me.blzr.gda.optimize.SubtreeTies(level, best.values.mapTo(HashSet()) { it.first })
     }
 
     /** The prefix of a planned consumer's module id (D065). */

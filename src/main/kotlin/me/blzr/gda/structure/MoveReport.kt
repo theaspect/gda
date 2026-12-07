@@ -144,6 +144,14 @@ object MoveReport {
                     }.getOrNull()
                 },
                 why = { replayed -> runCatching { layout.violation(Assessments.whole(replayed, problem.atoms.keys) { layout.ancestorOf(it, moduleLevel) }) }.getOrNull() },
+                against = { replayed ->
+                    runCatching {
+                        val whole = Assessments.whole(replayed, problem.atoms.keys) { layout.ancestorOf(it, moduleLevel) }
+                        val move = if (layout.allows(replayed)) replayed else whole
+                        layout.breakdownDelta(move).filter { (term, value) -> ' ' !in term && value > 0 }.entries
+                            .sortedByDescending { it.value }.take(2).joinToString { "${it.key} +${"%.0f".format(java.util.Locale.ROOT, it.value)}" }.ifEmpty { null }
+                    }.getOrNull()
+                },
             ),
         )
         append(breakdownSection(breakdownBefore, layout.breakdown()))

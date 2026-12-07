@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Update the docs as you go; say that gda is meant to run with agents reviewing its findings, and ask users to summarize and report back their disagreements and partial agreements | yes (the owner) | README's two paragraphs; the skill's assessment step; 20-DISAGREEMENTS rows 25–29 |
+| — | Number atoms and groups (indexes) if it speeds the search up | yes, if it speeds up (the owner) | D133 amended; D134 |
+| — | The runs slowed down: cache, parallelize, precompute or index something; statistics up the tree; a Bloom filter for classes and methods, if it applies | yes (the owner's direction) | D133: R081 in 15 minutes instead of 30, the same moves |
 | — | Take the package-subtree tie next (plan Q67), if no question is open | yes (the owner) | D132; R081 |
 | — | Alternative implementations of the same logic: YAML and JSON parsers, two LLM libraries, HTTP clients; find them, maybe from Maven's descriptions or the library itself | the owner's idea | Q87, Q88; plan Q75; D130 |
 | Q88 | Alternative implementations: a report section first (who uses which, the MB each adds, the migration's size), a cost term only after a run shows it right? | yes | D130 |
