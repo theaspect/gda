@@ -31,6 +31,7 @@ class LibraryDensityTest {
         assertEquals(2.6667, poi.effectiveUsers, 1e-3)
         assertEquals(false, poi.replaceable())
         val section = LibraryDensity.section(uses.values.toList())
-        assertTrue("| `g:big` | 9.0 | 1 class, 1 method in :app | `Digest.sha` | 2 | 9.0 |" in section, section)
+        assertTrue("| `g:big` | 9.0 | 1 class, 1 method in :app | `Digest.sha` | 2 | 9.0 | replace those members" in section, section)
+        assertTrue("kept anyway: `g:poi`" in LibraryDensity.section(uses.values.toList(), keptBy = { if (it == "g:big") "g:poi" else null }))
     }
 }
