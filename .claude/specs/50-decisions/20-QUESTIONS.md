@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q91 | The production distribution of sizes (records per client, report sizes) for preload against on-demand loading: from the dashboards (their connector fails to connect now), a read-only query on a replica, or figures from the owner? | open | plan Q99 |
+| — | Find where much data is loaded and must run in batches (report processing, a record tree); the preload against on-demand trade-off | the owner's idea | plan Q97–Q99; Q91 |
 | — | The target plans to replace the per-spec migrations with data separated by a generated client id (a large speed-up expected) | the owner, for context | plan Q81 |
 | — | Run all the target's tests and profile its code for hot spots | the owner: into the TODO | plan TODO |
 | — | A price for emptying a module the owner keeps? | don't know: evaluate first | plan Q96 |
