@@ -8,7 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| Q90 | Is the second vendor API module (created in July next to the first, which the sibling takes) meant for the sibling too? Then a finding folding it into its vendor module undoes that, and it needs a consumer or a pin | open | — |
+| Q90 | Is the second vendor API module (created in July next to the first, which the sibling takes) meant for the sibling too? Then a finding folding it into its vendor module undoes that, and it needs a consumer or a pin | a third core-system API module, like the others, still young: sync, projects and operations will follow; the first vendor refers to it, or will | two findings withdrawn (fold the module; move the first API module's service out); the API packages pinned from R090; `vendor.allow` already lets the first vendor depend on the second |
 | — | Scan the target's history as agreed (six months), skip the module-structure umbrella (it's current) | the owner | plan Q78–Q93; Q90 |
 | — | Do 1–4 (labels from content, calibrate the package tie, tests a move carries, team isn't vendor); measure 5 (numbering) for facts; Q89 yes, in order, facts into the findings | yes (the owner) | D135, D136, D137; R083–R084; the numbering measured (journal); F045, F046, F002/F042 verified in worktrees |
 | Q89 | Verify in worktrees the findings the agents call ready: F045, F046, F002 with F042? | yes, in order; record the facts in the findings | the findings' *Measured* sections |
