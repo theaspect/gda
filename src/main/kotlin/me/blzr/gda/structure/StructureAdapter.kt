@@ -392,7 +392,9 @@ object StructureAdapter {
         val annotated = if (pinAnnotations.isEmpty()) emptyList() else bytecode.flatMap { (project, read) ->
             read.annotations.filterValues { names -> names.any { it in pinAnnotations } }.keys.mapNotNull { resolve(it, project) }
         }.filter { it in atoms }
-        val pinnedAtoms = pinned.flatMap { atomsByClass[it].orEmpty() }.toSet() + neededByFrozen + entryPinned + unplaceable + annotated
+        // `a.b.*` pins a package and the packages under it (R085: a package its owner keeps general on purpose).
+        val pinnedAtoms = pinned.flatMap { p -> if (p.endsWith(".*")) atomsByClass.filterKeys { matches(it, p) }.values.flatten() else atomsByClass[p].orEmpty() }.toSet() +
+            neededByFrozen + entryPinned + unplaceable + annotated
         // A pinned class's parts stay with it.
         val allPinned = pinnedAtoms + pinnedAtoms.flatMap { splitParts[it].orEmpty() }
         val constraints = buildList {
