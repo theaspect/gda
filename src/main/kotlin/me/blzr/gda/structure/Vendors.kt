@@ -38,19 +38,27 @@ data class Vendors(
      *   package counted as core pulled a planner out of the vendor's module).
      * - A class one vendor's name labels that refers to at least two classes of another vendor it may not depend on is
      *   a bridge, the core's: it works across vendors (DISAGREEMENTS #9, set by hand until now).
+     * Amended (R086's review, 11 of 29 right): references to the class's own subtypes don't count (a base class's
+     * factory); a subclass of a core base other classes extend too stays as named (a registry's members: customer
+     * configurations); a bridge needs at least three classes of the other vendor, or a third of its own vendor's (one
+     * helper touching another vendor's fields is a leak to report, not a bridge). [supertypes]: atom → its supertypes.
      * Returns the atoms whose label changed, with the new label.
      */
     fun fromContent(
         byName: Map<String, Set<String>>,
         references: Map<String, Set<String>>,
         overridden: (String) -> Boolean,
+        supertypes: Map<String, Set<String>> = emptyMap(),
         min: Int = 3,
     ): Map<String, Set<String>> {
+        fun cls(atom: String) = atom.substringBefore('#').removeSuffix("^")
+        val subtypes = supertypes.flatMap { (sub, sups) -> sups.map { cls(it) to cls(sub) } }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
         val changed = HashMap<String, Set<String>>()
         for ((atom, targets) in references) {
             if (atom.endsWith("^") || overridden(atom)) continue
-            val own = atom.substringBefore('#')
-            val others = targets.filter { it.substringBefore('#').removeSuffix("^") != own }.map { it.substringBefore('#').removeSuffix("^") }.toSet()
+            val own = cls(atom)
+            val mySubtypes = subtypes[own].orEmpty()
+            val others = targets.map(::cls).filter { it != own && it !in mySubtypes }.toSet()
             if (others.isEmpty()) continue
             val perVendor = others.mapNotNull { t -> byName[t]?.singleOrNull()?.let { it to t } }.groupBy({ it.first }, { it.second })
                 .mapValues { it.value.toSet().size }
@@ -58,10 +66,15 @@ data class Vendors(
             if (mine.isEmpty()) {
                 val vendor = perVendor.keys.singleOrNull() ?: continue
                 val count = perVendor.getValue(vendor)
-                if (count >= min && count * 3 >= others.size) changed[atom] = setOf(vendor)
+                // A member of a family: a core base several classes extend (D135 amended).
+                val family = supertypes[atom].orEmpty().map(::cls).any { base -> byName[base].isNullOrEmpty() && subtypes[base].orEmpty().size >= 3 }
+                if (!family && count >= min && count * 3 >= others.size) changed[atom] = setOf(vendor)
             } else if (mine.size == 1) {
                 val vendor = mine.single()
-                val crossed = perVendor.filter { (other, count) -> other != vendor && count >= 2 && (vendor to other) !in allowed }
+                val ownCount = perVendor[vendor] ?: 0
+                val crossed = perVendor.filter { (other, count) ->
+                    other != vendor && (vendor to other) !in allowed && count >= 2 && (count >= min || count * 3 >= ownCount)
+                }
                 if (crossed.isNotEmpty()) changed[atom] = emptySet()
             }
         }

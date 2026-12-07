@@ -20,10 +20,17 @@ class MoveTestsTest {
         )
         val tests = MoveTests(refs, mapOf(":lib" to setOf("l.ServiceFake")))
         assertEquals(
-            "Tests (Q4): 1 own test class move with them (`ServiceSpec`); 2 other test classes use them: :app 1, :lib 1 " +
+            "Tests (Q4): 1 own test class moves with them (`ServiceSpec`); 2 other test classes use them: :app 1, :lib 1 " +
                 "(each module's tests need :core); test fixtures use them: `ServiceFake` (:lib): the fixtures' module must see :core, or the fixtures move too.",
             tests.line(listOf("a.Service", "a.Service^"), ":core"),
         )
         assertEquals(null, tests.line(listOf("a.Unused"), ":core"))
+        // A spec whose call sits in its file's facade (`XSpecKt`) is still the class's own test.
+        val facade = MoveTests(mapOf(":app" to listOf(
+            SplitScope.TestReference("a.EngineSpec", "a.Other", "x"), SplitScope.TestReference("a.EngineSpecKt", "a.Engine", "<init>"),
+        )), emptyMap())
+        assertEquals("Tests (Q4): 1 own test class moves with them (`EngineSpec`).", facade.line(listOf("a.Engine"), ":core"))
+        // Moving into :app, its own tests there need nothing.
+        assertEquals(true, tests.line(listOf("a.Service"), ":app")!!.contains("1 other test class uses them: :lib 1 (each module's tests need :app)"))
     }
 }
