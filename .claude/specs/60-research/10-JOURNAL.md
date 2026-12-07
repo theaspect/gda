@@ -22,6 +22,39 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R085–R086 and a verified finding: team isn't vendor, labels from content (2026-12-07)
+
+**Setup.** R085: R082-check (tie 300, window fixed) on the build with D136 (a misplaced class's commits all foreign)
+and D137 (each move's Tests line; test fixtures read, so the read was taken again on sources moved since). R086: R085
+plus `vendor.fromContent` (D135). An agent judged R085's 6 new moves and reviewed R086's 29 relabelled classes. An
+agent applied a finding (a payload moved to its one user module, a dead model deleted) in a worktree, built, tested
+and measured it.
+
+**Facts.**
+
+- R085: Disagree dropped 31 of 31 judged before, Agree kept 28 of 74; new moves Agree 4, Partly 1, Disagree 1. The
+  Partly moved an interface below the module defining its parameter's typealias (bytecode shows no typealias); the
+  Disagree moved a package its owner's specs keep general on purpose.
+- Tests lines on 29 moves; right on four of six judged, the counts inflated by spec file facades, one own test missed
+  for the same reason (folded since).
+- R086: 29 classes relabelled, the same 40 moves as R085. Review: 11 right, 17 wrong, 1 debatable. Wrong: 16 customer
+  configurations (a core registry's members) labelled with the one vendor they configure, and a vendor utility with
+  one helper touching another vendor's fields made a bridge. D135 amended.
+- The worktree check: builds, 2 074 → 2 073 tests (a deleted test), 0 failures; classes dragged onto applications
+  −15; the model's library credit (about −380) did not happen: every module declares that library through a
+  convention plugin. The first after-measurement saw nothing: the read cache was keyed by path only (D139, D140).
+- D138's journal: ten moves of R085 gave the same deltas with and without it; 106 and 128 s with, 124 and 113 s
+  without, while the worktree's tests ran: no difference measurable under that load.
+
+**Conclusions.**
+
+- D136 left no rejected move proposed; agreed moves kept fell (31 → 28) on sources that moved, so the two effects
+  aren't apart. Unchecked.
+- Labels from content need the class's family, not only its references: a registry's member is the core's whatever
+  it configures.
+- A finding verified in a worktree is the only measure of a library credit: the model counted a library leaving that
+  no move can remove.
+
 ## R082-check, R083–R084: the caches checked, the tie calibrated, numbering measured (2026-12-07)
 
 **Setup.** R082 with `historyUntil` at its start (D134) on the cached build: an identity check of D133. R083 and R084:

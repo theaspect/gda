@@ -36,3 +36,7 @@ themselves are in the private triage file. Newest kinds last. A contribution fro
 | 27 | Credited no savings to the move ending a module's last use of a client another module re-exports | A declaration used through `api` exports looked dead and held forever | Re-exported declarations hold while the use lasts (D129) | R079 → R080 |
 | 28 | Pulled a vendor's planner out of the vendor's module toward an all-vendor package under a neutral name | A vendor label read from names only | Open: labels from content (plan Q71) | — |
 | 29 | Moved a neutral class into its owners' vendor module on the team term alone | Ownership isn't vendor | Open (plan Q72) | — |
+| 30 | Moved an interface below the module defining its parameter's type | A Kotlin typealias leaves no reference in bytecode (twice: R036, R085) | Open: typealiases from Kotlin metadata (plan) | — |
+| 31 | Moved a package its owner keeps general on purpose into its only user application | A placement decision written in the owner's specs | A pin (configuration) | — |
+| 32 | Credited a library leaving applications when its users moved | Every module declares it through a convention plugin | Convention libraries weigh nothing (D140) | F045's worktree check |
+| 33 | Labelled a core registry's members with the vendor they configure | A class's family: a core base many classes extend | D135 amended | — |
