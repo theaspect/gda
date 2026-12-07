@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | The target plans to replace the per-spec migrations with data separated by a generated client id (a large speed-up expected) | the owner, for context | plan Q81 |
+| — | Run all the target's tests and profile its code for hot spots | the owner: into the TODO | plan TODO |
 | — | A price for emptying a module the owner keeps? | don't know: evaluate first | plan Q96 |
 | — | Q95 (library use density): try it; other languages (JS) into the TODO, not to do | the owner | D142 (the section); plan TODO |
 | — | Measure whether a library is needed at all: how densely it is used, concentration against spread over the code | the owner's idea | plan Q95 |

@@ -25,6 +25,9 @@ object LibraryDensity {
     ) {
         val mbPerMethod get() = bytes / 1e6 / methods.coerceAtLeast(1)
 
+        /** Only types are named (annotations, catch clauses, signatures), no member called: a compile-time need at most. */
+        val typesOnly get() = members.all { it.endsWith(".") }
+
         /** Concentrated (one or two effective users) through a few members, and heavy enough to matter. */
         fun replaceable(minBytes: Long = 1_000_000, maxMembers: Int = 5) = effectiveUsers <= 2.0 && members.size <= maxMembers && bytes >= minBytes
     }
@@ -57,7 +60,12 @@ object LibraryDensity {
     private fun mb(bytes: Long) = "%.1f".format(java.util.Locale.ROOT, bytes / 1e6)
     private fun num(x: Double) = "%.1f".format(java.util.Locale.ROOT, x)
 
-    fun section(uses: List<Use>, limit: Int = 25): String = buildString {
+    /**
+     * [keptBy]: another library the code uses that needs this one too (its bytecode names it, or it depends on it): the
+     * library then stays whatever the code does (R091: a native runtime the SDK's client loads, its code calling only
+     * its logger). Asked for the candidates only.
+     */
+    fun section(uses: List<Use>, keptBy: (String) -> String? = { null }, limit: Int = 25): String = buildString {
         val weighed = uses.filter { it.bytes > 0 }
         if (weighed.isEmpty()) return ""
         appendLine("## Library use density")
@@ -73,11 +81,17 @@ object LibraryDensity {
         if (replace.isNotEmpty()) {
             appendLine("*Candidates to replace* (one or two effective users, five library members or fewer, 1 MB or more):")
             appendLine()
-            appendLine("| Library | Jar (MB) | Users | Library members called | Calls | MB per method |")
-            appendLine("| --- | ---: | --- | --- | ---: | ---: |")
+            appendLine("| Library | Jar (MB) | Users | Library members called | Calls | MB per method | Verdict |")
+            appendLine("| --- | ---: | --- | --- | ---: | ---: | --- |")
             for (u in replace) {
+                val kept = keptBy(u.library)
+                val verdict = when {
+                    kept != null -> "kept anyway: `$kept`, which the code uses, needs it"
+                    u.typesOnly -> "types only (annotations, catch clauses): `compileOnly`, or drop with those references"
+                    else -> "replace those members by their implementation, or isolate the user"
+                }
                 appendLine("| `${u.library}` | ${mb(u.bytes)} | ${u.classes} class${if (u.classes == 1) "" else "es"}, ${u.methods} method${if (u.methods == 1) "" else "s"} in ${u.modules.joinToString()} | " +
-                    u.members.joinToString { "`$it`" } + " | ${u.callSites} | ${num(u.mbPerMethod)} |")
+                    u.members.joinToString { "`$it`" } + " | ${u.callSites} | ${num(u.mbPerMethod)} | $verdict |")
             }
             appendLine()
         }

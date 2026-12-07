@@ -357,7 +357,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val librarySection = me.blzr.gda.structure.LibraryWeight.section(weight, me.blzr.gda.structure.LibraryWeight.slims(weight, read.bytecode, read.libraries.classArtifact))
             // How densely each library is used against its weight (Q95): one method calling a heavy library is a replacement.
             val densitySection = me.blzr.gda.structure.LibraryDensity.let { d ->
-                d.section(d.uses(read.bytecode, read.libraries.classArtifact, weight.files.mapValues { me.blzr.gda.structure.LibraryWeight.extracted(it.value) }))
+                val uses = d.uses(read.bytecode, read.libraries.classArtifact, weight.files.mapValues { me.blzr.gda.structure.LibraryWeight.extracted(it.value) })
+                val used = uses.map { it.library }.toSet()
+                val parents = read.libraries.dependsOn.flatMap { (lib, deps) -> deps.map { me.blzr.gda.structure.LibraryWeight.key(it) to me.blzr.gda.structure.LibraryWeight.key(lib) } }
+                    .groupBy({ it.first }, { it.second })
+                d.section(uses, keptBy = { lib ->
+                    parents[lib].orEmpty().firstOrNull { it in used && it != lib }
+                        ?: me.blzr.gda.structure.LibraryWeight.referredBy(lib, used - lib, weight.files)
+                })
             }
             // Alternative implementations side by side (Q75): the catalogue's conflicts, and candidates from the jars.
             val alternativesSection = me.blzr.gda.structure.Alternatives.let { alt ->
