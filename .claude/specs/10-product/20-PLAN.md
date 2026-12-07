@@ -71,6 +71,46 @@ target (CLAUDE.md, Safety).
 | S1 Table ownership (sources) | Each table's entity module and the modules reaching it | M / high | S / high: 26 of 80 tables reached from more than one module (R031) | D084 |
 | A2 Dropped recommendations | Judged moves a run no longer makes: kept/dropped counts by verdict | S / high: a weight that drops agreed moves is miscalibrated | S / high: R021 dropped 7 of 13 agreed moves (three findings) and kept its one disagreed move: points at the co-change weight | D072, S003 |
 
+## TODO: what the model can't predict
+
+What the cost model can't see or foresee, found by the assessing agents and the worktree checks; each needs a new input, an
+agent's reading, or a check in a worktree. Open items first; an item is done when a run or a check confirms the remedy.
+
+- [ ] **A method that belongs elsewhere.** The model moves whole classes (or parts of a split class), never one method
+  into another module. A vendor's update method split out of a shared service removed 210 MB from four applications
+  (worktree check, R079's assessment); no run proposed it. Remedy: a move-method move in the search (Q35; the report
+  section lists candidates only).
+- [ ] **Typealiases.** A Kotlin typealias leaves no bytecode reference, so a move below the module defining it doesn't
+  compile (R036, R085). Remedy: read them from Kotlin metadata (Q76).
+- [ ] **Grails and Groovy views.** `grails-app/` code and GSP imports are invisible: a library two Grails applications
+  import looked unused (F046's check), a GSP importing an enum by name was missed (R085). Remedy: read them (Q77).
+- [ ] **The owner's documented intent.** A package the owner's specs keep general on purpose was moved to its only user
+  (R085). Remedy: a pin (configuration); an agent reads the target's specs.
+- [ ] **A declaration's real weight.** Library megabytes follow code use; a declaration that is used (not stale) can
+  still carry far more than the code needs (a web-service client bringing 46 libraries, about 53 MB per application),
+  and the model priced only the stale part (7.5 MB predicted, 24 MB and 210 MB measured). Remedy: price each declared
+  module's libraries against what its users reach; verify in a worktree.
+- [ ] **Removing a library changes versions elsewhere.** Dropping a declaration can downgrade the library for other
+  applications that also get an older version transitively (F046's check). Remedy: compare the resolved versions
+  before and after a library move; flag a downgrade.
+- [ ] **Work in flight.** A package days old, its ticket still landing, was moved (R079): right, but to file later.
+  Remedy: mark recent churn or an open ticket (Q74).
+- [ ] **Runtime behaviour.** A verified finding builds and passes the tests; code the tests don't reach (a call to a
+  live service, a controller no spec creates) is checked by compilation only (F002's check). Remedy: start the
+  applications in the worktree when the owner can spare them.
+- [ ] **A test that needs the network.** A test fetching a real token failed on the unchanged base and passed alone
+  (F042's check): a verification can't tell such a failure from a regression without a rerun on the base. Remedy:
+  always run the base's tests first and rerun a failure there (docs/VERIFYING-A-FINDING).
+- [ ] **The customer axis.** Customer configurations configure one vendor each but belong to a core registry; labels
+  from content gave them the vendor (R086). Remedy: D135 amended (a family keeps its label); a customer axis as an input
+  if more builds have one.
+- [ ] **Kotlin `internal` across a new bound.** Seen in tests (a spec using an `internal` member, R079); bytecode makes
+  `internal` public. Remedy: read visibility per member from the sources (Q4's remainder).
+- [x] **A library every module declares.** Credited as leaving when its users moved (F045's check). Done: D140.
+- [x] **A declaration used through re-exports.** Counted as stale and fixed (R079). Done: D129.
+- [x] **Ownership taken for vendor.** A neutral class moved into its editors' vendor module (R079). Done: D136.
+- [x] **A stale read after a change.** A worktree's after-measurement saw nothing (F045's check). Done: D139.
+
 ## Next: signals
 
 ### From git (cheap: the history is read already)
