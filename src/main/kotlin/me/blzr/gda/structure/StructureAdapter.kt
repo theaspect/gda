@@ -172,7 +172,8 @@ object StructureAdapter {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
         val known = bytecode.values.flatMap { it.classes }.toSet()
-        require(pinned.all { it in known }) { "Pinned classes not found: ${pinned - known}" }
+        val missing = pinned.filter { p -> if (p.endsWith(".*")) known.none { matches(it, p) } else p !in known }
+        require(missing.isEmpty()) { "Pinned classes not found: $missing" }
 
         val atoms = linkedMapOf<String, String>()
         val groups = mutableListOf<Group>()
