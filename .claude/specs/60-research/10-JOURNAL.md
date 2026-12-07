@@ -22,6 +22,28 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R082-check, R083–R084: the caches checked, the tie calibrated, numbering measured (2026-12-07)
+
+**Setup.** R082 with `historyUntil` at its start (D134) on the cached build: an identity check of D133. R083 and R084:
+the same with `subtreeTieWeight` 150 and 600 (300 in R082). A ten-move profile of the current build (JDK flight
+recorder) to measure what numbering atoms and groups could still save.
+
+**Facts.**
+
+- R082-check: the same 40 moves and costs as R082 to the last digit; 8 min 28 s, 9.7 s a step (R081: 41 s).
+- Triage (Agree kept / Partly kept / Disagree dropped, of 74 / 38 / 31 judged): 150: 32 / 7 / 30; 300: 31 / 8 / 30;
+  600: 25 / 9 / 31, and 7 new moves.
+- The profile: edge counting is 51 % of the search; hash-map lookups and string comparisons inside it 37 %; the
+  closures 21 %. A tweak skipping runtime-arc refreshes measured 121–128 s for ten moves against 110 s for the
+  build without it: within the machine's run-to-run spread (the same build gave 99.5 s and 110 s at different times).
+
+**Conclusions.**
+
+- 150–300 is a plateau; 600 overshoots (six agreed moves lost). Unchecked: the seven new moves at 600.
+- Numbering everything could save at most the 37 % the maps take: 1.6× at the very best, 1.2–1.4× realistically,
+  for a large change (L). Not worth it at 10 s a step; a gain under the ±10 % spread can't be measured without
+  repeated runs.
+
 ## S018: the package tie, expected against actual (2026-12-07)
 
 **Expected** (plan Q67, from the Partly analysis): S / high: 4 of the 7 open Partly entries fixed.

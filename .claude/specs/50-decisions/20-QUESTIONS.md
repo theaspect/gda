@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Do 1–4 (labels from content, calibrate the package tie, tests a move carries, team isn't vendor); measure 5 (numbering) for facts; Q89 yes, in order, facts into the findings | yes (the owner) | D135, D136, D137; R083–R084; the numbering measured (journal); F045, F046, F002/F042 verified in worktrees |
+| Q89 | Verify in worktrees the findings the agents call ready: F045, F046, F002 with F042? | yes, in order; record the facts in the findings | the findings' *Measured* sections |
 | — | Update the docs as you go; say that gda is meant to run with agents reviewing its findings, and ask users to summarize and report back their disagreements and partial agreements | yes (the owner) | README's two paragraphs; the skill's assessment step; 20-DISAGREEMENTS rows 25–29 |
 | — | Number atoms and groups (indexes) if it speeds the search up | yes, if it speeds up (the owner) | D133 amended; D134 |
 | — | The runs slowed down: cache, parallelize, precompute or index something; statistics up the tree; a Bloom filter for classes and methods, if it applies | yes (the owner's direction) | D133: R081 in 15 minutes instead of 30, the same moves |

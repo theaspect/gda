@@ -113,6 +113,7 @@ data class RunConfig(
         vendors.keywords.forEach { (name, words) -> add("vendor.$name = ${words.joinToString(",")}") }
         if (vendors.allowed.isNotEmpty()) add("vendor.allow = ${vendors.allowed.joinToString(",") { "${it.first}>${it.second}" }}")
         vendors.overrides.forEach { (cls, names) -> add("vendor.class.$cls = ${names.joinToString(",").ifEmpty { "core" }}") }
+        if (vendors.fromContent) add("vendor.fromContent = true")
         add("entry.annotations = ${entry.annotations.sorted().joinToString(",")}")
         add("entry.supertypes = ${entry.supertypes.sorted().joinToString(",")}")
         add("entry.classes = ${entry.classes.sorted().joinToString(",")}")
@@ -194,10 +195,10 @@ data class RunConfig(
             "processorWeight",
         ).map { "cost.$it" }
 
-        /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`. */
+        /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`, `vendor.fromContent`. */
         private fun vendorsOf(properties: Properties): Vendors {
             val keys = properties.stringPropertyNames().filter { it.startsWith("vendor.") }
-            val keywords = keys.filter { it != "vendor.allow" && !it.startsWith("vendor.class.") }
+            val keywords = keys.filter { it != "vendor.allow" && it != "vendor.fromContent" && !it.startsWith("vendor.class.") }
                 .associate { it.removePrefix("vendor.") to list(properties.getProperty(it)) }
             val allowed = list(properties.getProperty("vendor.allow")).map {
                 val (from, to) = it.split('>').map(String::trim)
@@ -206,7 +207,7 @@ data class RunConfig(
             val overrides = keys.filter { it.startsWith("vendor.class.") }.associate { key ->
                 key.removePrefix("vendor.class.") to list(properties.getProperty(key)).filter { it != "core" }.toSet()
             }
-            return Vendors(keywords.toSortedMap(), overrides, allowed)
+            return Vendors(keywords.toSortedMap(), overrides, allowed, properties.getProperty("vendor.fromContent")?.trim()?.toBooleanStrict() ?: false)
         }
 
         const val DEFAULT_TASK_PATTERN = """\b[A-Z][A-Z0-9]+-\d+\b"""

@@ -30,6 +30,7 @@ class RunConfigTest {
             keywords = sortedMapOf("vendora" to listOf("vendora", "maps"), "vendorb" to listOf("vendorb")),
             overrides = mapOf("com.example.Generic" to setOf("vendorb"), "com.example.Core" to emptySet()),
             allowed = setOf("vendora" to "vendorb"),
+            fromContent = true,
         ),
         entry = EntryPoints(annotations = setOf("x.Controller"), supertypes = setOf("x.Handler"), classes = setOf("x.Main")),
         pinEntryPoints = false,

@@ -94,6 +94,7 @@ other. Penalties, not bans (D047).
 | `vendor.<name> = keyword,…` | A vendor and the keywords that mark its classes and modules (in package or module names): `vendor.acme = acme,acmepay`. |
 | `vendor.allow = a>b` | Vendor `a` may depend on vendor `b` (a deliberate bridge). |
 | `vendor.class.<class> = <vendor>` or `core` | Override a class's label when its name misleads. |
+| `vendor.fromContent = true` | Correct labels by what classes refer to (D135): a neutrally named class referring to three or more classes of one vendor only, a third of what it refers to, takes that vendor; a class named after one vendor working on two or more classes of another it may not depend on is a bridge, the core's. The report's *Vendor labels from content* lists every change; `vendor.class` overrides win. |
 
 How a class gets its label: a package segment equal to a keyword or **starting with one** (`acmeactivity`, D090), a
 word of its name, or a name starting with one. A short keyword can over-match (a segment that merely starts with it):
@@ -248,7 +249,7 @@ A8 in the journal).
 | `rebuildWeight` | each change of a class × the test suites it reruns (D062) | depends on the history window: compare the term with the others in one report |
 | `teamWeight` | each commit to a module by a team other than its main one (D064) | 20: a class another team changed 10 times earns 200 by moving to its team's module |
 | `coChangeWeight` | each commit that changed two classes now in different modules (D071) | 2: at 10 it held back moves judged right (journal R021, R022) |
-| `subtreeTieWeight` | each class referring to a class of its own package or one above it, the two in different modules (D132, Q67) | 0; R081 tries 300 (a guess: one misplaced class) |
+| `subtreeTieWeight` | each pair of classes of one package, one referring to the other, in different modules (D132, Q67) | 150–300: on one build 150 and 300 kept the same rejected moves out and 31–32 of the agreed ones; 600 dropped 6 agreed moves (journal R083–R084) |
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |

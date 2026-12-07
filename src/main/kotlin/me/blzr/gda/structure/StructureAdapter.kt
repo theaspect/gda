@@ -30,6 +30,8 @@ data class Structure(
     val problem: Problem,
     val modules: List<String>,
     val references: Int,
+    /** Classes whose vendor label content set against their names (Q71, D135), with the label: for the report. */
+    val relabelled: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -375,12 +377,19 @@ object StructureAdapter {
         }
         // Vendor rules are the target's: another repository's classes and modules carry no labels (R043: the sibling has
         // no vendor modules, so its vendor classes were all misplaced and pushed into new modules).
+        val byName = atoms.keys.filter { atoms.getValue(it).substringBefore('/') !in repositoryOf }
+            // A contract part is the core's (R057: labelled with its class's vendor, it was misplaced in the core).
+            .associateWith { atom -> if (atom.endsWith("^")) emptySet() else partVendor[atom]?.let { setOf(it) } ?: vendors.ofClass(classOf(atom)) }
+            .filterValues { it.isNotEmpty() }
+        // Names corrected by what the classes refer to (Q71, D135), when the run asks for it.
+        val relabelled = if (vendors.isEmpty || !vendors.fromContent) emptyMap() else vendors.fromContent(
+            byName,
+            edges.groupBy({ it.from.atom }, { it.to.atom }).filterKeys { atoms[it]?.substringBefore('/') !in repositoryOf }.mapValues { it.value.toSet() },
+            overridden = { atom -> classOf(atom) in vendors.overrides || atom in partVendor },
+        )
         val labels = if (vendors.isEmpty) null else Labels(
             level = moduleLevel,
-            atomLabels = atoms.keys.filter { atoms.getValue(it).substringBefore('/') !in repositoryOf }
-                // A contract part is the core's (R057: labelled with its class's vendor, it was misplaced in the core).
-                .associateWith { atom -> if (atom.endsWith("^")) emptySet() else partVendor[atom]?.let { setOf(it) } ?: vendors.ofClass(classOf(atom)) }
-                .filterValues { it.isNotEmpty() },
+            atomLabels = (byName + relabelled).filterValues { it.isNotEmpty() },
             groupLabels = groups.filter { it.level == moduleLevel && it.id !in repositoryOf }.associate { it.id to vendors.ofModule(it.id) },
             allowed = vendors.allowed,
         )
@@ -562,7 +571,7 @@ object StructureAdapter {
             },
             subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
         )
-        return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight })
+        return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")

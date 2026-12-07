@@ -43,6 +43,8 @@ object MoveReport {
         modulePackages: Map<String, String> = emptyMap(),
         /** Segments in a module's own package by the project's convention (Q23); 0: inferred. */
         packageDepth: Int = 0,
+        /** The tests a move's classes take along or leave using them (Q4): a line per move, null when none. */
+        testsOf: (Collection<String>, String) -> String? = { _, _ -> null },
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -115,7 +117,8 @@ object MoveReport {
             val lookups = atoms.filter { StructureAdapter.classOf(it) in reflective }.sorted()
             val risk = (if (fixes == 0) emptyList() else listOf("", "Fixes: $fixes commits fixing the moved classes in the history window (D074): check them closely.")) +
                 (if (lookups.isEmpty()) emptyList() else listOf("", "Runtime lookups: ${lookups.joinToString()} look classes or beans up by name or type at runtime (D079): links the references don't show.")) +
-                churn(atoms, problem.changes)
+                churn(atoms, problem.changes) +
+                (testsOf(atoms, target(move))?.let { listOf("", it) } ?: emptyList())
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
             sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + splitLines + packageLines + alternatives)
         }

@@ -6,6 +6,7 @@
 //   failures:       { name: message }
 //   classesDirs:    [absolute path]   the main source set's class output directories; empty without a java plugin
 //   testClassesDirs: [absolute path]  the test source set's, likewise
+//   testFixturesClassesDirs: [absolute path]  the testFixtures source set's (java-test-fixtures), likewise
 //   artifacts:      { id: absolute path }   compileClasspath's external jars, only with -Pgda.artifacts=true
 //   processors:     ["group:name"]          declared kapt / annotationProcessor dependencies, likewise
 //   runtimeArtifacts: { id: absolute path } runtimeClasspath's external jars, for a deployable project, likewise (L1)
@@ -63,6 +64,7 @@ class GdaModelBuilder implements ToolingModelBuilder {
             failures: failures,
             classesDirs: classesDirsOf(project),
             testClassesDirs: classesDirsOf(project, 'test'),
+            testFixturesClassesDirs: classesDirsOf(project, 'testFixtures'),
             artifacts: wantArtifacts ? artifactsOf(project) : [:],
             processors: wantArtifacts ? processorsOf(project) : [],
             runtimeArtifacts: wantArtifacts && isDeployable(project) ? artifactsOf(project, 'runtimeClasspath') : [:],

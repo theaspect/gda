@@ -29,6 +29,8 @@ data class ProjectInfo(
     val deployable: Boolean = false,
     /** A deployable project's runtimeClasspath external jars by component id, when asked for (L1). */
     val runtimeArtifacts: Map<String, File> = emptyMap(),
+    /** The testFixtures source set's class output directories (java-test-fixtures), likewise (Q4). */
+    val testFixturesClassesDirs: List<File> = emptyList(),
 )
 
 /**

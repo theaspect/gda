@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 24
+    const val VERSION = 25
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -54,6 +54,8 @@ object StructureCache {
         val testReferences: Map<String, List<SplitScope.TestReference>> = emptyMap(),
         /** Per project: its test classes' call idioms into the target's classes (F5). */
         val testIdioms: Map<String, List<CallIdioms.Idioms>> = emptyMap(),
+        /** Per project: which of its test classes are test fixtures (`testFixtures`), shared with other projects' tests (Q4). */
+        val testFixtures: Map<String, Set<String>> = emptyMap(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {
@@ -78,6 +80,7 @@ object StructureCache {
         val testProjects = read.testProjects
         val testReferences = read.testReferences
         val testIdioms = read.testIdioms
+        val testFixtures = read.testFixtures
         file.parentFile.mkdirs()
         file.bufferedWriter().use { out ->
             out.appendLine("V\t$VERSION")
@@ -115,6 +118,7 @@ object StructureCache {
                 }
                 for (i in bytecode[path]?.idioms.orEmpty()) out.appendLine("CI\t$path\t${encode(i)}")
                 for (t in testReferences[path].orEmpty()) out.appendLine("T\t$path\t${t.testClass}\t${t.toClass}\t${t.toMember}\t${t.count}")
+                for (f in testFixtures[path].orEmpty()) out.appendLine("TF\t$path\t$f")
             }
             for ((library, size) in read.libraries.size) out.appendLine("L\t$library\t$size")
             for ((cls, library) in read.libraries.classArtifact) out.appendLine("X\t$cls\t$library")
@@ -148,6 +152,7 @@ object StructureCache {
         val runtimeArtifacts = mutableMapOf<String, MutableMap<String, File>>()
         val testUses = mutableMapOf<String, MutableMap<String, Int>>()
         val testReferences = mutableMapOf<String, MutableList<SplitScope.TestReference>>()
+        val testFixtures = mutableMapOf<String, MutableSet<String>>()
         val testIdioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
         val idioms = mutableMapOf<String, MutableList<CallIdioms.Idioms>>()
         val catalogue = mutableMapOf<String, MutableList<Catalogue.Read>>()
@@ -198,6 +203,7 @@ object StructureCache {
                     )
                     "CI" -> idioms.getOrPut(f[1]) { mutableListOf() } += decode(f)
                     "T" -> testReferences.getOrPut(f[1]) { mutableListOf() } += SplitScope.TestReference(f[2], f[3], f[4], f[5].toInt())
+                    "TF" -> testFixtures.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "L" -> librarySize[f[1]] = f[2].toInt()
                     "X" -> classArtifact[f[1]] = f[2]
                     "G" -> libraryDeps.getOrPut(f[1]) { mutableSetOf() } += f[2]
@@ -224,6 +230,6 @@ object StructureCache {
                 runtimeArtifacts = runtimeArtifacts[project.path].orEmpty(),
             )
         }
-        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects, testReferences, testIdioms)
+        return Read(withProcessors, bytecode, dependsOn, LibraryData(librarySize, classArtifact, libraryDeps), testUses, testProjects, testReferences, testIdioms, testFixtures)
     }
 }

@@ -529,6 +529,28 @@ class LayoutTest {
     }
 
     @Test
+    fun `counts a misplaced class's commits as foreign whoever made them`() {
+        // N is a core class the acme team edits; C a core class the core team edits more. In core, N's 10 commits are
+        // foreign; moved into acme's module they would be acme's own before D136, a team gain of 10 for a misplaced class.
+        val problem = problem {
+            group("core") { group("pc") { atoms("N", "C") } }
+            group("acme") { group("pa") { atoms("A") } }
+        }.copy(
+            teams = Teams(2, mapOf("N" to mapOf("acme" to 10.0), "C" to mapOf("core" to 20.0), "A" to mapOf("acme" to 5.0))),
+            labels = Labels(level = 2, atomLabels = mapOf("A" to setOf("acme")), groupLabels = mapOf("core" to emptySet(), "acme" to setOf("acme"))),
+        )
+        // Misplacement at 1, so the labels count; moving N costs that 1 and gains no team commits.
+        val cost = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, teamWeight = 1.0, misplacedWeight = 1.0)
+        val layout = Layout(problem, cost)
+        assertEquals(10.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+        assertEquals(1.0, layout.delta(Relocate.atom("N", "pa")), 1e-9)
+        layout.apply(Relocate.atom("N", "pa"))
+        assertEquals(11.0, layout.total, 1e-9)
+        assertEquals(layout.costFromScratch(), layout.total, 1e-9)
+    }
+
+    @Test
     fun `holds a declaration used through its api exports while the use lasts`() {
         // app declares api and uses only C of client, which api exports; api's P needs the 40 MB library big. The line
         // carries big onto app while app uses client: moving C into app ends that use, and the line goes with it.

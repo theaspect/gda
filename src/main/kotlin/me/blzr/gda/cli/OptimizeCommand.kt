@@ -195,6 +195,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
             repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors, run.extractContracts,
         )
+        if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->
             val apps = p.applications
             if (!run.declaredDependencies || apps == null) return@let p
@@ -390,9 +391,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + alternativesSection + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
+                    me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures)::line,
                 ),
             )
             echo("Report: $reportFile")
@@ -437,8 +439,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val buildClasses = bytecode.values.flatMapTo(HashSet()) { it.classes }
         val testReferences = HashMap<String, List<me.blzr.gda.structure.SplitScope.TestReference>>()
         val testIdioms = HashMap<String, List<me.blzr.gda.structure.CallIdioms.Idioms>>()
+        // Test fixtures are test code other projects' tests share (Q4): read with the tests, and remembered as fixtures.
+        val testFixtures = projects.associate { it.path to BytecodeReader.read(it.testFixturesClassesDirs, test = true).classes }.filterValues { it.isNotEmpty() }
         val testUses = projects.associate { project ->
-            val read = BytecodeReader.read(project.testClassesDirs, test = true)
+            val read = BytecodeReader.read(project.testClassesDirs + project.testFixturesClassesDirs, test = true)
             if (read.idioms.isNotEmpty()) testIdioms[project.path] = read.idioms
             val outside = read.references.filter { it.toClass !in read.classes }
             val ownOf = outside.groupBy { it.fromClass }.mapValues { (test, refs) ->
@@ -469,7 +473,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val testProjects = projects.filter { project ->
             project.testClassesDirs.any { dir -> dir.isDirectory && dir.walkTopDown().any { it.extension == "class" } }
         }.map { it.path }.toSet()
-        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects, testReferences.filterValues { it.isNotEmpty() }, testIdioms)
+        return StructureCache.Read(projects, bytecode, dependsOn, libraries, testUses, testProjects, testReferences.filterValues { it.isNotEmpty() }, testIdioms, testFixtures)
     }
 
     /** External libraries' weight per application (L1), from the read. */

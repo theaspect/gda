@@ -16,6 +16,8 @@ data class Vendors(
     val keywords: Map<String, List<String>>,
     val overrides: Map<String, Set<String>> = emptyMap(),
     val allowed: Set<Pair<String, String>> = emptySet(),
+    /** Correct names by content (Q71, D135): see [fromContent]. */
+    val fromContent: Boolean = false,
 ) {
     fun ofClass(cls: String): Set<String> {
         overrides[cls]?.let { return it }
@@ -26,6 +28,64 @@ data class Vendors(
         // A package segment starting with the keyword counts too (`acmeactivity`): its classes are that vendor's even
         // without the word in their names (R040, Q21).
         return matching { keyword -> segments.any { it.startsWith(keyword) } || keyword in words || simple.startsWith(keyword) }
+    }
+
+    /**
+     * Labels by what a class refers to, correcting those by name (Q71, D135), from [byName] (atom → its vendors by
+     * name, absent: core) and [references] (atom → the atoms it refers to): an atom set by an override keeps it.
+     * - A core class referring to classes of one vendor only, at least [min] of them and at least a third of the
+     *   labelled-or-not classes it refers to, is that vendor's: a neutral package name hid it (R079: an all-vendor
+     *   package counted as core pulled a planner out of the vendor's module).
+     * - A class one vendor's name labels that refers to at least two classes of another vendor it may not depend on is
+     *   a bridge, the core's: it works across vendors (DISAGREEMENTS #9, set by hand until now).
+     * Returns the atoms whose label changed, with the new label.
+     */
+    fun fromContent(
+        byName: Map<String, Set<String>>,
+        references: Map<String, Set<String>>,
+        overridden: (String) -> Boolean,
+        min: Int = 3,
+    ): Map<String, Set<String>> {
+        val changed = HashMap<String, Set<String>>()
+        for ((atom, targets) in references) {
+            if (atom.endsWith("^") || overridden(atom)) continue
+            val own = atom.substringBefore('#')
+            val others = targets.filter { it.substringBefore('#').removeSuffix("^") != own }.map { it.substringBefore('#').removeSuffix("^") }.toSet()
+            if (others.isEmpty()) continue
+            val perVendor = others.mapNotNull { t -> byName[t]?.singleOrNull()?.let { it to t } }.groupBy({ it.first }, { it.second })
+                .mapValues { it.value.toSet().size }
+            val mine = byName[atom].orEmpty()
+            if (mine.isEmpty()) {
+                val vendor = perVendor.keys.singleOrNull() ?: continue
+                val count = perVendor.getValue(vendor)
+                if (count >= min && count * 3 >= others.size) changed[atom] = setOf(vendor)
+            } else if (mine.size == 1) {
+                val vendor = mine.single()
+                val crossed = perVendor.filter { (other, count) -> other != vendor && count >= 2 && (vendor to other) !in allowed }
+                if (crossed.isNotEmpty()) changed[atom] = emptySet()
+            }
+        }
+        return changed
+    }
+
+    /** The classes [fromContent] relabelled, for the report: each with its label by name and by content. */
+    fun contentSection(relabelled: Map<String, Set<String>>, limit: Int = 40): String = buildString {
+        if (relabelled.isEmpty()) return ""
+        appendLine("## Vendor labels from content")
+        appendLine()
+        appendLine(
+            "Classes whose label by name (`vendor.<name>` keywords) their references contradict (D135): a neutral name over " +
+                "one vendor's code takes the vendor; a class named after one vendor working on another's is a bridge, the " +
+                "core's. Set a class back with `vendor.class.<class>`.",
+        )
+        appendLine()
+        appendLine("| Class | By name | By content |")
+        appendLine("| --- | --- | --- |")
+        for ((atom, label) in relabelled.entries.sortedBy { it.key }.take(limit)) {
+            appendLine("| `$atom` | ${ofClass(atom.substringBefore('#').removeSuffix("^")).joinToString().ifEmpty { "core" }} | ${label.joinToString().ifEmpty { "core" }} |")
+        }
+        if (relabelled.size > limit) appendLine("| ${relabelled.size - limit} more | | |")
+        appendLine()
     }
 
     fun ofModule(path: String): Set<String> {
