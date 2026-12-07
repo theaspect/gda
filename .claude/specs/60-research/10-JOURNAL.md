@@ -22,6 +22,27 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R087–R088: convention libraries weigh nothing; labels from content amended (2026-12-07)
+
+**Setup.** R087: R085 on the build with D140 (libraries nine in ten modules declare weigh nothing) and D139. R088:
+R087 plus `vendor.fromContent` with D135 amended after R086's review. A second worktree check (moving auth and cron
+beans to the module of their only users) in between.
+
+**Facts.**
+
+- R087: library megabytes at the start 95 959 → 88 382 (the convention libraries' weight gone); all 40 moves judged
+  before; Agree kept 32 of 77 (R085: 28 of 74), Partly 7 of 39, Disagree dropped 31 of 32. The one Disagree kept: the
+  package its owner's specs keep general (R085).
+- R088: 10 classes relabelled (R086: 29); Agree kept 31 of 77, Partly 8, Disagree dropped 31 of 32: no move better.
+- The worktree check: builds, 2 089 → 2 089 tests, 0 failures; classes dragged −15, foreign entries −5. A library
+  move the finding proposed was dropped: two Grails applications use it, and the read sees no Groovy sources.
+
+**Conclusions.**
+
+- D140 helped the triage (four more agreed moves kept) by removing credit the build can't deliver.
+- Labels from content, even amended, changed no recommendation on this build: kept off by default.
+- Grails code is a blind spot of the read (plan).
+
 ## R085–R086 and a verified finding: team isn't vendor, labels from content (2026-12-07)
 
 **Setup.** R085: R082-check (tie 300, window fixed) on the build with D136 (a misplaced class's commits all foreign)
