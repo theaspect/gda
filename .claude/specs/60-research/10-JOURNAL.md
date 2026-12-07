@@ -22,6 +22,15 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## S019: the undo journal, expected against actual (2026-12-07)
+
+**Expected** (the owner's MVCC idea, D138): M / about a quarter of a step: undoing a trial was half of edge counting.
+
+**Actual:** M / none. Same deltas with and without; three alternating pairs of ten moves gave means of 114 s without
+and 118 s with, within the machine's spread (90 to 141 s for the same build). Noting each change (a lookup and four
+list slots, values boxed) costs about what counting the edge back cost. Withdrawn. The earlier caches (D133) paid
+because they removed whole recomputations; this one only swapped one kind of per-edge work for another.
+
 ## R089 and three findings verified in worktrees (2026-12-07)
 
 **Setup.** R089: R087 with the package its owner keeps general pinned (`pin = <package>.*`, now accepted). Agents
