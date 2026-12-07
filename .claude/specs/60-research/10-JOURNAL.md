@@ -22,6 +22,32 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## P001: a profile of the target's whole test suite (2026-12-08)
+
+**Setup.** The target's whole test suite once, in a detached worktree (the owner's yes), with the JDK's flight
+recorder attached to every test JVM through a Gradle init script (no target file edited); samples folded per module
+and by the first project frame. Private: `runs/test-profile.md`.
+
+**Facts.**
+
+- 2 741 tests in 21 modules, 1 failure (a timing flake in an assertion's bound); 913 s wall with a cold compile.
+- The two largest modules: outside test cases 59 % and 89 % of their test task; container lifecycle 46 % and 71 %;
+  55 and 44 database containers started, about 4–5 s per spec. Per spec: container start 1.2–1.3 s, init script
+  0.2 s, migrations 2.1–2.6 s (the largest part), container stop 0.6 s.
+- The migration library is 56 % and 76 % of those JVMs' own CPU samples, about 70 % of it one quadratic comparison
+  (each of 426 change sets against each of 389 seeded history rows, a regular expression per comparison).
+- Inside the slowest spec the JVM used about 5 % CPU; 93 of 98 native samples were database socket reads or writes:
+  the in-test time is round trips, not computation. Not counted: the recorder drops socket reads under 10 ms.
+- Project code is 29 % and 9 % of those JVMs' samples: an interceptor around every repository call, the job path,
+  spreadsheet handling, a tree search recomputing lowercase strings per node.
+
+**Conclusions.**
+
+- The suite's slowness is setup, as the team measured, but the migrations dominate, not the container start: a shared
+  container saves both; skipping migrations after the first context saves the quadratic validation too.
+- The round-trip and per-row constants Q99 needs aren't in this profile: a second run needs the socket events'
+  threshold at 0 (or a count of driver calls) to measure them.
+
 ## R090: the core-system API modules pinned (2026-12-08)
 
 **Setup.** R089 plus the vendor API modules' packages pinned (Q90: each holds its system's API service on purpose; two
