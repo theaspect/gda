@@ -22,6 +22,42 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## S018: the package tie, expected against actual (2026-12-07)
+
+**Expected** (plan Q67, from the Partly analysis): S / high: 4 of the 7 open Partly entries fixed.
+
+**Actual:** S / high. Small: a pair set and a counter beside co-change's. High: R082 dropped 30 of 31 moves judged
+Disagree before, against 23 of 27 in R080, and kept more agreed ones; but only after cutting the "one above" half the
+analysis proposed, which R081's assessment showed pulling classes toward hub packages. The proposal's rule was right
+for its four cases and wrong for the build's catch-all packages: an agent's proposal needs a run before its rule
+holds.
+
+## R081–R082: the package tie; a step three times faster (2026-12-07)
+
+**Setup.** R081: R080 plus `subtreeTieWeight = 300` (D132, a guess: one misplaced class), a class referring to a
+class of its own package or one above it. An agent judged its 14 new moves. R082: the tie narrowed after that
+assessment (same package only, one pair per class pair, no subtype-to-supertype pair). The same R081 run repeated with
+D133's caches, under the JDK's flight recorder.
+
+**Facts.**
+
+- R081: 128 split ties at the start (38 400). Agree 7, Partly 3, Disagree 4 on the new moves. Disagree dropped 26 of 27
+  judged before (R080: 23 of 27), Agree kept 21 of 66 (R080: 28 of 65). The "above" half pulled classes toward
+  catch-all parent packages (two Disagree), fought agreed moves through a framework's base package in the parent
+  (+1 500 to +8 600), and a class split in two counted each use twice.
+- R082: 29 split ties at the start (8 700). Disagree dropped 30 of 31; Agree kept 30 of 73, Partly 8 of 38; 39 of 40
+  moves judged before; the new one Agree. The one Disagree kept is the neutrally named single-vendor package (plan Q71).
+- Speed: R081 again with D133: the same 40 moves and costs to the last digit, 14 min 40 s instead of 30 min 13 s
+  (15 s a step instead of 41 s). The profile then: edge counting 27 %, the missing-library count 20 % (cached since),
+  closures 13 %, cluster candidates 8 %, cycle checks 6 %. R082 with the missing-library cache: 13 s a step, 10 min.
+
+**Conclusions.**
+
+- The same-package tie keeps tails with their package at no cost to agreed moves: R082 is the best triage so far (one
+  Disagree left of 31). Unchecked: the weight; 300 was not varied.
+- "One above" isn't a tie: a parent package is as often a hub or a framework as the home of a feature.
+- The step time is now mostly hash lookups keyed by names: numbering atoms and groups is the next speed-up.
+
 ## R080: declarations used through re-exports; alternative implementations (2026-12-07)
 
 **Setup.** R079's configuration, the model with D129 (a declaration used only through its module's `api` exports

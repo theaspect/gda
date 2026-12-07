@@ -103,6 +103,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val merged = RepositoryReads.merge(read, otherReads.values.toList())
         val (projects, bytecode) = merged
         // The change history is read fresh each run: it is quick, and it moves on with the target.
+        // A fixed window's end makes the history, and so the run, the same after new commits (D134).
+        me.blzr.gda.history.Git.until = run.historyUntil.takeIf { it.isNotBlank() }?.let(java.time.OffsetDateTime::parse)
         val history = if (run.historyDays > 0 && (run.cost.rebuildWeight != 0.0 || metrics)) {
             me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, run.historyDays).also {
                 progress("read ${it.size} changed source files from ${run.historyDays} days of git history (${run.historyMetric})")

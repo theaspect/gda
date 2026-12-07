@@ -110,10 +110,11 @@ class AssessmentsTest {
             known, emptySet(),
             replay = { m -> when (m.nodes.single()) { "a.A" -> -12.0; "a.B" -> 30.0; "a.Pinned" -> Double.NaN; "a.Done" -> 0.0; else -> null } },
             why = { "a cycle m1 → m2 → m1" },
+            against = { "subtreeTie +600, team +20" },
         )
 
         assertEquals(true, "still wanted (delta -12): past the move budget" in section)
-        assertEquals(true, "a term fights it (delta +30)" in section)
+        assertEquals(true, "a term fights it (delta +30: subtreeTie +600, team +20)" in section)
         assertEquals(true, "can't replay (classes or target gone)" in section)
         assertEquals(true, "blocked by a cycle m1 → m2 → m1" in section)
         assertEquals(true, "done already, or neutral (delta 0)" in section)

@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| Q67 Package tie | A class leaving the classes of its package that use it | S / high | S / high: one Disagree left of 31 judged before, agreed moves kept (R082, S018); the "one above" half dropped (R081) | D132 |
 | Q33 Declared closures | Applications' closures through stale project declarations; each line priced | M / medium | S / high: library savings six times smaller and honest; one ready finding (R079, S017) | D128 |
 | K3 Public but module-local | Members and classes only their module uses | S / medium | S / medium: the report section *Public, but only their module uses them* (listed as open by mistake) | D095 |
 | G4 Code age (churn) | Each move's classes' commits in the history window | S / low | S / low: a line per move; not yet read on a run | D127 |
@@ -155,7 +156,6 @@ target (CLAUDE.md, Safety).
 | Q66 | A narrowing move: replace a class by an interface in a user's references, priced per user, so the search weighs it against moves | Reward the narrowing in the search, not only report it (the owner) | M / high |
 | Q20 | Alternatives show the vendor module's own delta and terms, not only the best three | R036: the expected target was outbid, invisibly | S / medium → done: the vendor's modules are always listed, cycles and freezes apart |
 | Q5 | Tell an `*-api` module that is a vendor client layer from a contract module | The contract price fights the owner's plan there (R016) | S / medium: a run setting → done: list `apiModules` explicitly (docs/RUN-CONFIGURATION §5) |
-| Q67 | **Package-subtree tie**: a reference `a → b` where `b`'s package is `a`'s or a prefix of it, its ends in different modules, costs `subtreeTieWeight` (a guess: 300, one misplaced class) | The Partly analysis (R079): of 7 Partly entries still open, 4 are a class leaving the classes of its own package subtree that use it (a helper, three pipeline steps); at `depth = module` no package structure is priced, so about 17 "splits a package" objections had no term to hear them | S / high |
 | Q68 | **Package-subtree moves**: `PackageMoves` also offers a package with its sub-packages as one move | With Q67 alone a sub-package moving by itself pays its tie; the experts' moves take a feature's whole subtree (R050's two moves of one feature) | S / medium-high |
 | Q69 | **A module's languages as a capability**: a class's language from its `SourceFile`; a module compiling no Kotlin main sources lacks Kotlin, priced through `processorWeight` | One Partly move (a two-class Kotlin library into a Groovy application) filled a slot in 44 consecutive runs | S / medium-low |
 | Q70 | **A "label-only" mark** in the moves table and the Triage line: vendor and contract terms pay ≥ 85 % of the gain and the target holds none of the classes' users or partners | 98 of 185 assessed moves were label-driven: 36 Partly, 12 Disagree; the owner batches such tails rather than filing each | S / medium |

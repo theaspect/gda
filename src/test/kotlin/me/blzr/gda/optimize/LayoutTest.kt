@@ -160,6 +160,37 @@ class LayoutTest {
     }
 
     @Test
+    fun `predicts each applied move's change in the applications' terms after many trials`() {
+        // The closure cache (D133) recomputes only the applications reaching a group a trial changed: trials between
+        // moves must leave it right. Libraries, beans, stale and re-exported declarations, package ties all in.
+        val planted = PlantedPartition(modules = 4, packagesPerModule = 2, atomsPerPackage = 4, scrambled = 6, seed = 21,
+            crossEdges = 4).problem
+        val random = Random(22)
+        val atoms = planted.atoms.keys.sorted()
+        val problem = planted.copy(
+            applications = Applications(
+                2, setOf("m0", "m3"), entryPoints = atoms.shuffled(random).take(5).toSet(),
+                beans = atoms.shuffled(random).take(6).toSet(),
+                libraryBytes = mapOf("g:a" to 3_000_000L, "g:b" to 5_000_000L, "g:c" to 1_000_000L),
+                declaredArcs = setOf("m0" to "m2"), reexportArcs = mapOf(("m3" to "m1") to setOf("m2")),
+            ),
+            libraries = Libraries(2, atomArtifacts = atoms.associateWith { setOf(listOf("g:a", "g:b", "g:c").random(random)) }, size = emptyMap(), dependsOn = emptyMap()),
+            subtreeTies = SubtreeTies(2, atoms.zipWithNext().take(8).toSet()),
+        )
+        val cost = StructureCost(draggedWeight = 3.0, foreignEntryWeight = 50.0, draggedBeanWeight = 20.0, libraryMBWeight = 30.0, subtreeTieWeight = 300.0)
+        val layout = Layout(problem, cost)
+        repeat(120) {
+            repeat(4) { randomMove(layout, random)?.let { m -> if (layout.allows(m)) layout.delta(m) } }
+            val move = randomMove(layout, random) ?: return@repeat
+            val before = layout.costFromScratch()
+            val predicted = layout.delta(move)
+            layout.apply(move)
+            assertEquals(layout.costFromScratch() - before, predicted, 1e-6 * maxOf(1.0, abs(before)))
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `charges each dependency on an application`() {
         val problem = problem {
             group("app1") { group("p1") { atoms("A") } }
@@ -473,24 +504,25 @@ class LayoutTest {
     }
 
     @Test
-    fun `prices a class leaving the classes of its package subtree that use it`() {
-        // x.A serves x.C (its package) and x.sub.B (a package under it), both in m2; A in m1 pays two ties. A's use of
-        // y.D and of x.sub.B (a package below A's) ties nothing.
-        val references = listOf("x.sub.B" to "x.A", "x.C" to "x.A", "x.A" to "y.D", "x.A" to "x.sub.B")
-        val ties = me.blzr.gda.structure.StructureAdapter.subtreeTies(references, 2)
-        assertEquals(SubtreeTies(2, setOf("x.A" to "x.sub.B", "x.A" to "x.C")), ties)
+    fun `prices a class leaving the classes of its package that use it`() {
+        // x.A serves x.C (its package); C in m2, A in m1: one tie. x.sub.B's use of A (another package), C's use of its
+        // supertype x.S, and the second part of a split class x.C#2 referring to A tie nothing more.
+        val references = listOf(
+            Triple("x.sub.B", "x.A", 1), Triple("x.C", "x.A", 2), Triple("x.C#2", "x.A", 1), Triple("x.C", "x.S", 1), Triple("x.A", "y.D", 1),
+        )
+        val ties = me.blzr.gda.structure.StructureAdapter.subtreeTies(references, setOf("x.C" to "x.S"), 2)
+        assertEquals(SubtreeTies(2, setOf("x.A" to "x.C")), ties)
         val problem = problem {
-            group("m1") { group("p1") { atoms("x.A") } }
-            group("m2") { group("p2") { atoms("x.sub.B", "x.C") } }
+            group("m1") { group("p1") { atoms("x.A", "x.S") } }
+            group("m2") { group("p2") { atoms("x.sub.B", "x.C", "x.C#2") } }
             group("m3") { group("p3") { atoms("y.D") } }
-        }.copy(subtreeTies = ties, edges = references.map { (from, to) -> Edge(Member(from), Member(to)) })
+        }.copy(subtreeTies = ties, edges = references.map { (from, to, weight) -> Edge(Member(from), Member(to), weight) })
         val cost = StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, subtreeTieWeight = 300.0)
         val layout = Layout(problem, cost)
-        assertEquals(600.0, layout.total, 1e-9)
+        assertEquals(300.0, layout.total, 1e-9)
         assertEquals(layout.costFromScratch(), layout.total, 1e-9)
-        assertEquals(-600.0, layout.delta(Relocate.atom("x.A", "p2")), 1e-9)
-        // C leaving A's module instead splits nothing new: A and C were apart already.
-        assertEquals(0.0, layout.delta(Relocate.atom("x.C", "p3")), 1e-9)
+        assertEquals(-300.0, layout.delta(Relocate.atom("x.A", "p2")), 1e-9)
+        assertEquals(0.0, layout.delta(Relocate.atom("x.sub.B", "p1")), 1e-9)
         layout.apply(Relocate.atom("x.A", "p2"))
         assertEquals(0.0, layout.total, 1e-9)
         assertEquals(layout.costFromScratch(), layout.total, 1e-9)

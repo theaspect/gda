@@ -58,6 +58,8 @@ data class RunConfig(
     val apiModules: List<String> = emptyList(),
     /** How many days of git history weigh how often classes change (D044); 0: no history. */
     val historyDays: Int = 90,
+    /** The history window's end (ISO date-time with offset), for a run reproducible after new commits (D134); empty: now. */
+    val historyUntil: String = "",
     /** Which change metric reads the history (`commits`, `churn`, `none`). */
     val historyMetric: String = "commits",
     /** Teams by name, each a list of authors (names or emails), for Conway's law (D064); kept in private runs. */
@@ -129,6 +131,7 @@ data class RunConfig(
         add("guarded = ${guarded.joinToString(",")}")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("historyDays = $historyDays")
+        add("historyUntil = $historyUntil")
         add("historyMetric = $historyMetric")
         add("coChangeMaxFiles = $coChangeMaxFiles")
         add("coChangeMin = $coChangeMin")
@@ -215,7 +218,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -262,6 +265,7 @@ data class RunConfig(
                 guarded = list(text("guarded")),
                 apiModules = list(text("apiModules")),
                 historyDays = text("historyDays")?.toInt() ?: 90,
+                historyUntil = text("historyUntil").orEmpty(),
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
                 coChangeMaxFiles = text("coChangeMaxFiles")?.toInt() ?: 20,
                 coChangeMin = text("coChangeMin")?.toInt() ?: 2,

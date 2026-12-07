@@ -41,6 +41,7 @@ class RunConfigTest {
         describeLibraries = true,
         apiModules = listOf(":svc-api"),
         historyDays = 180,
+        historyUntil = "2026-12-07T11:00:00+07:00",
         historyMetric = "churn",
         teams = mapOf("alpha" to listOf("Ann", "bob@example.com"), "beta" to listOf("Cy")),
         coChangeMaxFiles = 9,
