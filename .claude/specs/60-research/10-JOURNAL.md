@@ -22,6 +22,32 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 
+## R092: the previous configuration rerun on both repositories' current sources (2026-12-16)
+
+**Setup.** R090's configuration unchanged; the target eight days on (one new module dependency, two renames, a
+formatter applied to nine modules, feature work), the sibling moved to its main (106 commits on). gda: report
+sections only since R090 (D141, D142).
+
+**Facts.**
+
+- Start cost 346 768 against 331 463. Largest shifts: the sibling's API application drags far less of the target
+  (dragged 7 296 → 672, library MB 6 109 → 1 035); misplaced +7 200; modularity credit −24 215; the target's
+  applications' library MB −12 830.
+- Read: 114 classes split into parts (133), 14 interfaces split by clients (20), 2 828 inlined-constant uses (3 235).
+- 35 of 40 moves the same as R090's, deltas within a few percent; two the same move with more classes (two
+  vendor-feature groups grown by the new work).
+- New: a vendor feature package added since R090 leaving the application for its vendor module (−3 757, the
+  largest new one); a framework helper leaving the common library for its one application (−269); in the sibling,
+  an API client package split out of its application into a new module (−234).
+- Gone: a small reader class (both copies) toward the utility library; three model classes toward their application.
+- Triage: 21 of 40 moves keep their verdicts; 19 to assess, most of them unchanged moves whose classes' sources
+  changed (the formatter, feature work), so their cached verdicts no longer apply.
+
+**Conclusions.** The recommendations are stable under eight days of ordinary work: the new moves come from new code
+(a vendor feature placed in the application, as the earlier vendor-feature findings did), not from the model. The
+verdict cache keys on sources, so a formatter pass on a module invalidates every verdict there: unverified whether a
+whitespace-insensitive key would keep them.
+
 ## P001: a profile of the target's whole test suite (2026-12-08)
 
 **Setup.** The target's whole test suite once, in a detached worktree (the owner's yes), with the JDK's flight

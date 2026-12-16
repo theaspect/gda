@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q102 | Move the sibling's checkout to its main (106 commits on) before the rerun, or keep the rerun to the target's change? | pull it | R092 on both repositories' current sources |
+| Q101 | No module was added, split or removed since R090 (one new module dependency); where is the structure change: elsewhere, or just rerun? | just rerun and check if the recommendations changed | R092 |
 | Q91 | The production distribution of sizes (records per client, report sizes) for preload against on-demand loading: from the dashboards (their connector fails to connect now), a read-only query on a replica, or figures from the owner? | a query the owner runs (given, run, results returned) | private `runs/size-distribution.md`; plan Q99 unblocked |
 | — | Find where much data is loaded and must run in batches (report processing, a record tree); the preload against on-demand trade-off | the owner's idea | plan Q97–Q99; Q91 |
 | — | The target plans to replace the per-spec migrations with data separated by a generated client id (a large speed-up expected) | the owner, for context | plan Q81 |
