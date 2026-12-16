@@ -40,3 +40,8 @@ themselves are in the private triage file. Newest kinds last. A contribution fro
 | 31 | Moved a package its owner keeps general on purpose into its only user application | A placement decision written in the owner's specs | A pin (configuration) | — |
 | 32 | Credited a library leaving applications when its users moved | Every module declares it through a convention plugin | Convention libraries weigh nothing (D140) | F045's worktree check |
 | 33 | Labelled a core registry's members with the vendor they configure | A class's family: a core base many classes extend | D135 amended | — |
+| 34 | Split four classes of the sibling's application into a new module | The sibling's application failed to compile; its users were unread | Open (plan Q104) | — |
+| 35 | Moved a health-indicator bean from the shared library into one application | An entry point reached through a library's abstract base class | Open (plan Q105); `entry.supertypes` meanwhile | — |
+| 36 | Moved a split part to an application on the way to its vendor module | The greedy path's first step names the wrong target | Open (plan TODO: report the net of a chain) | — |
+| 37 | Moved a class's spec with a split part that the spec doesn't test | A split part inherits the whole class's tests | Open (plan TODO) | — |
+| 38 | Moved a vendor-neutral service with its vendor's helpers, then back | A group move carrying a member the next move takes back | Open (plan TODO) | — |

@@ -76,6 +76,30 @@ target (CLAUDE.md, Safety).
 What the cost model can't see or foresee, found by the assessing agents and the worktree checks; each needs a new input, an
 agent's reading, or a check in a worktree. Open items first; an item is done when a run or a check confirms the remedy.
 
+- [ ] **A broken read of another repository (R092, Disagree).** The sibling's API application failed to compile; the
+  run read what compiled and went on, so that application's classes lost their users and a split of four of them into
+  a new module looked free. Remedy: stop the run, or drop that repository's moves and mark its numbers unread (Q104).
+- [ ] **An entry point through a library's base class (R092, Disagree).** A health-indicator bean extends the
+  framework's abstract indicator, which implements the configured entry supertype; the model saw no entry point and
+  moved it into one application, removing a field from every other application's health endpoint. Remedy: follow
+  supertypes through library classes (Q105); meanwhile `entry.supertypes` can list the abstract class.
+- [ ] **A stop on the way (R092 move 1, Partly).** A split part goes from the shared library to an application first,
+  and a later move takes it on to the vendor module: each step is a move to review, and the first names the wrong
+  target. Remedy: report a class moved twice by its net destination (merge the chain in the moves table), or the
+  lookahead (M3).
+- [ ] **A split part takes the whole class's tests (R092 move 1, Partly).** The Tests line moved the class's spec with
+  the split part, though the spec tests only methods of the part that stays. Remedy: map a test to a part by the
+  methods it calls (Q4's test reading, per part).
+- [ ] **A neutral class riding with a vendor group (R092 moves 5 and 32, Partly).** A vendor-neutral service moved with
+  its vendor's helpers on the misplaced and team terms, and a later move took it back; the net is right, the first
+  step isn't. Remedy: a group move leaves out a member whose own move back the search would take next (or the chain
+  merge above).
+- [ ] **A Kotlin library into a Groovy application (R092 move 9, Partly, again).** The application's Groovy would
+  compile against new Kotlin main sources; the build convention isn't priced. Remedy: a module's languages as a
+  capability (Q69).
+- [ ] **A helper moved without its package (R092 move 14, Partly, again).** A vendor helper left its package's
+  services for the vendor module on the misplaced and team terms (−420); its partners stay. The package tie (D132,
+  300 per pair, a guess) didn't outweigh them. Remedy: calibrate the tie on this case, or offer the package as one move.
 - [ ] **A method that belongs elsewhere.** The model moves whole classes (or parts of a split class), never one method
   into another module. A vendor's update method split out of a shared service removed 210 MB from four applications
   (worktree check, R079's assessment); no run proposed it. Remedy: a move-method move in the search (Q35; the report
