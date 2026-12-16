@@ -38,10 +38,22 @@ sections only since R090 (D141, D142).
   vendor-feature groups grown by the new work).
 - New: a vendor feature package added since R090 leaving the application for its vendor module (−3 757, the
   largest new one); a framework helper leaving the common library for its one application (−269); in the sibling,
-  an API client package split out of its application into a new module (−234).
+  an API client package split out of its application into a new module (−234; an artifact, see the correction).
 - Gone: a small reader class (both copies) toward the utility library; three model classes toward their application.
 - Triage: 21 of 40 moves keep their verdicts; 19 to assess, most of them unchanged moves whose classes' sources
   changed (the formatter, feature work), so their cached verdicts no longer apply.
+
+**Assessment** (an agent with the target's context, the 19 moves the triage listed): Agree 13, Partly 4,
+Disagree 2. The two Disagree: a health-indicator bean taken out of the shared library (an entry point reached through
+a library's abstract base, plan Q105), and the sibling's split (below). Of the Partly: a stop on the way to a vendor
+module, a vendor-neutral class riding with a vendor group (the next move takes it back), a build convention, a helper
+moved without its package. One earlier Agree changed its target: shared vendor helpers written since now belong in
+the vendor module, not the application. A model gap seen on the way: a split class's part inherited the whole class's
+test (the test covers the part that stays).
+
+**Correction (same day).** The sibling repository's API application failed to compile in this run (the log: "some
+projects failed to compile; reading what was compiled"); R090's read had compiled it. Its start-cost fall above
+(dragged 7 296 → 672) and its split move are artifacts of that read, not of the sibling's changes. Plan Q104.
 
 **Conclusions.** The recommendations are stable under eight days of ordinary work: the new moves come from new code
 (a vendor feature placed in the application, as the earlier vendor-feature findings did), not from the model. The

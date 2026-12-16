@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q103 | Another session holds the target's main-tree claim (a day old, the tree clean): take it over to update its module-structure plan, edit in a worktree, or hand over a patch? | take it over | the plan updated from R092 (new item, reordered chain) |
+| — | Run the assessment and update the target's module-structure plan | the owner | R092 assessed (13/4/2); plan Q104, Q105 |
 | Q102 | Move the sibling's checkout to its main (106 commits on) before the rerun, or keep the rerun to the target's change? | pull it | R092 on both repositories' current sources |
 | Q101 | No module was added, split or removed since R090 (one new module dependency); where is the structure change: elsewhere, or just rerun? | just rerun and check if the recommendations changed | R092 |
 | Q91 | The production distribution of sizes (records per client, report sizes) for preload against on-demand loading: from the dashboards (their connector fails to connect now), a read-only query on a replica, or figures from the owner? | a query the owner runs (given, run, results returned) | private `runs/size-distribution.md`; plan Q99 unblocked |
