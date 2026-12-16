@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Put R092's Disagree and Partly verdicts into the TODO for future analysis | the owner | plan TODO (7 items); disagreements 34–38 |
 | Q103 | Another session holds the target's main-tree claim (a day old, the tree clean): take it over to update its module-structure plan, edit in a worktree, or hand over a patch? | take it over | the plan updated from R092 (new item, reordered chain) |
 | — | Run the assessment and update the target's module-structure plan | the owner | R092 assessed (13/4/2); plan Q104, Q105 |
 | Q102 | Move the sibling's checkout to its main (106 commits on) before the rerun, or keep the rerun to the target's change? | pull it | R092 on both repositories' current sources |
