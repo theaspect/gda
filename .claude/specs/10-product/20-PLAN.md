@@ -282,6 +282,7 @@ how often the team did it by hand (commits) or how many debt items ask for it.
 
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
+| Q110 | **A project outside git**: run without the history terms (change frequency, teams, co-change, tasks), say so in the report, instead of a stack trace | Writing the quick start: a copied fixture with no `.git` stopped the first run with `git log failed`; a source export or a fresh copy has no history | S / medium: a first impression |
 | M1 | Methods as atoms: split a class | A god class blocks every extraction it sits in (R018) | L / high → built as parts decided beforehand (D101): actual M; to measure |
 | M2 | Extract, inline and split interface moves (D035, D041) | Dependency inversion where a move alone can't cut an arc | L / high → extract a contract built as parts (D106), split interfaces by clients (D104); inline still open |
 | M3 | A lookahead search (two moves) | Joint gains greedy single moves miss, without a generator per case | M / medium: slower search |

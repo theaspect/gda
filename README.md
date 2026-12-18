@@ -26,6 +26,58 @@ or a pull request to gda ([the skill's phase 4](.claude/skills/gda/SKILL.md) wri
 model improves: this repository's [disagreements log](.claude/specs/60-research/20-DISAGREEMENTS.md) and
 [plan](.claude/specs/10-product/20-PLAN.md) come from exactly such summaries.
 
+## Quick start
+
+You need **JDK 21** and **git**. The project to analyze must be a git checkout whose Gradle build works on your
+machine: gda runs that build (through its own Gradle wrapper) to compile it and read its bytecode.
+
+There is no release to download yet: clone gda and build it once.
+
+```bash
+git clone https://github.com/theaspect/gda.git
+cd gda
+./gradlew installDist            # PowerShell: .\gradlew installDist
+```
+
+The command is now `build/install/gda/bin/gda` (`gda.bat` on Windows). Add that folder to your `PATH`, or call it
+by its path; below it is `gda`, and `../my-build` stands for your project.
+
+1. **The dependency tree** of every project, each edge tagged with its configurations:
+
+   ```bash
+   gda analyze -p ../my-build tree
+   ```
+
+2. **A survey** before the first run. It reads only the sources and git history, and builds nothing. It proposes
+   committers and teams, applications, vendor and generated-code candidates, and a draft configuration:
+
+   ```bash
+   gda analyze -p ../my-build survey --out my-build.survey.md
+   ```
+
+3. **A first run.** Write `my-build.properties` (`project` is relative to this file):
+
+   ```properties
+   project = ../my-build
+   maxMoves = 10
+   ```
+
+   then run:
+
+   ```bash
+   gda analyze optimize --config my-build.properties
+   ```
+
+   It compiles the build (minutes on a large one, cached afterwards), reads the bytecode and the git history,
+   searches for moves, and writes `my-build.report.md` next to the configuration. Add `--metrics` for the plain
+   counts alone.
+
+4. **Read the report**, then refine the configuration from the survey's draft (what must not move, applications,
+   vendors, teams, weights): [docs/RUN-CONFIGURATION](docs/RUN-CONFIGURATION.md) explains every key. Each run's
+   moves are candidates to judge, not decisions: the next section lets an agent do the judging.
+
+Keep the configurations and reports of a private project out of public repositories.
+
 ## Run it from your agent
 
 In your project's repository, tell your coding agent:
