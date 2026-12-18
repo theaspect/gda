@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | The README doesn't say how to run gda; clone it, or run a jar? | the owner | a Quick start (clone and build; no release yet), checked on a fixture copy; plan Q110 |
 | — | A skill: how agents run the privacy scan, judge the hits Agree / Partly / Disagree and record the decisions; a page an agent is pointed to by URL that names the repository to analyze, so it does everything itself; for each disagreement, a reproducible test if possible | the owner | D143, D144; the gda skill's phase 2 and 4 |
 | Q109 | The skill: the privacy scan as a script, terms per target in the git-ignored runs folder, hits judged Agree / Partly / Disagree with decisions recorded; or a guide for the agent inside the analyzed repository? | yes, and a URL on GitHub an agent is pointed to, naming the repository to analyze | D143, D144 |
 | Q108 | Clean the history in place (filter-branch) or squash to one commit? | rewrite in place; author e-mail to the GitHub no-reply address | history rewritten 2026-12-18 (fixtures, a ticket prefix, module names in messages, the e-mail) |
