@@ -31,16 +31,19 @@ model improves: this repository's [disagreements log](.claude/specs/60-research/
 You need **JDK 21** and **git**. The project to analyze must be a git checkout whose Gradle build works on your
 machine: gda runs that build (through its own Gradle wrapper) to compile it and read its bytecode.
 
-There is no release to download yet: clone gda and build it once.
+**Download** `gda-<version>.zip` from the [latest release](https://github.com/theaspect/gda/releases/latest) and
+unzip it anywhere. The command is `gda-<version>/bin/gda` (`gda.bat` on Windows): add that `bin` folder to your
+`PATH`, or call it by its path. Check it with `gda --version`.
+
+**Or build it from source** (to contribute, or for unreleased changes):
 
 ```bash
 git clone https://github.com/theaspect/gda.git
 cd gda
-./gradlew installDist            # PowerShell: .\gradlew installDist
+./gradlew installDist            # PowerShell: .\gradlew installDist; the command: build/install/gda/bin/gda
 ```
 
-The command is now `build/install/gda/bin/gda` (`gda.bat` on Windows). Add that folder to your `PATH`, or call it
-by its path; below it is `gda`, and `../my-build` stands for your project.
+Below, the command is `gda`, and `../my-build` stands for your project.
 
 1. **The dependency tree** of every project, each edge tagged with its configurations:
 

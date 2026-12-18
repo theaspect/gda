@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q112 | Push the quick-start commit? | update it with the current run information first (read as: the release's download-and-run steps), then publish | README and the agent page point to the release; pushed |
+| Q111 | Publish a GitHub release with the distribution zip, so a user downloads, unzips and runs `bin/gda`? | yes | v0.1.0 with `gda-0.1.0.zip` |
 | — | The README doesn't say how to run gda; clone it, or run a jar? | the owner | a Quick start (clone and build; no release yet), checked on a fixture copy; plan Q110 |
 | — | A skill: how agents run the privacy scan, judge the hits Agree / Partly / Disagree and record the decisions; a page an agent is pointed to by URL that names the repository to analyze, so it does everything itself; for each disagreement, a reproducible test if possible | the owner | D143, D144; the gda skill's phase 2 and 4 |
 | Q109 | The skill: the privacy scan as a script, terms per target in the git-ignored runs folder, hits judged Agree / Partly / Disagree with decisions recorded; or a guide for the agent inside the analyzed repository? | yes, and a URL on GitHub an agent is pointed to, naming the repository to analyze | D143, D144 |

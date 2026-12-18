@@ -54,8 +54,11 @@ This page tells you what to do, in order, and why each rule exists. Everything e
 
 1. **Confirm the scope** with your user: this repository (or the one they name), every other repository of the team
    that imports its modules, which are trusted, and whether you may clone and build gda.
-2. **Get gda**: clone https://github.com/theaspect/gda next to this repository (`../gda`), then in it
-   `./gradlew installDist` (JDK 21; `.\gradlew` in PowerShell). The command is `../gda/build/install/gda/bin/gda`.
+2. **Get gda** (JDK 21 and git needed). Clone https://github.com/theaspect/gda next to this repository
+   (`../gda`): you need its skills, docs and the git-ignored runs folder anyway. Then either build it there,
+   `./gradlew installDist` (`.\gradlew` in PowerShell; the command is `../gda/build/install/gda/bin/gda`), or
+   download `gda-<version>.zip` from its [latest release](https://github.com/theaspect/gda/releases/latest) and use
+   the unzipped `bin/gda`. A contribution back to gda needs the clone.
 3. **Follow the skill** [`.claude/skills/gda/SKILL.md`](../.claude/skills/gda/SKILL.md) from its phase 1 (setup: an
    empty run, the survey, the people and teams, numbered questions that write the run configuration), through phase 2
    (run, assess, tune, one change per run) and phase 3 (implement agreed findings in worktrees, measured), to phase 4
