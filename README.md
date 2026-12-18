@@ -26,6 +26,18 @@ or a pull request to gda ([the skill's phase 4](.claude/skills/gda/SKILL.md) wri
 model improves: this repository's [disagreements log](.claude/specs/60-research/20-DISAGREEMENTS.md) and
 [plan](.claude/specs/10-product/20-PLAN.md) come from exactly such summaries.
 
+## Run it from your agent
+
+In your project's repository, tell your coding agent:
+
+> Read https://github.com/theaspect/gda/blob/master/docs/AGENT.md and analyze this repository.
+
+[docs/AGENT.md](docs/AGENT.md) tells the agent what to do and why: confirm what it may run, clone and build gda,
+follow the [gda skill](.claude/skills/gda/SKILL.md) (run, judge every move Agree / Partly / Disagree from your
+sources, write the agreed ones as findings), and send its disagreements back with a reproducible test where one is
+possible, after the [privacy scan](.claude/skills/privacy-scan/SKILL.md) checks that nothing of your project goes
+with them.
+
 ## How the work goes
 
 The optimizer's cost model is a hypothesis, tuned against expert judgment run by run. The

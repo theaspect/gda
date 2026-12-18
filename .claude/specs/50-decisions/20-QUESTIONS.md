@@ -8,6 +8,11 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | A skill: how agents run the privacy scan, judge the hits Agree / Partly / Disagree and record the decisions; a page an agent is pointed to by URL that names the repository to analyze, so it does everything itself; for each disagreement, a reproducible test if possible | the owner | D143, D144; the gda skill's phase 2 and 4 |
+| Q109 | The skill: the privacy scan as a script, terms per target in the git-ignored runs folder, hits judged Agree / Partly / Disagree with decisions recorded; or a guide for the agent inside the analyzed repository? | yes, and a URL on GitHub an agent is pointed to, naming the repository to analyze | D143, D144 |
+| Q108 | Clean the history in place (filter-branch) or squash to one commit? | rewrite in place; author e-mail to the GitHub no-reply address | history rewritten 2026-12-18 (fixtures, a ticket prefix, module names in messages, the e-mail) |
+| Q107 | Drop the analyzer's name from the target's module-structure file too? | neither in the commit nor in the file | the file reworded; the commit amended |
+| Q106 | Amend the target's commit to drop the analyzer's name? | amend | amended |
 | — | Put R092's Disagree and Partly verdicts into the TODO for future analysis | the owner | plan TODO (7 items); disagreements 34–38 |
 | Q103 | Another session holds the target's main-tree claim (a day old, the tree clean): take it over to update its module-structure plan, edit in a worktree, or hand over a patch? | take it over | the plan updated from R092 (new item, reordered chain) |
 | — | Run the assessment and update the target's module-structure plan | the owner | R092 assessed (13/4/2); plan Q104, Q105 |

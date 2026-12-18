@@ -84,6 +84,12 @@ One run at a time, one change per run.
    Ask the agent to end with **a summary of its Disagree and Partly verdicts by kind**: what each move did, what the
    model missed, which term drove it. Keep those summaries: they are phase 4's material, and the reason gda runs with
    agents at all (the report proposes, the agents decide, and their disagreements improve the model).
+   **For each Disagree, ask whether a reproducible test is possible**, and have the agent draft it when it is: the
+   smallest case that shows the model's mistake, with neutral names (`com.example`, `Order`, `:store`; never a name
+   from the target, even a generic-looking one). A unit test over gda's model (`LayoutTest`, a reader test on a few
+   source lines) or a fixture build under `src/test/resources/fixtures/` (D005). It fails on today's gda, or asserts
+   today's wrong move with a comment naming the gap, and becomes the regression test of the fix. A disagreement that
+   needs the target's own code to show (a team's convention, the owner's intent) has no test: say so.
    Count the verdicts yourself (the first word of each line) before reporting them.
 3. **Findings**: an Agree move or chain that is a self-contained pull request becomes `runs/findings/F0NN-<what>.md`:
    Summary, Team (commit counts per team), Status, Source, Why, Change, What follows, Checks. Problems met on the
@@ -136,7 +142,8 @@ What the run taught gda goes back as an anonymized pull request to gda's reposit
        vendor label, a cost term's size, a move generator gap, a cross-repository resolution;
      - which term drove it (the move's *Breakdown* line), and by how much;
      - how it was closed: a setting (which key), a gda change (which decision), or still open (a plan item);
-     - the run that confirmed the fix (the verdict dropped from the triage counts).
+     - the run that confirmed the fix (the verdict dropped from the triage counts);
+     - its reproducible test, when phase 2 drafted one: the test file in the pull request, its row naming it.
      `runs/assessments.tsv` holds every verdict with its reason: read the Disagree and Partly rows from there, and
      add the rows to [20-DISAGREEMENTS](../../specs/60-research/20-DISAGREEMENTS.md) (a kind already there: its count
      and the run);
@@ -148,8 +155,10 @@ What the run taught gda goes back as an anonymized pull request to gda's reposit
    - measured findings: the predicted and measured metrics, never the code.
 2. **Anonymize**: "a service", "a shared library", "VendorA", "the sibling repository". No project, module,
    package or class name, no vendor, no person, no path, no code.
-3. **Privacy scan**: build the term list from the run (the project's name, every module path, the packages' first
-   two segments, class names in the report, team members' names and emails, vendor keywords) and grep the staged
-   diff for each, case-insensitive. Fix every hit.
+3. **Privacy scan**: the [privacy-scan skill](../privacy-scan/SKILL.md). `scripts/privacy_scan.py terms` builds the
+   term list from the target's sources and git (people, modules, packages, classes, tables, tickets, paths; add the
+   run's vendor keywords by hand), `scan --staged` checks the diff, and each hit gets a verdict: Agree (a leak, fix
+   it), Partly (a generic word in the target's sense, reword it) or Disagree (not a leak, recorded with its reason).
+   Before the first publish of a branch, `scan --history` too.
 4. **Show the owner** the diff and the scan's result. Open the pull request (`gh pr create`) only after their yes,
    and only once gda's repository is published; until then, leave the branch for them.
