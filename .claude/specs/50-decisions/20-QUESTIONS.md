@@ -9,7 +9,7 @@ come last, unnumbered.
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
 | — | Put the Apache 2.0 license into the first commit, rebase, force-push, and republish the release, removing the old one | the owner | D145; LICENSE added to the root commit (filter-branch: an interactive rebase needs a terminal), in the zip; v0.1.0 republished |
-| Q116 | Parse Python with the system Python (a stdlib script, `ast.parse` only) or with GraalPy embedded in gda? | open (recommended: the system Python; no dependency, the project's own grammar) | plan PY0 |
+| Q116 | Parse Python with the system Python (a stdlib script, `ast.parse` only) or with GraalPy embedded in gda? | the system Python now, replaceable by GraalVM if we distribute | D146: one script behind `PythonParser`, two runners |
 | Q115 | A migration plan: the target versions (Java, the web framework, the DI framework), and read the target's cleanup umbrella as the starting list? | the latest possible | plan MG: a profile against the newest releases, confirmed when written |
 | Q114 | A Python project: one distribution or several, a framework, a lock file? | check the owner's project; can we use GraalVM? | read: one distribution, standard library only, 13 subpackages, its own web server; plan PY0, PY6 |
 | — | Let gda analyze a Python project; help plan the migration of the target's old stack to newer Java and framework versions, blocked by old code that may be deleted: a graph task | the owner | plan PY1–PY5, MG1–MG6; Q114, Q115 |

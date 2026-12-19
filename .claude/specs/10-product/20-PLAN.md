@@ -419,7 +419,7 @@ between subpackages, dead code and co-change are what it can show.
 
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
-| PY0 | **How to parse** (Q116): the system Python running a small standard-library script gda ships (`python -I`, `ast.parse` only, the project's code never imported), or GraalPy embedded in gda's JVM | The first needs no dependency and parses exactly the project's grammar, and a Python project has Python; GraalPy needs no external Python but is a large dependency (trust analysis, the owner's yes) whose Python version may trail CPython's (unverified) | S / high: a decision before PY1 |
+| PY0 | **How to parse** (Q116, decided: D146): one standard-library script gda ships, `ast.parse` only, JSON out, behind a `PythonParser` interface; run by the system Python now, by GraalPy inside the JVM if gda is distributed without a Python | The system Python needs no dependency and parses the project's own grammar; the same script under GraalPy keeps one parser when the runner changes | S / high → decided; the GraalPy runner waits for a distribution need (its dependency analysis then) |
 | PY6 | **gda as a GraalVM native image** (separate from Python) | One binary, fast start; the Tooling API and ASM need reflection configuration | M / low |
 
 ### MG: planning a migration to a newer stack
