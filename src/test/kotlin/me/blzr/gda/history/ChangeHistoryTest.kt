@@ -25,6 +25,18 @@ class ChangeHistoryTest {
     }
 
     @Test
+    fun `keys a flat layout's Python file by its path when it is under one of the project's packages (PY9)`() {
+        try {
+            Git.pythonPackages = setOf("shop")
+            assertEquals("shop/core/money.py", Git.sourceKey("shop/core/money.py"))
+            assertEquals(null, Git.sourceKey("scripts/release.py"))
+            assertEquals(null, Git.sourceKey("tests/test_money.py"))
+        } finally {
+            Git.pythonPackages = emptySet()
+        }
+    }
+
+    @Test
     fun `sums the lines added and removed in each main source file`() {
         val log = listOf(
             "10\t2\tlib/src/main/kotlin/com/x/Foo.kt",

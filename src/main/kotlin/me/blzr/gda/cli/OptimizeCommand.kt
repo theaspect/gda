@@ -86,6 +86,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         run.describe().forEach { echo("  $it") }
 
         pythonExecutable = run.pythonExecutable
+        val python = me.blzr.gda.python.PythonReader.isPythonProject(projectDir)
         val clock = TimeSource.Monotonic.markNow()
         // The whole build is read: projects outside the include still use classes that might move.
         val read = cachedRead(projectDir)
@@ -103,6 +104,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // only its projects and bytecode were merged in.
         val merged = RepositoryReads.merge(read, otherReads.values.toList())
         val (projects, bytecode) = merged
+        // PY9: a flat layout's packages sit at the project's root; the history keys their files by their own path.
+        me.blzr.gda.history.Git.pythonPackages = if (!python) emptySet() else
+            read.bytecode.values.flatMap { it.sources.values }.map { it.substringBefore('/') }.toSet()
         // The change history is read fresh each run: it is quick, and it moves on with the target.
         // A fixed window's end makes the history, and so the run, the same after new commits (D134).
         me.blzr.gda.history.Git.until = run.historyUntil.takeIf { it.isNotBlank() }?.let(java.time.OffsetDateTime::parse)
@@ -141,7 +145,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         } else emptyMap()
         val fixes = me.blzr.gda.history.CommitMessages.fixes(messages, Regex(run.fixPattern))
         // Inlined constants' uses, from the sources (D075): the bytecode can't show them. Across repositories too (D087).
-        val texts = me.blzr.gda.structure.InlinedConstants.texts(projectDir) + repositoryDirs.flatMap { (name, dir) ->
+        // A Python project has no JVM sources: walking its tree for them (vendored native code too) only costs time (PY10).
+        val texts = (if (python) emptyMap() else me.blzr.gda.structure.InlinedConstants.texts(projectDir)) + repositoryDirs.flatMap { (name, dir) ->
             me.blzr.gda.structure.InlinedConstants.texts(dir).map { (key, text) -> "$name:$key" to text }
         }
         val constantUses = me.blzr.gda.structure.InlinedConstants.find(texts, classesOfSource)
@@ -195,7 +200,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
             repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors, run.extractContracts,
-            tolerateCycles = me.blzr.gda.python.PythonReader.isPythonProject(projectDir),
+            tolerateCycles = python,
         )
         if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->

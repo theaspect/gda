@@ -216,9 +216,17 @@ internal object Git {
     /** A Python `src/` layout's file (D147): the key is its path under `src`, as the Python reader's sources. */
     private val PYTHON_SOURCE_ROOT = Regex("""(?:^|/)src/(?!main/|test/)(.+\.py)$""")
 
+    /**
+     * A Python project's top-level packages (PY9): in a flat layout they sit at the repository's root, and a file
+     * under one is keyed by its own path. Empty for anything else.
+     */
+    @Volatile
+    var pythonPackages: Set<String> = emptySet()
+
     /** The path under its source root of a main source file, or null for anything else. */
     fun sourceKey(path: String): String? =
         SOURCE_ROOT.find(path)?.groupValues?.get(1) ?: PYTHON_SOURCE_ROOT.find(path)?.groupValues?.get(1)
+            ?: path.takeIf { it.endsWith(".py") && it.substringBefore('/') in pythonPackages }
 
     /**
      * The sources' fingerprint at [dir] (D139): its commit, the files changed or untracked, and the uncommitted diff,
