@@ -290,3 +290,7 @@ JDK 21. The build downloads Gradle 9.9.2 through the wrapper, checked against it
 ## Documentation
 
 Requirements, architecture, decisions, questions and the research journal: [.claude/specs](.claude/specs/CONTENTS.md).
+
+## License
+
+[Apache License 2.0](LICENSE).

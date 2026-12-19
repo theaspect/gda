@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Put the Apache 2.0 license into the first commit, rebase, force-push, and republish the release, removing the old one | the owner | D145; LICENSE added to the root commit (filter-branch: an interactive rebase needs a terminal), in the zip; v0.1.0 republished |
 | Q115 | A migration plan: the target versions (Java, the web framework, the DI framework), and read the target's cleanup umbrella as the starting list? | open | plan MG1–MG6 |
 | Q114 | A Python project: one distribution or several, a framework, a lock file? | open | plan PY1–PY5 |
 | — | Let gda analyze a Python project; help plan the migration of the target's old stack to newer Java and framework versions, blocked by old code that may be deleted: a graph task | the owner | plan PY1–PY5, MG1–MG6; Q114, Q115 |
