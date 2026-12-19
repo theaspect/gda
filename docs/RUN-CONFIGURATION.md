@@ -38,6 +38,7 @@ The format is Java `.properties`: `key = value`, `#` comments, lists comma-separ
 | Key | Default | What and why |
 | --- | --- | --- |
 | `project` | the `--project` directory | The build's root, relative to this file. gda compiles it and reads its bytecode. **gda runs its build scripts**: only trusted builds. |
+| `python.executable` | `python` | A Python project (a `pyproject.toml`, `setup.py` or `setup.cfg` and no Gradle build) is parsed by this Python, a command on the `PATH` or an interpreter's path: it only parses the sources (`ast`), nothing of the project runs (D146, D147). |
 | `include` | the whole build | Only this project and what it depends on, e.g. `:svc`. Everything is still read: projects outside it are frozen, because they still use classes that might move. |
 | `depth` | `module` | `module` moves classes between modules; `package` also moves them between packages (slower, finer). |
 | `maxMoves` | 50 | Stop after this many moves. 20 is enough to judge a run; the first moves matter most. |

@@ -72,6 +72,8 @@ data class RunConfig(
     val taskPattern: String = DEFAULT_TASK_PATTERN,
     /** A commit subject that marks a fix (D074). */
     val fixPattern: String = DEFAULT_FIX_PATTERN,
+    /** The Python that parses a Python project (D146, D147): a command on the PATH or a path to the interpreter. */
+    val pythonExecutable: String = "python",
     /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
     val consumers: Map<String, List<String>> = emptyMap(),
     /** Per consumer: the modules it takes, published (D068); `consumer.<name>.modules`. */
@@ -138,6 +140,7 @@ data class RunConfig(
         add("coChangeMin = $coChangeMin")
         add("taskPattern = $taskPattern")
         add("fixPattern = $fixPattern")
+        add("python.executable = $pythonExecutable")
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
@@ -219,7 +222,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -272,6 +275,7 @@ data class RunConfig(
                 coChangeMin = text("coChangeMin")?.toInt() ?: 2,
                 taskPattern = (text("taskPattern") ?: DEFAULT_TASK_PATTERN).also { Regex(it) },
                 fixPattern = (text("fixPattern") ?: DEFAULT_FIX_PATTERN).also { Regex(it) },
+                pythonExecutable = text("python.executable") ?: "python",
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
                 consumers = consumerKeys("").associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },

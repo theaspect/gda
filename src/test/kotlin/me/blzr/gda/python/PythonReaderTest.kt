@@ -1,0 +1,88 @@
+package me.blzr.gda.python
+
+import me.blzr.gda.structure.ReferenceKind
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import java.io.File
+
+/** The Python reader on the `python-shop` fixture, parsed by the machine's Python (skipped without one). */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class PythonReaderTest {
+    private val dir = File("src/test/resources/fixtures/python-shop")
+    private lateinit var read: me.blzr.gda.structure.StructureCache.Read
+
+    @BeforeAll
+    fun parse() {
+        assumeTrue(pythonAvailable(), "no python on the PATH")
+        read = PythonReader.read(dir, SystemPython())
+    }
+
+    private fun refs(from: String) = read.bytecode.values.flatMap { it.references }.filter { it.fromClass == from }
+
+    @Test
+    fun `knows a Python project from a Gradle build`() {
+        assertTrue(PythonReader.isPythonProject(dir))
+        assertFalse(PythonReader.isPythonProject(File("src/test/resources/fixtures/structure")))
+    }
+
+    @Test
+    fun `a module per subpackage of the root package, through a package holding only subpackages`() {
+        assertEquals(listOf(":shop", ":shop.core", ":shop.orders", ":shop.plugins.csv", ":shop.web"), read.projects.map { it.path })
+        // The pass-through package's __init__ stays with the module above it.
+        assertEquals(setOf("shop.__init__", "shop.__main__", "shop.plugins.__init__"), read.bytecode.getValue(":shop").classes)
+        assertEquals(setOf("shop.core.__init__", "shop.core.base", "shop.core.ids", "shop.core.money"), read.bytecode.getValue(":shop.core").classes)
+    }
+
+    @Test
+    fun `resolves absolute, relative and re-exported imports to the modules defining the names`() {
+        val app = refs("shop.web.app").map { it.toClass to it.toMember }.toSet()
+        // `from shop.orders import Order` goes through the package's __init__ to the module defining Order.
+        assertTrue("shop.orders.order" to "Order" in app, "$app")
+        // `import shop.core.money` then `shop.core.money.Money(...)`: the member from the attribute chain.
+        assertTrue("shop.core.money" to "Money" in app, "$app")
+        // `from shop.plugins.csv import export` imports a module: `export.write` is its member.
+        assertTrue("shop.plugins.csv.export" to "write" in app, "$app")
+
+        val order = refs("shop.orders.order")
+        assertEquals(ReferenceKind.INHERIT, order.single { it.toClass == "shop.core.base" }.kind)
+        // Money is used twice: a parameter's annotation and a call.
+        assertEquals(2, order.single { it.toClass == "shop.core.money" }.count)
+        // `from ..core import ids`, then `ids.new_id()`.
+        assertEquals("new_id", order.single { it.toClass == "shop.core.ids" }.toMember)
+        // An import under TYPE_CHECKING is a reference too: the type checker needs the module.
+        assertTrue(refs("shop.orders.repo").any { it.toClass == "shop.orders.order" && it.toMember == "Order" })
+    }
+
+    @Test
+    fun `module dependencies are the imports between modules`() {
+        assertEquals(setOf(":shop.core", ":shop.orders", ":shop.plugins.csv"), read.dependsOn.getValue(":shop.web"))
+        assertEquals(setOf(":shop.core"), read.dependsOn.getValue(":shop.orders"))
+        assertEquals(emptySet<String>(), read.dependsOn.getValue(":shop.core"))
+    }
+
+    @Test
+    fun `entry points and sources keyed as the history keys them`() {
+        assertEquals(setOf("shop.__main__"), read.bytecode.getValue(":shop").mains)
+        assertEquals("shop/core/money.py", read.bytecode.getValue(":shop.core").sources["shop.core.money"])
+    }
+
+    @Test
+    fun `a test belongs to the module it is named after, its other uses hold their modules`() {
+        // test_order.py tests shop.orders.order and also uses Money: Money is held where it is.
+        assertEquals(setOf("shop.core.money"), read.testUses.getValue(":shop.orders").keys)
+        // test_money.py uses only its own module: nothing held.
+        assertFalse(":shop.core" in read.testUses)
+        assertEquals(setOf(":shop.orders", ":shop.core"), read.testProjects)
+    }
+
+    private fun pythonAvailable(): Boolean = try {
+        ProcessBuilder("python", "--version").redirectErrorStream(true).start().waitFor() == 0
+    } catch (_: Exception) {
+        false
+    }
+}

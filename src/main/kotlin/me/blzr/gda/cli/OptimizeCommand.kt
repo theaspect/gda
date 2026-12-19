@@ -85,6 +85,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         echo("Run configuration:")
         run.describe().forEach { echo("  $it") }
 
+        pythonExecutable = run.pythonExecutable
         val clock = TimeSource.Monotonic.markNow()
         // The whole build is read: projects outside the include still use classes that might move.
         val read = cachedRead(projectDir)
@@ -194,6 +195,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
             repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors, run.extractContracts,
+            tolerateCycles = me.blzr.gda.python.PythonReader.isPythonProject(projectDir),
         )
         if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->
@@ -229,8 +231,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             return
         }
         // What the starting cost is made of, so a jump between runs needs no investigation (R043).
-        me.blzr.gda.optimize.Layout(problem, run.cost).breakdown().filterValues { kotlin.math.abs(it) >= 0.5 }.forEach { (term, value) ->
+        val startLayout = me.blzr.gda.optimize.Layout(problem, run.cost)
+        startLayout.breakdown().filterValues { kotlin.math.abs(it) >= 0.5 }.forEach { (term, value) ->
             progress("start cost $term = ${format(value)}")
+        }
+        // A Python project's packages may import each other (D148): its module cycles, which no move may add to.
+        for (constraint in problem.constraints.filterIsInstance<me.blzr.gda.optimize.Constraint.AcyclicAt>().filter { it.tolerateExisting }) {
+            startLayout.cyclicGroups(constraint.level).forEach { progress("a module cycle at the start: ${it.joinToString(" ⇄ ")}") }
         }
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +
@@ -434,8 +441,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
     }
 
-    /** Extracts, compiles and reads every project of the build. Runs the target's build. */
+    /** The Python that parses a Python project (`python.executable`, D147). */
+    private var pythonExecutable = "python"
+
+    /**
+     * Extracts, compiles and reads every project of the build. Runs the target's build. A Python project is parsed
+     * instead (D147): nothing of it runs.
+     */
     private fun read(projectDir: java.io.File): StructureCache.Read {
+        if (me.blzr.gda.python.PythonReader.isPythonProject(projectDir)) {
+            return me.blzr.gda.python.PythonReader.read(projectDir, me.blzr.gda.python.SystemPython(pythonExecutable), ::progress)
+        }
         val extractor = DependencyExtractor()
         progress("extracting the dependency graph of $projectDir")
         val build = extractor.extract(projectDir, listOf("compileClasspath"), artifacts = true)

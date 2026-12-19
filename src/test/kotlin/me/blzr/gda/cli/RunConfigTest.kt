@@ -49,6 +49,7 @@ class RunConfigTest {
         coChangeMin = 3,
         taskPattern = "TASK-[0-9]+",
         fixPattern = "(?i)oops",
+        pythonExecutable = "python3.12",
         consumers = mapOf("other" to listOf("com.example.jobs.*", "com.example.Tool")),
         consumerModules = mapOf("other" to listOf(":shared", ":util")),
         consumerForbid = mapOf("other" to listOf("io.framework", "x.Bean")),
@@ -95,7 +96,8 @@ class RunConfigTest {
         val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta" - "consumers" + "consumer.other" -
             "consumerModules" - "consumerForbid" - "consumerCopies" + "consumer.other.modules" + "consumer.other.forbid" +
             "consumer.other.copies" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
-            "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web"
+            "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web" -
+            "pythonExecutable" + "python.executable"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

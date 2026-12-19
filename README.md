@@ -31,6 +31,10 @@ model improves: this repository's [disagreements log](.claude/specs/60-research/
 You need **JDK 21** and **git**. The project to analyze must be a git checkout whose Gradle build works on your
 machine: gda runs that build (through its own Gradle wrapper) to compile it and read its bytecode.
 
+**Python projects** work too: a project with a `pyproject.toml` (or `setup.py`, `setup.cfg`) and no Gradle build
+is parsed by the system Python instead of built, so nothing of it runs. Its top-level subpackages are the modules,
+its files the units that move, its imports the references (D147).
+
 **Download** `gda-<version>.zip` from the [latest release](https://github.com/theaspect/gda/releases/latest) and
 unzip it anywhere. The command is `gda-<version>/bin/gda` (`gda.bat` on Windows): add that `bin` folder to your
 `PATH`, or call it by its path. Check it with `gda --version`.

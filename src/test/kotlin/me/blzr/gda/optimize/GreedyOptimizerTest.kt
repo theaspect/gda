@@ -92,6 +92,32 @@ class GreedyOptimizerTest {
         assertEquals(70.0, result.endCost)
     }
 
+    /** m1 ⇄ m2 at the start (A ⇄ B), as Python packages may import each other; m3 leans on m1. */
+    private fun cyclicStart(tolerate: Boolean) = problem {
+        group("m1") { group("p1") { atoms("A") } }
+        group("m2") { group("p2") { atoms("B") } }
+        group("m3") { group("p3") { atoms("C", "D") } }
+        edge("A", "B")
+        edge("B", "A")
+        edge("C", "A")
+        edge("D", "C")
+        acyclicAt("module", tolerateExisting = tolerate)
+    }
+
+    @Test
+    fun `a cycle at the start is tolerated when asked, and no move may add dependencies on a cycle (D148)`() {
+        assertFalse(Layout(cyclicStart(tolerate = false), levelsOnly).satisfiesConstraints())
+        val layout = Layout(cyclicStart(tolerate = true), levelsOnly)
+        assertTrue(layout.satisfiesConstraints())
+        assertEquals(listOf(listOf("m1", "m2")), layout.cyclicGroups(2))
+        // D into m1 adds m1 → m3 beside m3 → m1: all three modules on one cycle, four dependencies instead of two.
+        assertEquals("more dependencies on a cycle (2 → 4)", layout.violation(Relocate.atom("D", "p1")))
+        assertFalse(layout.allows(Relocate.atom("D", "p1")))
+        // B joining A dissolves the cycle.
+        assertEquals(null, layout.violation(Relocate.atom("B", "p1")))
+        assertTrue(layout.allows(Relocate.atom("B", "p1")))
+    }
+
     @Test
     fun `names why a move is forbidden - a pin, or the cycle it would close and the reference closing it`() {
         val layout = Layout(moduleCycle { acyclicAt("module") }, levelsOnly)

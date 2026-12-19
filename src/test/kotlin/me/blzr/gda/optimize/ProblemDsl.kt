@@ -46,8 +46,8 @@ class ProblemBuilder(private val levelNames: List<String>) {
         constraints += Constraint.Pinned(emptySet(), ids.toSet())
     }
 
-    fun acyclicAt(levelName: String) {
-        constraints += Constraint.AcyclicAt(levelNames.indexOf(levelName))
+    fun acyclicAt(levelName: String, tolerateExisting: Boolean = false) {
+        constraints += Constraint.AcyclicAt(levelNames.indexOf(levelName), tolerateExisting)
     }
 
     fun build() = Problem(

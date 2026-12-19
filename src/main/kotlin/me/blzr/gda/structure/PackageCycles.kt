@@ -21,8 +21,8 @@ object PackageCycles {
             .sortedWith(compareBy({ -it.second.size }, { it.first }))
     }
 
-    /** Tarjan's strongly connected components, iteratively. */
-    private fun components(graph: Map<String, Set<String>>): List<List<String>> {
+    /** Tarjan's strongly connected components, iteratively; module cycles too (D148). */
+    internal fun components(graph: Map<String, Set<String>>): List<List<String>> {
         val index = HashMap<String, Int>()
         val low = HashMap<String, Int>()
         val onStack = HashSet<String>()

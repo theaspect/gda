@@ -168,6 +168,8 @@ object StructureAdapter {
         splitVendors: Map<String, List<String?>> = emptyMap(),
         /** Extract contracts (M2, D106): the core's calls to a vendor part or a vendor class go to a contract part. */
         contracts: Boolean = false,
+        /** Module cycles at the start are tolerated, no move adding to them (a Python project, D148). */
+        tolerateCycles: Boolean = false,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -399,7 +401,7 @@ object StructureAdapter {
         // A pinned class's parts stay with it.
         val allPinned = pinnedAtoms + pinnedAtoms.flatMap { splitParts[it].orEmpty() }
         val constraints = buildList {
-            add(Constraint.AcyclicAt(moduleLevel))
+            add(Constraint.AcyclicAt(moduleLevel, tolerateCycles))
             // Freezing a module covers its packages and classes.
             if (frozen.isNotEmpty() || consumerGroups.isNotEmpty()) add(Constraint.Frozen(frozen + consumerGroups.values))
             if (allPinned.isNotEmpty()) add(Constraint.Pinned(allPinned))

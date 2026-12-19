@@ -23,6 +23,28 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R093: the first run on a Python project (2026-12-19)
+
+**Setup.** The owner's own Python project (one distribution, standard library only, about 13 subpackages), read by
+the new Python reader (D147) on the system Python 3.12; nothing of the project ran. A minimal configuration:
+`maxMoves = 20`, `historyDays = 365`, every weight at its default.
+
+**Facts.**
+
+- 129 source files and 73 test files parsed in about a second, no syntax errors; 12 modules, 129 atoms, 1 184
+  edges from 3 075 references.
+- The first attempt stopped: the start held a module cycle, which a Gradle build can't have. With D148: one
+  strongly connected set of 8 of the 12 modules, logged. Most imports between those modules were local (inside a
+  function).
+- 20 moves, cost −1 709.5 → −2 182.8, the search 1.4 s; the run 18.8 s, 16 s of it scanning the tree for Kotlin
+  constants, which a Python project has none of.
+- Among the moves: whole packages into the root package, the root's `__init__` moving out, single files between
+  subpackages. Not assessed.
+
+**Conclusions.** The reader and the rest of gda fit: no change past the read but the cycle rule. The defaults were
+tuned on JVM builds and the run is unassessed, so its moves are no recommendation yet (PY11). Local imports and
+module cycles are the Python project's most visible structure, and gda shows neither yet (PY7, PY8).
+
 ## R092: the previous configuration rerun on both repositories' current sources (2026-12-16)
 
 **Setup.** R090's configuration unchanged; the target eight days on (one new module dependency, two renames, a

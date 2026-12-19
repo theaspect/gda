@@ -16,6 +16,15 @@ class ChangeHistoryTest {
     }
 
     @Test
+    fun `keys a Python src layout's file by its path under src, tests and Gradle source sets aside`() {
+        assertEquals("shop/core/money.py", Git.sourceKey("src/shop/core/money.py"))
+        assertEquals("shop/core/money.py", Git.sourceKey("svc/src/shop/core/money.py"))
+        assertEquals(null, Git.sourceKey("tests/test_money.py"))
+        assertEquals("com/x/Foo.kt", Git.sourceKey("lib/src/main/kotlin/com/x/Foo.kt"))
+        assertEquals(null, Git.sourceKey("lib/src/test/python/x.py"))
+    }
+
+    @Test
     fun `sums the lines added and removed in each main source file`() {
         val log = listOf(
             "10\t2\tlib/src/main/kotlin/com/x/Foo.kt",

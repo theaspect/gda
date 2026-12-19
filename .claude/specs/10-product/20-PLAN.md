@@ -404,10 +404,10 @@ needs no build, so nothing of the project runs (gda runs a Gradle build's script
 
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
-| PY1 | **The structure**: distributions (each `pyproject.toml` / `setup.cfg`, a workspace's members) as modules, packages as groups, modules (files) and their top-level classes and functions as atoms; edges from `import` and `from … import` statements read with the standard `ast` module, without executing anything | The `Problem` the optimizer needs; relative imports, `__init__` re-exports and `TYPE_CHECKING` imports handled | L / high: opens gda to a second ecosystem |
+| PY1 | **The structure**: distributions (each `pyproject.toml` / `setup.cfg`, a workspace's members) as modules, packages as groups, modules (files) and their top-level classes and functions as atoms; edges from `import` and `from … import` statements read with the standard `ast` module, without executing anything | The `Problem` the optimizer needs; relative imports, `__init__` re-exports and `TYPE_CHECKING` imports handled | L / high → **done** (D147): actual M / high (R093: 129 files read in a second, the search in 1.4 s) |
 | PY2 | **Declared and used dependencies**: `[project.dependencies]`, lock files (`uv.lock`, `poetry.lock`, `requirements*.txt`) against what the imports use; sizes from installed distributions when a virtual environment is given | The library terms and the declared-but-unused report, as for Gradle | M / medium |
 | PY3 | **Entry points and frameworks**: `[project.scripts]`, `__main__`, web routes (FastAPI, Flask, Django URL configurations) and task decorators as entry points | Applications and their reach, dead code | M / medium |
-| PY4 | **Tests as fixed users**: `tests/` and `test_*.py` modules, pytest fixtures (`conftest.py`) | A test moves with its code; tests reached by a change (the rebuild term) | S / medium |
+| PY4 | **Tests as fixed users**: `tests/` and `test_*.py` modules, pytest fixtures (`conftest.py`) | A test moves with its code; tests reached by a change (the rebuild term) | S / medium → **done** with PY1 (D147) |
 | PY5 | **History, teams, co-change, effects**: the git readers are language-neutral already; repository and ORM calls (SQLAlchemy, Django ORM) as read and write effects for ED1 | Reuse | S / medium, after PY1 |
 
 The owner's project (Q114, read 2026-12-19, its sources only): one distribution, Python 3.12 or newer, standard
@@ -420,6 +420,11 @@ between subpackages, dead code and co-change are what it can show.
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
 | PY0 | **How to parse** (Q116, decided: D146): one standard-library script gda ships, `ast.parse` only, JSON out, behind a `PythonParser` interface; run by the system Python now, by GraalPy inside the JVM if gda is distributed without a Python | The system Python needs no dependency and parses the project's own grammar; the same script under GraalPy keeps one parser when the runner changes | S / high → decided; the GraalPy runner waits for a distribution need (its dependency analysis then) |
+| PY7 | **Local imports apart**: an import inside a function is a deliberate deferral (the usual way around a circular import); count it as a dependency of its own kind, shown apart, weighed apart | R093: most imports on the start's module cycle were local | S / high |
+| PY8 | **Module cycles in the report and the cost**: a report section with each cycle and the imports closing it; a term per dependency on a cycle, so moves that break one win | R093: one cycle held eight of twelve modules, only logged | M / high |
+| PY9 | **A flat layout's history**: packages at the project's root, not under `src/`, get no history key | The history keys only `src/` files | S / medium |
+| PY10 | **Skip the JVM-only source scans** (inlined constants, copies) on a Python project, and vendored trees (`third_party/`) | R093: 16 s of 18 went to scanning for Kotlin constants in a tree of native submodules | S / low |
+| PY11 | **Assess R093** with an agent of the project's context, then tune: the defaults were made for JVM builds (moves into the root package, `__init__` files moving) | The first run is untuned and unassessed | S / high |
 | PY6 | **gda as a GraalVM native image** (separate from Python) | One binary, fast start; the Tooling API and ASM need reflection configuration | M / low |
 
 ### MG: planning a migration to a newer stack

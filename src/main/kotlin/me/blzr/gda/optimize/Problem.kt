@@ -38,8 +38,12 @@ sealed interface Constraint {
     /** These atoms and groups stay where they are: neither they nor a group holding them moves. */
     data class Pinned(val atoms: Set<String>, val groups: Set<String> = emptySet()) : Constraint
 
-    /** The graph between the groups of [level] stays acyclic. */
-    data class AcyclicAt(val level: Int) : Constraint
+    /**
+     * The graph between the groups of [level] stays acyclic. With [tolerateExisting] (a Python project, D148: its
+     * packages may import each other) the start may hold cycles, and a move may not add dependencies on a cycle; for
+     * an acyclic start that is the same rule.
+     */
+    data class AcyclicAt(val level: Int, val tolerateExisting: Boolean = false) : Constraint
 
     /**
      * Nothing moves into, out of or within these groups, such as vendor or generated code; edges to their atoms still

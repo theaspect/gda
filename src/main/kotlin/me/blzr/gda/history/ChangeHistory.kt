@@ -213,8 +213,12 @@ internal object Git {
 
     private val SOURCE_ROOT = Regex("""(?:^|/)src/main/(?:kotlin|java|groovy)/(.+\.(?:kt|java|groovy))$""")
 
+    /** A Python `src/` layout's file (D147): the key is its path under `src`, as the Python reader's sources. */
+    private val PYTHON_SOURCE_ROOT = Regex("""(?:^|/)src/(?!main/|test/)(.+\.py)$""")
+
     /** The path under its source root of a main source file, or null for anything else. */
-    fun sourceKey(path: String): String? = SOURCE_ROOT.find(path)?.groupValues?.get(1)
+    fun sourceKey(path: String): String? =
+        SOURCE_ROOT.find(path)?.groupValues?.get(1) ?: PYTHON_SOURCE_ROOT.find(path)?.groupValues?.get(1)
 
     /**
      * The sources' fingerprint at [dir] (D139): its commit, the files changed or untracked, and the uncommitted diff,

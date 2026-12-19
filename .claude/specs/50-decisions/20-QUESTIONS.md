@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q117 | Start PY1, the Python reader: the script's JSON into gda's model, the project's subpackages as modules, then a first run on the owner's project? | yes, go on | D147, D148; R093; plan PY7–PY11 |
 | — | Put the Apache 2.0 license into the first commit, rebase, force-push, and republish the release, removing the old one | the owner | D145; LICENSE added to the root commit (filter-branch: an interactive rebase needs a terminal), in the zip; v0.1.0 republished |
 | Q116 | Parse Python with the system Python (a stdlib script, `ast.parse` only) or with GraalPy embedded in gda? | the system Python now, replaceable by GraalVM if we distribute | D146: one script behind `PythonParser`, two runners |
 | Q115 | A migration plan: the target versions (Java, the web framework, the DI framework), and read the target's cleanup umbrella as the starting list? | the latest possible | plan MG: a profile against the newest releases, confirmed when written |

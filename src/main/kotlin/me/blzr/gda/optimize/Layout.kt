@@ -844,7 +844,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             is Constraint.Frozen -> move.nodes.all { isMovable(it, move.level) } && targetIsOpen(move.target)
             is Constraint.Pinned -> move.nodes.none { movesPinned(it, move.level, constraint) }
             // The graph between groups of a level changes only when nodes below that level change parents.
-            is Constraint.AcyclicAt -> move.level >= constraint.level || trial(move) { isAcyclicAt(constraint.level) }
+            is Constraint.AcyclicAt -> move.level >= constraint.level || when {
+                constraint.tolerateExisting -> trial(move) { cyclicArcs(constraint.level) } <= cyclicArcs(constraint.level)
+                else -> trial(move) { isAcyclicAt(constraint.level) }
+            }
         }
     }
 
@@ -885,7 +888,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** Whether the current layout keeps every constraint; pinned and frozen nodes trivially do. */
     fun satisfiesConstraints(): Boolean = problem.constraints
         .filterIsInstance<Constraint.AcyclicAt>()
-        .all { isAcyclicAt(it.level) }
+        .all { it.tolerateExisting || isAcyclicAt(it.level) }
+
+    /** The groups of [arcLevel] on a cycle, each strongly connected set sorted, the largest first (D148). */
+    fun cyclicGroups(arcLevel: Int): List<List<String>> =
+        me.blzr.gda.structure.PackageCycles.components(arcsAt(arcLevel)).filter { it.size > 1 }.map { it.sorted() }.sortedBy { -it.size }
 
     /** [total] computed from nothing but the problem and the current hierarchy; for checking the counters. */
     fun costFromScratch(): Double {
@@ -1377,8 +1384,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     private fun isAcyclicAt(arcLevel: Int): Boolean = cycleAt(arcLevel) == null
 
-    /** A cycle among the groups at [arcLevel], as its path (`a, b, a`), or null when there is none. */
-    private fun cycleAt(arcLevel: Int): List<String>? {
+    /** The arcs between the groups at [arcLevel]: group → the groups it depends on. */
+    private fun arcsAt(arcLevel: Int): Map<String, Set<String>> {
         val arcs = mutableMapOf<String, MutableSet<String>>()
         val kept = edgeArcs[arcLevel]
         if (kept != null) for ((from, to) in kept.keys) arcs.getOrPut(from) { mutableSetOf() } += to
@@ -1387,6 +1394,20 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val target = atomChain(edgeTo[index])[arcLevel - 1]
             if (source != target) arcs.getOrPut(source) { mutableSetOf() } += target
         }
+        return arcs
+    }
+
+    /** How many arcs at [arcLevel] lie on a cycle (both ends in one strongly connected set), D148. */
+    private fun cyclicArcs(arcLevel: Int): Int {
+        val arcs = arcsAt(arcLevel)
+        val componentOf = HashMap<String, Int>()
+        me.blzr.gda.structure.PackageCycles.components(arcs).forEachIndexed { i, members -> members.forEach { componentOf[it] = i } }
+        return arcs.entries.sumOf { (from, tos) -> tos.count { componentOf[it] == componentOf[from] } }
+    }
+
+    /** A cycle among the groups at [arcLevel], as its path (`a, b, a`), or null when there is none. */
+    private fun cycleAt(arcLevel: Int): List<String>? {
+        val arcs = arcsAt(arcLevel)
         val done = HashSet<String>()
         val path = ArrayList<String>()
         val onPath = HashSet<String>()
@@ -1414,6 +1435,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (!(move.nodes.all { isMovable(it, move.level) } && targetIsOpen(move.target))) return "a frozen module"
         for (constraint in problem.constraints.filterIsInstance<Constraint.AcyclicAt>()) {
             if (move.level >= constraint.level) continue
+            if (constraint.tolerateExisting) {
+                val before = cyclicArcs(constraint.level)
+                val after = trial(move) { cyclicArcs(constraint.level) }
+                if (after > before) return "more dependencies on a cycle ($before → $after)"
+                continue
+            }
             val moved = move.nodes.flatMapTo(HashSet()) { atomsUnder(it, move.level) }
             val (cycle, witness) = trial(move) { cycleAt(constraint.level)?.let { it to witness(it, constraint.level, moved) } } ?: continue
             return "a cycle ${cycle.joinToString(" → ")}" + witness?.let { " ($it)" }.orEmpty()
