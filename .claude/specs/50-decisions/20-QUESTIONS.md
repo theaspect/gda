@@ -9,8 +9,9 @@ come last, unnumbered.
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
 | — | Put the Apache 2.0 license into the first commit, rebase, force-push, and republish the release, removing the old one | the owner | D145; LICENSE added to the root commit (filter-branch: an interactive rebase needs a terminal), in the zip; v0.1.0 republished |
-| Q115 | A migration plan: the target versions (Java, the web framework, the DI framework), and read the target's cleanup umbrella as the starting list? | open | plan MG1–MG6 |
-| Q114 | A Python project: one distribution or several, a framework, a lock file? | open | plan PY1–PY5 |
+| Q116 | Parse Python with the system Python (a stdlib script, `ast.parse` only) or with GraalPy embedded in gda? | open (recommended: the system Python; no dependency, the project's own grammar) | plan PY0 |
+| Q115 | A migration plan: the target versions (Java, the web framework, the DI framework), and read the target's cleanup umbrella as the starting list? | the latest possible | plan MG: a profile against the newest releases, confirmed when written |
+| Q114 | A Python project: one distribution or several, a framework, a lock file? | check the owner's project; can we use GraalVM? | read: one distribution, standard library only, 13 subpackages, its own web server; plan PY0, PY6 |
 | — | Let gda analyze a Python project; help plan the migration of the target's old stack to newer Java and framework versions, blocked by old code that may be deleted: a graph task | the owner | plan PY1–PY5, MG1–MG6; Q114, Q115 |
 | — | Conway's law is said to make modules reflect the team; they reflect every team that has worked on the application | the owner | journal A9 (D064's premise revised); plan TODO *Past teams*, CW1–CW4 |
 | — | Add a list of decomposition methods (two slides: Meyer, Jacobson, Reenskaug, Brown, DCI, Larman, Coplien, Wirfs-Brock, West, Righting Software, DDD; layered, Myers, screaming, Martin's package principles, Parnas, Löwy's volatility, Constantine, RUP, hexagonal, by feature, clean) and effect-based decomposition (Zhidkov, 2023) as items to investigate | the owner | plan ED1 (read: operations, resources, read and write effects; ED1a–e), DM1–DM22 (summaries from memory, unverified) |

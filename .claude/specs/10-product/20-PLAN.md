@@ -410,7 +410,17 @@ needs no build, so nothing of the project runs (gda runs a Gradle build's script
 | PY4 | **Tests as fixed users**: `tests/` and `test_*.py` modules, pytest fixtures (`conftest.py`) | A test moves with its code; tests reached by a change (the rebuild term) | S / medium |
 | PY5 | **History, teams, co-change, effects**: the git readers are language-neutral already; repository and ORM calls (SQLAlchemy, Django ORM) as read and write effects for ED1 | Reuse | S / medium, after PY1 |
 
-Open (Q114): the owner's project's shape: one distribution or several, a framework, a lock file.
+The owner's project (Q114, read 2026-12-19, its sources only): one distribution, Python 3.12 or newer, standard
+library only (no dependencies, no lock file), about 115 source files in 13 subpackages, 73 test files in a flat
+`tests/`, a `__main__` entry point, its own `http.server` viewer, sqlite storage, native code in git submodules
+(not Python), one author. So: the module level is the top-level subpackages (a setting: which package depth is
+a module), PY2 has nothing to weigh, PY3 needs no framework, the team terms say nothing; layering, cycles
+between subpackages, dead code and co-change are what it can show.
+
+| # | Item | Why | Expected |
+| --- | --- | --- | --- |
+| PY0 | **How to parse** (Q116): the system Python running a small standard-library script gda ships (`python -I`, `ast.parse` only, the project's code never imported), or GraalPy embedded in gda's JVM | The first needs no dependency and parses exactly the project's grammar, and a Python project has Python; GraalPy needs no external Python but is a large dependency (trust analysis, the owner's yes) whose Python version may trail CPython's (unverified) | S / high: a decision before PY1 |
+| PY6 | **gda as a GraalVM native image** (separate from Python) | One binary, fast start; the Tooling API and ASM need reflection configuration | M / low |
 
 ### MG: planning a migration to a newer stack
 
@@ -430,8 +440,10 @@ upgrade (read-only, private) is the first evidence to read.
 | MG5 | **Waves**: modules in a dependency order that can move once their dependencies have; for what can't move yet, a minimum cut (GA5) isolating its blockers into one module (a strangler), so the rest moves now; per wave the classes and references to change and the tests covering them | The migration plan itself, as reviewable steps, each a pull request or a few, assessed by agents like moves | L / high |
 | MG6 | **A dual-stack check**: modules another repository loads under a different framework version (the sibling's newer DI framework, B001) as a constraint on the order | A shared library must load in both stacks until both move | S / medium |
 
-Open (Q115): the target versions (Java, the web framework, the DI framework), and whether the plan should read the
-target's cleanup umbrella as its starting list.
+Target versions (Q115, the owner): **the latest possible** of each, so a stack profile is written against the
+newest releases when it is made, each version confirmed then from its release page (unverified until read), and
+the plan says which constraint stops short of the latest (a library with no compatible release, a dual-stack
+module). The target's cleanup umbrella item stays the first evidence to read (read-only, private).
 
 ## Next: checking in practice
 
