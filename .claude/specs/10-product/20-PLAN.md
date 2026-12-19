@@ -310,6 +310,80 @@ an own implementation is preferred for anything small.
 | GA7 | **Label propagation or spectral clustering** as cheaper community detection | Near-linear time on large builds; compared with GA1 on the same groups | S / low: only if GA1 is too slow |
 | GA8 | **Min-cost flow** | Checked whether any term maps to a flow problem (dependency direction, library weight); none obvious yet | S / low: a note, until a term needs it |
 
+## Next: decomposition methods to investigate (the owner, 2026-12-19)
+
+How others decompose a system into modules, and what gda could take from each: a signal, a cost term, a move
+generator or a report check. The effect-based decomposition comes first: it was read (2026-12-19) and fits what gda
+already reads. The one-line summaries of the other methods are **from memory, unverified**: reading the source is
+each item's first step, and its row records what it turned out to say.
+
+### ED1: effect-based decomposition (read)
+
+Source: Alexey Zhidkov, "A rational approach to decomposing systems into modules or microservices" (in Russian,
+2023-04-15, https://azhidkov.pro/posts/23/04/ergonomic-decomposition/; his JPoint 2023 talk). It cites
+Tyszberowicz et al., "Identifying Microservices Using Functional Decomposition", for a similar approach.
+
+- **The model.** A system is **operations** (endpoints, jobs), **resources** (tables, message topics, external API
+  clients) and **effects** between them: an operation **reads** a resource (SELECT) or **writes** it (INSERT,
+  UPDATE, DELETE). In code: operations are service methods, resources entities and repositories, effects repository
+  calls.
+- **Why.** A resource is a global variable: every module touching it shares *common environment coupling*. Keep
+  that coupling inside one module. Writes couple more than reads: concurrent writes need ordering.
+- **A good clustering:** no cycles between clusters; **every write effect inside one cluster**; reads across
+  clusters few; each cluster easy to name.
+- **The algorithm**, repeated until nothing changes:
+  1. each unclustered resource with the operations that touch only it, write only it, or read it as their main
+     resource;
+  2. any unclustered element connected to one cluster only joins it;
+  3. two unclustered resources sharing an operation join as one when "deleting one makes the other meaningless";
+     an operation that both reads and writes a group counts as writing it.
+
+  Operations touching several clusters are decided last: their own cluster, the cluster of the actor that calls
+  them, or the clusters merged, by a score of **crossing reads + 2 × crossing writes** (lower is better), each
+  option checked by naming: a low-level name means pathological decoupling, no name means a god object. When no
+  option works, change the design: split a resource by columns, decouple a write through a queue, copy a read-only
+  resource.
+- **Its limits** (the author's): needs a clear picture of the system; tried on projects up to about one
+  person-year; fits stateful systems with rich state rules, not stateless ones such as compilers.
+
+What gda has: tables with their entity's module and the modules whose repositories or queries reach them (D084, the
+report's *Tables* section); entry points (controllers, jobs, listeners); repository-to-entity ties. What it lacks:
+
+| # | Item | Why | Expected |
+| --- | --- | --- | --- |
+| ED1a | **Read and write effects**: each repository method and `@Query` classified read or write (method name `save`/`update`/`delete`…, SQL verb), and each call from an operation's reach to it | The effect diagram's edges; today a table's users are counted with no direction | M / high: the input every other ED item needs |
+| ED1b | **The effects report**: per table, the modules writing it and the modules reading it; tables written from two modules first; the score reads + 2 × writes across module bounds | A checkable claim per table ("written from three modules"), cheap pull requests where one module should own the writes | S / high, after ED1a |
+| ED1c | **An effects cost term**: crossing reads + 2 × crossing writes (weights as settings, default 0) | Moves that gather a table's writers into one module, which the class-reference terms don't see (a repository call is one reference like any other) | M / high: the CLAUDE.md checklist for a new term |
+| ED1d | **An effect-cluster move generator**: the article's three steps as candidate moves (a table's writers and its entity into one module) | Joint moves greedy single moves miss (like `ConsumerMoves`); compare with cluster moves (GA1) | M / medium |
+| ED1e | **Agent naming check** in the assessment: a cluster the agent can't name, or names only technically ("read notifications"), is Partly | The article's naming test, which no cost term can compute; it fits the agents' role | S / medium: a line in the gda skill |
+
+### DM: other decomposition methods (from the owner's list; summaries unverified)
+
+| # | Method | What gda could take (to check) | Expected |
+| --- | --- | --- | --- |
+| DM1 | **Package principles** (Robert Martin): REP, CCP, CRP, ADP, SDP, SAP | CCP is co-change (built); CRP: classes used together; ADP: no module cycles; SDP and SAP as metrics: instability I = Ce/(Ca+Ce), abstractness A, distance from the main sequence D = abs(A + I − 1) per module | S / high: plain metrics for `Metrics` and the report |
+| DM2 | **Parnas's criteria** (information hiding, 1972) | A module hides a design decision likely to change: change history and co-change as the signal (built); the report could name each module's "secret" (what changes inside it only) | S / medium |
+| DM3 | **Volatility-based decomposition** (Juval Löwy, *Righting Software*) | Decompose by what changes, not by function: change frequency and co-change clusters as module seeds; his layers (managers, engines, resource access, resources, utilities) as a direction rule | M / medium |
+| DM4 | **Structured design** (Larry Constantine; with Yourdon) | Coupling kinds (data, stamp, control, common, content) and cohesion kinds; common coupling = shared global state, the same idea as ED1; classify references by kind from the bytecode | M / medium |
+| DM5 | **Composite/structured design** (Glenford Myers) | Module strength and coupling scales, the same family as DM4; a check against gda's terms | S / low |
+| DM6 | **Layered architecture** | A declared layer order and violations of it: a direction rule like vendors (penalty per upward reference) | S / medium: a setting |
+| DM7 | **Clean architecture** (Robert Martin) | The dependency rule (inner circles know nothing of outer ones): entities and use cases free of frameworks; check framework imports per module | S / medium |
+| DM8 | **Hexagonal architecture** (Alistair Cockburn, ports and adapters) | Vendor and infrastructure code as adapters behind ports: gda's vendor and contract terms are close; check a port per adapter | S / medium |
+| DM9 | **Screaming architecture** (Robert Martin) | Top-level packages named after the domain, not the framework: a report check on package names | S / low |
+| DM10 | **Feature-based decomposition** (package by feature) | Feature scatter is built (task ids in commits, `taskModules`); compare package-by-layer against package-by-feature trees | S / medium |
+| DM11 | **Component decomposition** (Simon Brown, C4) | Package by component: a component's public interface and its hidden implementation; the "public, only their module uses them" section is close | S / low |
+| DM12 | **Domain-driven design** (Eric Evans) | Bounded contexts and aggregates (a consistency boundary: one aggregate written by one module, as in ED1); the context map as a picture of module relations; the ubiquitous language as a naming check | M / high: overlaps ED1 |
+| DM13 | **GRASP** (Craig Larman) | Information Expert (methods to move, built), Creator, Controller, Low Coupling / High Cohesion, Pure Fabrication, Indirection, Protected Variations: which are checkable from bytecode | S / medium |
+| DM14 | **Object Design / responsibility-driven design** (Rebecca Wirfs-Brock) | Roles, responsibilities and collaborations: role interfaces (alike classes, built) and stereotypes per class | S / low |
+| DM15 | **Object Thinking** (David West) | Objects by behaviour, not data: data classes with logic elsewhere (anemic models) as a report check | S / low |
+| DM16 | **OOSE** (Ivar Jacobson) | Use-case driven, entity / control / boundary classes: a stereotype per class from its references, and use cases from entry points | M / low |
+| DM17 | **OORam** (Trygve Reenskaug) | Role modelling: collaborations as role models; overlaps DM14 and DM18 | S / low |
+| DM18 | **Data Context Interaction** (Reenskaug, Coplien) | Data objects separate from use-case contexts that cast them in roles; contexts from entry points | M / low |
+| DM19 | **Lean Architecture** (James Coplien) | Domain structure (what the system is) apart from behaviour (what it does, DCI); overlaps DM12 and DM18 | S / low |
+| DM20 | **Object-Oriented Software Construction** (Bertrand Meyer) | Design by contract, abstract data types, the open-closed principle: contracts as a signal (contract modules are built) | S / low |
+| DM21 | **Rational Unified Process** | Use-case driven, the 4+1 views: a process more than a decomposition rule; likely nothing to compute | S / low |
+| DM22 | **Righting Software** (Juval Löwy) as a whole | The method behind DM3: its layer rules and "decompose by volatility" with examples to test gda's terms against | S / medium |
+
 ## Next: checking in practice
 
 | # | Item | How | Expected |
