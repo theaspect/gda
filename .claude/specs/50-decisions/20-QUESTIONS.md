@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Which graph algorithm does the optimizer use (something like traffic optimization)? Write the alternatives down as items to investigate | the owner | answered: Newman's modularity with a resolution per level, greedy local search, connected components, Tarjan; plan GA1–GA8 (Leiden, Louvain, Kernighan–Lin / Fiduccia–Mattheyses, annealing, max-flow min-cut, multilevel partitioning, label propagation, min-cost flow) |
 | Q112 | Push the quick-start commit? | update it with the current run information first (read as: the release's download-and-run steps), then publish | README and the agent page point to the release; pushed |
 | Q111 | Publish a GitHub release with the distribution zip, so a user downloads, unzips and runs `bin/gda`? | yes | v0.1.0 with `gda-0.1.0.zip` |
 | — | The README doesn't say how to run gda; clone it, or run a jar? | the owner | a Quick start (clone and build; no release yet), checked on a fixture copy; plan Q110 |

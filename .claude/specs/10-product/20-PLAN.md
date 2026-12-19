@@ -289,6 +289,27 @@ how often the team did it by hand (commits) or how many debt items ask for it.
 | M4 | Calibrate weights on the assessments | Agree/Disagree verdicts are labels: fit the weights that agree most | M / high, once enough runs are assessed |
 | L1 | **Repositories as a level** (built: D087; a run on the target and its sibling pending) above modules: a team's builds read together, one importing modules of another as published artifacts (coordinates matched to the other build's modules) | A team has several repositories; a sibling imports some of the target's modules, and holds copies of its classes. Today the sibling is a planned consumer seeded by hand from its sources | L / high. Must keep what the copy and inlined-constant work found (Q58): copies across repositories recommended for merging, enum `.name` uses as ties |
 
+## Next: search and graph algorithms (to investigate)
+
+Today: the cost is Newman's directed modularity (unnormalized, a Reichardt–Bornholdt resolution per level) plus the
+penalty terms; the search is greedy local search (hill climbing: the best single move, repeated); cluster moves come
+from connected components; package cycles from Tarjan's strongly connected components (a report section only). Each
+item below is an alternative to investigate, not a decision: first a synthetic experiment (an **E** entry: planted
+packages and modules, the greedy result as the baseline, final cost and recovered partition compared), then a run
+on a real target with its moves assessed. A library needs the dependency analysis first (CLAUDE.md §Dependencies);
+an own implementation is preferred for anything small.
+
+| # | Item | Why | Expected |
+| --- | --- | --- | --- |
+| GA1 | **Leiden for cluster moves** (D032 deferred it): communities inside a group instead of its connected components | Components take anything connected, so one shared helper fuses two features into one cluster; Leiden finds dense, well-connected sub-communities (Louvain can return disconnected ones) | M / medium: better cluster candidates; measure how many cluster moves the agents Agree with, against components |
+| GA2 | **Louvain, multilevel**, as a reference optimum for the modularity term alone | Shows how far greedy single moves stop from what modularity could reach, and whether the gap matters once the penalty terms count | S / medium: a benchmark in `./gradlew experiment`, not a replacement |
+| GA3 | **Kernighan–Lin / Fiduccia–Mattheyses** passes: move each atom once (locked after), accepting worsening moves, keep the best prefix of the pass | Minimum-cut partitioning (from circuit layout: the least "traffic" between blocks); escapes the local minima greedy stops in, the joint gains M3 targets with a lookahead | M / medium-high: compare final cost and agreed moves with greedy; `Layout`'s incremental deltas already fit it |
+| GA4 | **Simulated annealing or tabu search** | The same goal as GA3, stochastic; needs a fixed seed for reproducible runs, and a report that explains a chain holding worsening steps | M / low-medium: only if GA3 leaves gains on the table |
+| GA5 | **Max-flow / min-cut for extractions** (Edmonds–Karp or push–relabel; capacities from the cost terms) | "What is the least to cut so a planned consumer's classes stop reaching what it may not load, or an application stops dragging a library": a minimum cut answers it exactly, where consumer moves search greedily | M / high: a candidate generator for consumer and application moves, checked against `ConsumerMoves` on a real run |
+| GA6 | **Multilevel partitioning (METIS-style: coarsen, partition, refine)** for a layout from scratch | A green-field proposal shows the structure the model wants; gda's moves stay incremental, one pull request each | L / low: a reference picture, not pull requests |
+| GA7 | **Label propagation or spectral clustering** as cheaper community detection | Near-linear time on large builds; compared with GA1 on the same groups | S / low: only if GA1 is too slow |
+| GA8 | **Min-cost flow** | Checked whether any term maps to a flow problem (dependency direction, library weight); none obvious yet | S / low: a note, until a term needs it |
+
 ## Next: checking in practice
 
 | # | Item | How | Expected |
