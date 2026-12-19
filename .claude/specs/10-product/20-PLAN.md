@@ -393,6 +393,46 @@ report's *Tables* section); entry points (controllers, jobs, listeners); reposit
 | DM21 | **Rational Unified Process** | Use-case driven, the 4+1 views: a process more than a decomposition rule; likely nothing to compute | S / low |
 | DM22 | **Righting Software** (Juval Löwy) as a whole | The method behind DM3: its layer rules and "decompose by volatility" with examples to test gda's terms against | S / medium |
 
+## Next: new uses (the owner, 2026-12-19)
+
+### PY: Python projects
+
+The owner has a Python project to analyze. gda's reader is JVM-only (the Gradle Tooling API, bytecode), but the
+optimizer, the cost terms and the reports work on a language-neutral `Problem` (atoms, groups, edges, users): a
+Python project needs a reader that builds one, and nothing past it changes. A gain on the way: reading Python
+needs no build, so nothing of the project runs (gda runs a Gradle build's scripts today).
+
+| # | Item | Why | Expected |
+| --- | --- | --- | --- |
+| PY1 | **The structure**: distributions (each `pyproject.toml` / `setup.cfg`, a workspace's members) as modules, packages as groups, modules (files) and their top-level classes and functions as atoms; edges from `import` and `from … import` statements read with the standard `ast` module, without executing anything | The `Problem` the optimizer needs; relative imports, `__init__` re-exports and `TYPE_CHECKING` imports handled | L / high: opens gda to a second ecosystem |
+| PY2 | **Declared and used dependencies**: `[project.dependencies]`, lock files (`uv.lock`, `poetry.lock`, `requirements*.txt`) against what the imports use; sizes from installed distributions when a virtual environment is given | The library terms and the declared-but-unused report, as for Gradle | M / medium |
+| PY3 | **Entry points and frameworks**: `[project.scripts]`, `__main__`, web routes (FastAPI, Flask, Django URL configurations) and task decorators as entry points | Applications and their reach, dead code | M / medium |
+| PY4 | **Tests as fixed users**: `tests/` and `test_*.py` modules, pytest fixtures (`conftest.py`) | A test moves with its code; tests reached by a change (the rebuild term) | S / medium |
+| PY5 | **History, teams, co-change, effects**: the git readers are language-neutral already; repository and ORM calls (SQLAlchemy, Django ORM) as read and write effects for ED1 | Reuse | S / medium, after PY1 |
+
+Open (Q114): the owner's project's shape: one distribution or several, a framework, a lock file.
+
+### MG: planning a migration to a newer stack
+
+The owner's target can't move to a newer Java, its web framework's next major version and its DI framework's next
+major version, because of old code; some of it can probably be deleted. Planning that is a graph task: what blocks
+each module, what to delete first, in which order modules can move, and what to isolate so the rest moves now.
+Related: the deferred web study of a framework's migration (§Deferred), plan Q87 and Q100 (versions), Q91
+(`@Deprecated`), GA5 (min-cut), the dead-code report. The target's own umbrella item for a cleanup before the
+upgrade (read-only, private) is the first evidence to read.
+
+| # | Item | Why | Expected |
+| --- | --- | --- | --- |
+| MG1 | **A stack profile** (a run setting or a resource file): what the target stack removes, renames or breaks: package renames (`javax.*` → `jakarta.*`), removed classes and annotations, plugin and bean-definition APIs, the minimum Java version, per library the first version supporting the target | The blockers have to be named before they can be counted; a profile per migration (framework X major N to N+1), shared like `alternatives.tsv` | M / high: the input of MG2–MG5; its facts checked from release notes (unverified until read) |
+| MG2 | **Blockers per class and module**: references from the bytecode (and the Groovy and GSP sources, plan Q77) to what the profile names, counted per class, package, module | Where the work is, in numbers a team can plan with | M / high |
+| MG3 | **Libraries that pin the old stack**: in the resolved graph, the libraries (direct and transitive) with no version for the target, and what declares them | Libraries block a migration as often as code; the graph shows which declaration to change | M / high |
+| MG4 | **Delete first**: dead code and `@Deprecated` code (Q91) that holds blockers, ranked by blockers removed per class deleted | The cheapest step, and what the owner expects ("probably get rid of it") | S / high, from the dead-code report |
+| MG5 | **Waves**: modules in a dependency order that can move once their dependencies have; for what can't move yet, a minimum cut (GA5) isolating its blockers into one module (a strangler), so the rest moves now; per wave the classes and references to change and the tests covering them | The migration plan itself, as reviewable steps, each a pull request or a few, assessed by agents like moves | L / high |
+| MG6 | **A dual-stack check**: modules another repository loads under a different framework version (the sibling's newer DI framework, B001) as a constraint on the order | A shared library must load in both stacks until both move | S / medium |
+
+Open (Q115): the target versions (Java, the web framework, the DI framework), and whether the plan should read the
+target's cleanup umbrella as its starting list.
+
 ## Next: checking in practice
 
 | # | Item | How | Expected |
