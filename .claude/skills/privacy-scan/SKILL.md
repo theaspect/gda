@@ -42,6 +42,7 @@ tracked files:
 | module | `include(...)` in `settings.gradle(.kts)` | its structure, recognisable to its team |
 | package | the source roots' first two segments and the third | usually the company's reverse domain |
 | class | source file names starting with a capital | recognisable, even when generic-looking |
+| package, class, module (Python) | packages (folders holding an `__init__.py`), `class X` declarations, module names with an underscore (`order_repo`) | a Python project's structure (D147) |
 | table | `@Table`, `@MappedEntity`, `tableName` in sources and migrations | its schema |
 | ticket | a prefix in 10+ commit subjects (`ABC-123`), standard ones (CVE, RFC, SHA…) aside | names its tracker |
 | path | the checkout's absolute path | the machine and the project |

@@ -128,4 +128,14 @@ class AssessmentsTest {
 
         assertEquals(listOf(Triple(":a", ":c", listOf("x.A", "x.C"))), MoveReport.netMoves(start, end))
     }
+
+    @Test
+    fun `keeps only the verdicts whose move names this target's classes or groups`() {
+        val ours = Assessments.Entry("k1", "s", "R1", "Agree", "", "a reason", "0|com.example.Order|=:store")
+        val theirs = Assessments.Entry("k2", "s", "R2", "Disagree", "", "another target's reason", "0|org.other.Thing|=:web")
+        val unknown = Assessments.Entry("k3", "s", "R3", "Partly", "", "no move recorded")
+        val known = listOf(ours, theirs, unknown).associateBy { it.key }
+
+        assertEquals(setOf("k1"), Assessments.ofTarget(known, setOf("com.example.Order", ":store")).keys)
+    }
 }

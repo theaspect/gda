@@ -94,6 +94,15 @@ object Assessments {
      * right and still recommended is good, judged wrong and gone is good. Comparing runs on these two counts tells
      * whether a weight change helped.
      */
+    /**
+     * The verdicts of this target: those whose recorded move names one of [names] (the run's classes and groups). The
+     * triage file is shared by every target run from one checkout; without this, one target's verdicts, with its class
+     * names and reasons, were listed in another's report (R095). A verdict with no recorded move can't be told apart:
+     * left out.
+     */
+    fun ofTarget(known: Map<String, Entry>, names: Set<String>): Map<String, Entry> =
+        known.filterValues { entry -> decode(entry.move)?.nodes?.any { it in names } == true }
+
     fun keptSummary(known: Map<String, Entry>, current: Set<String>): String {
         if (known.isEmpty()) return ""
         fun count(verdict: String) = known.values.filter { it.verdict == verdict }.let { all -> all.count { it.key in current } to all.size }

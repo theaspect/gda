@@ -424,6 +424,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                     me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures)::line,
+                    packageRenames = !python,
                 ),
             )
             echo("Report: $reportFile")

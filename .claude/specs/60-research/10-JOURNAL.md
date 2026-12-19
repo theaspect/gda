@@ -23,6 +23,39 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R094–R095: the owner's Python project against its target architecture (2026-12-19)
+
+**Setup.** The owner's goal for the project from R093, also its own written architecture: a lean core, and modules
+that publish and consume services through a registry, "like the Eclipse platform". Modelled with gda's terms, no new
+term: each plugin the build's list names a module (D151) and an application (nothing may depend on one; a core file
+one plugin alone uses weighs on the others, D055); the launcher wraps them; the plugins' manifests entry points.
+R094 priced dependencies on plugins (`applicationArcWeight` 2000) and module cycles (`cycleWeight` 300, D150). R095
+priced the boundaries per file and reference with gda's vendor labels, one per plugin (misplaced 300, crossing arc
+1 500, crossing 5), the cycle term off. Assessed by an agent with the project's context (read-only), R095 only.
+
+**Facts.**
+
+- One module cycle held 12 of 16 modules; three of its modules reach each other at import time, the rest through
+  deferred imports (the assessment, from the report's cycle section).
+- R094: 30 moves merged core modules into one another (−2 384, −1 356, −478) and moved core files into a plugin the
+  core already depended on (`ocr`); the merges escaped the cycle term, the swallowing cost nothing.
+- R095, first try: 36 plugin files misplaced at the start: a module path with dots got no label. Fixed (module names
+  split on dots); start: 12 forbidden module → plugin dependencies, 26 crossing references.
+- R095 assessed: **Agree 4, Partly 6, Disagree 20.** No move removed a reference from the core into a plugin (26 →
+  26); 7 500 of the 8 581 gained was the per-dependency term, earned by gathering the files reaching into plugins
+  into modules that already had those dependencies, merging two surfaces of the program.
+- The report listed another target's 153 verdicts (fixed, D152), and nonsense package renames for dotted paths
+  (fixed, D152).
+- Beyond the moves, the assessment wrote 15 findings for the owner (private): unused imports holding 2 of the 4
+  plugin → plugin dependencies, core files reading a plugin's results by implementation, a plugin's private helper
+  used by another, two load-time imports holding the cycle's core.
+
+**Conclusions.** gda's terms describe the target architecture's boundaries well enough to measure them (the start
+cost's terms and the report's sections were the assessment's evidence), but not to reach it: the moves gaming the
+per-dependency price show that what the architecture asks for, a reference replaced by a registry service, is no
+move gda can make. The plan's M5 (an inversion through a service) and M6 (pricing references, not pairs) follow; so
+do Python's own gaps (a package's `__init__` moved, unused imports unseen, dynamic imports unseen).
+
 ## R093: the first run on a Python project (2026-12-19)
 
 **Setup.** The owner's own Python project (one distribution, standard library only, about 13 subpackages), read by

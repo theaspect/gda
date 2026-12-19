@@ -145,6 +145,20 @@ def collect_terms(repo):
                             add(t, "table", f"declared in {f}")
                     except OSError:
                         pass
+        if f.endswith(".py") and "/third_party/" not in f"/{f}":
+            # A Python project (D147): its packages (directories holding an __init__.py), its classes, and its module
+            # names with an underscore (a one-word module name is a plain word: store, media).
+            parts = f.split("/")
+            if name == "__init__.py" and len(parts) >= 2:
+                add(parts[-2], "package", f"a Python package, e.g. {f}")
+            stem = name[:-3]
+            if "_" in stem.strip("_") and not stem.startswith("test_"):
+                add(stem, "module", f"a Python module, e.g. {f}")
+            try:
+                for cls in re.findall(r"(?m)^class\s+([A-Z][A-Za-z0-9_]*)", open(os.path.join(repo, f), encoding="utf-8", errors="replace").read()):
+                    add(cls, "class", f"a Python class, e.g. {f}")
+            except OSError:
+                pass
         if f.endswith((".sql", ".yml", ".yaml", ".xml")) and ("changelog" in f or "migration" in f):
             try:
                 for t in re.findall(r"tableName[\"']?\s*[:=]\s*[\"']?([A-Za-z][A-Za-z0-9_]{2,})",

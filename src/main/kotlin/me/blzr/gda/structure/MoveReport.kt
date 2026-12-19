@@ -45,6 +45,8 @@ object MoveReport {
         packageDepth: Int = 0,
         /** The tests a move's classes take along or leave using them (Q4): a line per move, null when none. */
         testsOf: (Collection<String>, String) -> String? = { _, _ -> null },
+        /** Module packages and their renames (Q23), a JVM convention: off for a Python project, whose package is its path. */
+        packageRenames: Boolean = true,
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -61,6 +63,8 @@ object MoveReport {
         appendLine("| --- | --- | --- | --- | --- |")
 
         val layout = Layout(problem, cost)
+        // Only this target's verdicts in the counts and the dropped moves: the triage file is shared (R095).
+        val ownAssessments = Assessments.ofTarget(assessments, problem.atoms.keys + problem.groups.map { it.id })
         val vendorSection = if (vendors.isEmpty) "" else VendorReport.build(problem, vendors) { layout.ancestorOf(it, moduleLevel) }
         val sections = mutableListOf<String>()
         val toAssess = mutableListOf<Int>()
@@ -76,7 +80,7 @@ object MoveReport {
         val otherRepositories = problem.repositories?.groupRepository?.keys.orEmpty()
         val classesBefore = startModules.entries.groupBy({ it.value }, { it.key }).filterKeys { it !in frozenModules && it !in otherRepositories }
         val ownPackages = ModulePackages.own(classesBefore, modulePackages, packageDepth)
-        val adoptedSection = ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages, vendorWords))
+        val adoptedSection = if (!packageRenames) "" else ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages, vendorWords))
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -103,7 +107,7 @@ object MoveReport {
                         (sp.scopeText[cls]?.let { "; its scope: $it." } ?: ".")
                 }
             }.orEmpty().flatMap { listOf("", it) }
-            val packageLines = ModulePackages.adopted(landing, ownPackages, vendorWords).map { a ->
+            val packageLines = (if (!packageRenames) emptyList() else ModulePackages.adopted(landing, ownPackages, vendorWords)).map { a ->
                 "Package (Q23): `${a.pkg}` lands in ${a.module} (its package `${ownPackages[a.module]}`); rename it to `${a.rename}` in a pull request of its own."
             }.flatMap { listOf("", it) }
 
@@ -125,7 +129,7 @@ object MoveReport {
         appendLine()
         appendLine(
             "Triage (D072): ${result.moves.size - toAssess.size} of ${result.moves.size} moves judged in earlier runs on the same sources; " +
-                "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(assessments, currentKeys)}",
+                "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(ownAssessments, currentKeys)}",
         )
         appendLine()
         val net = netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })
@@ -133,7 +137,7 @@ object MoveReport {
         append(graphSection(net, startArcs, problem.repositories?.groupRepository.orEmpty(), moduleArcs(layout, problem, moduleLevel)))
         append(
             Assessments.droppedSection(
-                assessments, currentKeys,
+                ownAssessments, currentKeys,
                 // A class judged whole before its parts existed (a split's `#n`, a contract's `^`) moves with them: left
                 // behind, the part closes a cycle the judged move never had (R079).
                 replay = { replayed ->

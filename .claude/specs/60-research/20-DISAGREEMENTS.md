@@ -45,3 +45,7 @@ themselves are in the private triage file. Newest kinds last. A contribution fro
 | 36 | Moved a split part to an application on the way to its vendor module | The greedy path's first step names the wrong target | Open (plan TODO: report the net of a chain) | — |
 | 37 | Moved a class's spec with a split part that the spec doesn't test | A split part inherits the whole class's tests | Open (plan TODO) | — |
 | 38 | Moved a vendor-neutral service with its vendor's helpers, then back | A group move carrying a member the next move takes back | Open (plan TODO) | — |
+| 39 | Gathered the files reaching into a plugin into a module that already depended on it, or merged two modules | A per-(module, plugin) price falls when offenders concentrate; the fix the architecture asks for (a registry service instead of the reference) is no move | Open (plan M5, M6) | — |
+| 40 | Moved a package's `__init__.py` out of its package (a docstring-only file every plugin carried) | A Python package's `__init__` runs on every import of the package: it can't move | Open (plan PY12) | — |
+| 41 | Merged modules on a cycle to remove the dependencies between them | A cycle term counting module arcs rewards merging, whatever is counted | Open (plan PY15); the term off meanwhile | — |
+| 42 | Kept a plugin's helper in the core when its only user is the plugin | A label from the file's name: a file named neutrally that only one plugin uses gets no label | Configuration (`vendor.class`); plan: labels from users | — |
