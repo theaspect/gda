@@ -288,13 +288,15 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val notToSplit = problem.applications?.entryPoints.orEmpty().map { it.substringBefore('@') }.toSet() +
                 bytecode.filterKeys { it in run.freeze }.values.flatMap { it.classes }
             val cohesionSection = me.blzr.gda.structure.Cohesion.section(me.blzr.gda.structure.Cohesion.find(bytecode, exclude = notToSplit))
-            val tableSection = me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
+            // PY10: the sections reading JVM sources and Gradle files walk the whole tree (vendored native code too) to
+            // find none in a Python project: skipped there.
+            val tableSection = if (python) "" else me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
             // The target's own build files only: another repository's are its own.
-            val dependencySection = me.blzr.gda.structure.DeclaredDependencies.let { d ->
+            val dependencySection = if (python) "" else me.blzr.gda.structure.DeclaredDependencies.let { d ->
                 val paths = read.projects.map { it.path }
                 d.section(d.compare(d.declared(projectDir, paths), d.used(read.bytecode), d.imports(projectDir, read.bytecode, paths)))
             }
-            val withinSection = me.blzr.gda.structure.Copies.withinSection(me.blzr.gda.structure.Copies.within(projectDir), projectDir)
+            val withinSection = if (python) "" else me.blzr.gda.structure.Copies.withinSection(me.blzr.gda.structure.Copies.within(projectDir), projectDir)
             val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()
             val knowledge = if (run.historyDays > 0) {
                 me.blzr.gda.history.Authors.section(me.blzr.gda.history.Authors.read(projectDir, run.historyDays), projectOfSource::get)
@@ -305,7 +307,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, imports[name].orEmpty())
             }
             // A class's source text, for the triage key: its file under any source root of the target.
-            val sourceFiles by lazy { me.blzr.gda.structure.Copies.sources(projectDir) }
+            val sourceFiles by lazy { if (python) emptyMap() else me.blzr.gda.structure.Copies.sources(projectDir) }
             val sourceOfClass = bytecode.values.flatMap { read -> read.sources.entries }.associate { it.key to it.value }
             val repositorySources = repositoryDirs.mapValues { (_, dir) -> lazy { me.blzr.gda.structure.Copies.sources(dir) } }
             val sourceOf = { atom: String ->
@@ -351,7 +353,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val origins = me.blzr.gda.structure.ValueFlow.originsByName(read.bytecode, generatedOrFrozen)
             val flowSection = me.blzr.gda.structure.ValueFlow.section(origins)
             // F9: the target's own sources, frozen (generated) projects aside.
-            val aliasSection = me.blzr.gda.structure.TypeAliases.let { t ->
+            val aliasSection = if (python) "" else me.blzr.gda.structure.TypeAliases.let { t ->
                 val (frozen, own) = read.projects.map { it.path }.partition { it in run.freeze }
                 val others = t.read(projectDir, frozen).aliases + repositoryDirs.flatMap { (name, dir) -> t.aliasesIn(dir, name) }
                 t.section(t.read(projectDir, own), origins.byName, others)
@@ -400,14 +402,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 val used = read.libraries.classArtifact.values.mapTo(HashSet()) { me.blzr.gda.structure.LibraryWeight.key(it) }
                 alt.section(conflicts, alt.candidates(facts, groups, used), facts, run.freeze.toSet())
             }
-            val configSection = me.blzr.gda.structure.ConfigKeys.let { c ->
+            val configSection = if (python) "" else me.blzr.gda.structure.ConfigKeys.let { c ->
                 val own = read.projects.map { it.path }.filter { it !in run.freeze }
                 val yaml = c.yamlTexts(projectDir, own)
                 val defined = yaml.flatMap { (file, text) -> c.defined(file, text) }
                 c.section(c.compare(c.reads(me.blzr.gda.structure.Constants.texts(projectDir, own)) + c.placeholderReads(yaml), defined))
             }
             val moveMethodSection = me.blzr.gda.structure.MoveMethods.section(read.bytecode, generatedOrFrozen)
-            val constantSection = me.blzr.gda.structure.Constants.let { c -> c.section(c.read(c.texts(projectDir, read.projects.map { it.path }.filter { it !in run.freeze }))) }
+            val constantSection = if (python) "" else me.blzr.gda.structure.Constants.let { c -> c.section(c.read(c.texts(projectDir, read.projects.map { it.path }.filter { it !in run.freeze }))) }
             // What each stale declaration keeps on the classpaths, on the starting layout (Q86).
             val staleSection = if (!run.declaredDependencies) ""
             else me.blzr.gda.structure.DeclaredDependencies.staleSection(me.blzr.gda.optimize.Layout(problem, run.cost).staleSavings(), problem.applications?.reexportArcs.orEmpty())

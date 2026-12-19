@@ -101,8 +101,9 @@ data class Vendors(
         appendLine()
     }
 
+    /** A module's labels: a segment of its path equal to a keyword; a Python module's path splits on dots too (D147). */
     fun ofModule(path: String): Set<String> {
-        val segments = path.split(':', '-', '/').filter { it.isNotEmpty() }.map { it.lowercase() }
+        val segments = path.split(':', '-', '/', '.').filter { it.isNotEmpty() }.map { it.lowercase() }
         return matching { it in segments }
     }
 

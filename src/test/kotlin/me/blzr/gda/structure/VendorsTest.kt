@@ -61,4 +61,11 @@ class VendorsTest {
         // An override wins.
         assertEquals(emptySet<String>(), vendors.ofClass("x.acmeactivity.Bridge"))
     }
+
+    @Test
+    fun `labels a Python module by a segment of its dotted path`() {
+        val vendors = Vendors(mapOf("acme" to listOf("acme")))
+        assertEquals(setOf("acme"), vendors.ofModule(":shop.plugins.acme"))
+        assertEquals(emptySet<String>(), vendors.ofModule(":shop.core"))
+    }
 }
