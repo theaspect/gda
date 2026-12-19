@@ -21,6 +21,7 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A6 | The LCA's size is the right size for an edge | D023 | the joined size (E004) is worse; the LCA's size makes the root dominate (E005) |
 | A7 | Planted modules (packages grouped with no extra edges between them) are "right" | the generator's design | E006: modularity dissolves them; E007 plants modules with structure instead |
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
+| A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
 ## R092: the previous configuration rerun on both repositories' current sources (2026-12-16)
 
