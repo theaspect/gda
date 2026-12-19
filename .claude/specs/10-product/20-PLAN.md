@@ -76,6 +76,11 @@ target (CLAUDE.md, Safety).
 What the cost model can't see or foresee, found by the assessing agents and the worktree checks; each needs a new input, an
 agent's reading, or a check in a worktree. Open items first; an item is done when a run or a check confirms the remedy.
 
+- [ ] **Past teams (the owner, 2026-12-19).** Conway's law is read as "modules follow the team", but a structure
+  reflects every team that worked on it: a module boundary can be the trace of a team that split, merged or left
+  years ago. The team term sees only today's teams over a recent window, so such a fossil boundary costs nothing
+  and a module shared by two of today's teams may be one former team's whole. Remedy: teams over the whole history
+  and who shaped the code that survives (CW1–CW4).
 - [ ] **A broken read of another repository (R092, Disagree).** The sibling's API application failed to compile; the
   run read what compiled and went on, so that application's classes lost their users and a split of four of them into
   a new module looked free. Remedy: stop the run, or drop that repository's moves and mark its numbers unread (Q104).
@@ -186,6 +191,10 @@ how often the team did it by hand (commits) or how many debt items ask for it.
 
 | # | Signal | What it finds | Use | Expected |
 | --- | --- | --- | --- | --- |
+| CW1 | **Team eras**: authors grouped by the files they changed together, per period (a year, or between changes in who commits), over the whole history; who joined and left | The teams that existed, not only today's, and when each was active | The input of CW2–CW4; the survey proposes them for the owner to name, as it does today's teams | M / high: Conway's law read over the system's life |
+| CW2 | **Who shaped what survives**: `git blame` of each class's current lines, credited to authors and their era's team | The code as it is reflects the authors of its surviving lines, not the latest commits; a module can be mostly a former team's code | A team term weighting surviving lines beside recent commits (a setting); the report's knowledge per module gains the era | M / high |
+| CW3 | **Fossil boundaries**: module boundaries that match a former team's split but no current one; modules whose creating team differs from the team changing them now | Structure left by an organisation that no longer exists: merge or realign candidates, each with its history as evidence | A report section first; a cost term only if the assessments agree | S / high, after CW1 |
+| CW4 | **Orphaned modules**: modules whose surviving lines' authors have all left | Knowledge risk the bus factor (recent authors) understates | The report's knowledge per module | S / medium, after CW2 |
 
 ### From CI (GitHub Actions history through `gh api`)
 

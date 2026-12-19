@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | Conway's law is said to make modules reflect the team; they reflect every team that has worked on the application | the owner | journal A9 (D064's premise revised); plan TODO *Past teams*, CW1–CW4 |
 | — | Add a list of decomposition methods (two slides: Meyer, Jacobson, Reenskaug, Brown, DCI, Larman, Coplien, Wirfs-Brock, West, Righting Software, DDD; layered, Myers, screaming, Martin's package principles, Parnas, Löwy's volatility, Constantine, RUP, hexagonal, by feature, clean) and effect-based decomposition (Zhidkov, 2023) as items to investigate | the owner | plan ED1 (read: operations, resources, read and write effects; ED1a–e), DM1–DM22 (summaries from memory, unverified) |
 | — | Which graph algorithm does the optimizer use (something like traffic optimization)? Write the alternatives down as items to investigate | the owner | answered: Newman's modularity with a resolution per level, greedy local search, connected components, Tarjan; plan GA1–GA8 (Leiden, Louvain, Kernighan–Lin / Fiduccia–Mattheyses, annealing, max-flow min-cut, multilevel partitioning, label propagation, min-cost flow) |
 | Q112 | Push the quick-start commit? | update it with the current run information first (read as: the release's download-and-run steps), then publish | README and the agent page point to the release; pushed |
