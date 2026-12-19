@@ -169,11 +169,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // parts from 306 classes slowed the search and split nothing worth it).
         // D107: types split apart for security are never split again.
         val guarded = me.blzr.gda.structure.Guarded(run.guarded)
-        val splits: MutableMap<String, List<Set<String>>> = if (!run.splitClasses) mutableMapOf() else me.blzr.gda.structure.Cohesion.find(bytecode, minMethods = 3)
+        // A Python file's halves are small (a summary and its helper): groups of two there (PY16).
+        val splits: MutableMap<String, List<Set<String>>> = if (!run.splitClasses) mutableMapOf() else me.blzr.gda.structure.Cohesion.find(bytecode, minMethods = if (python) 2 else 3)
             .filter { split -> !guarded.of(split.cls) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(split.cls) == true } }
             .associate { split -> split.cls to split.groups.take(4).map { it.methods.toSet() } }
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
             .toMutableMap()
+        // PY16b: a Python file's function alone importing a layer up, a part of its own; it wins over a cohesion split.
+        val importSplits = if (!python || !run.splitClasses) emptyMap() else me.blzr.gda.structure.ImportSplits.find(bytecode, run.layers)
+            .filterKeys { file -> !guarded.of(file) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(file) == true } }
+            .also { progress("split ${it.size} files by an upward import (PY16b)") }
+        for ((file, split) in importSplits) splits[file] = split.groups
         // M1b (D103): core classes split by vendor; such a split wins over a cohesion one for its class.
         // Classes of API (contract) modules aside: their methods are a contract.
         val apiModules = run.apiModules.toSet().ifEmpty { projects.map { it.path }.filter { it.endsWith("-api") }.toSet() }
@@ -188,7 +194,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             progress("split ${roles.size} interfaces by their clients (Q64)")
             for ((iface, groups) in roles) splits.putIfAbsent(iface, groups)
         }
-        val splitVendors = vendorSplits.mapValues { it.value.vendors }
+        // An import split's part takes the label of the vendor module its import reaches (M1b's rule, PY16b).
+        val splitVendors = vendorSplits.mapValues { it.value.vendors } + importSplits.mapNotNull { (file, split) ->
+            run.vendors.ofModule(split.to).singleOrNull()?.let { file to listOf(null, it) }
+        }.toMap()
         // What each split makes change: callers and tests (D102).
         val testReferences = merged.testReferences.values.flatten()
         val splitScopes = splits.mapValues { (cls, groups) -> me.blzr.gda.structure.SplitScope.of(cls, groups, bytecode, testReferences) }

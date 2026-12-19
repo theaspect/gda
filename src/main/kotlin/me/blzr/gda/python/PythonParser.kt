@@ -43,6 +43,10 @@ data class PyFile(
     val uses: Map<String, Int> = emptyMap(),
     /** Occurrences of each dotted attribute chain (`store.blocks.Block`). */
     val chains: Map<String, Int> = emptyMap(),
+    /** Per top-level function or class (`""`: module-level code), its [uses] (PY16: a file split into parts). */
+    val defUses: Map<String, Map<String, Int>> = emptyMap(),
+    /** Per top-level function or class, its [chains]. */
+    val defChains: Map<String, Map<String, Int>> = emptyMap(),
 )
 
 /** The files under one root directory, [module] names relative to it. */
@@ -121,6 +125,8 @@ object PythonJson {
         main = f["main"] == true,
         uses = counts(f["uses"]),
         chains = counts(f["chains"]),
+        defUses = map(f["defUses"]).mapValues { counts(it.value) },
+        defChains = map(f["defChains"]).mapValues { counts(it.value) },
     )
 
     @Suppress("UNCHECKED_CAST")

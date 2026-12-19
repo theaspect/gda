@@ -23,6 +23,33 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R112–R115: Python file splits (2026-12-20)
+
+**Setup.** R111 assessed on the snapshot: **Agree 4, Partly 1, Disagree 2**. The two Disagree (the settings page
+into the runner, the data folder into the viewer) and the Partly (the installer into the viewer) each moved a whole
+file where the assessment named the part to move: the settings catalog to the core, the summary and its import of
+the model catalog out of the store, the restart handshake beside the launcher. R112: Python files split by cohesion
+(D158, `classSplitWeight` 20 and `splitScopeWeight` 2, guesses: a split costs two moved files' review, each changed
+importer 2). R113: a function alone importing a layer up split off (D159). R114: such a part labelled by the plugin
+its import reaches. R115: the settings page and the data folder pinned where the architecture puts them.
+
+**Facts.**
+
+- R112: 17 files split into 40 parts; the data folder not among them (its summary and its move code share a size
+  helper); the installer split (its restart pair), whose whole-file move its split's price then blocked. Moves as
+  R111, the installer's aside.
+- R113: 9 files split by an upward import. The data folder's two parts moved together (−17); the command line's
+  OCR command function, split off, went to the launcher (−271: entry points the plugins got through the command line).
+- R114: labelled, that function goes to OCR's module (−493); then the command line's options and run commands move
+  to the root module and on into the jobs (a chain of three moves), which earlier runs judged wrong.
+- R115: the two pinned files stay; 9 moves, 6 not judged on these sources.
+
+**Conclusions.** The cohesion split doesn't separate what the assessments asked for: a file's halves share data or a
+helper. The upward-import split does name one real change (a plugin's command into the plugin, the owner's to-do
+item 13), and its label sends it there; but it moves a dependency into the plugin (the command line's options), and
+the search follows with a chain. What the files need is a split by users (PY16c), and chains reported as net moves
+(M9). R115 sent to an assessment.
+
 ## R104–R111: R103's verdicts worked off; a snapshot; the price of a move (2026-12-20)
 
 **Setup.** R103 assessed by an agent with the project's context: **Agree 4, Partly 3, Disagree 14** (one Partly

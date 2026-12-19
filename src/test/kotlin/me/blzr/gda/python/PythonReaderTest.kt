@@ -80,6 +80,26 @@ class PythonReaderTest {
     }
 
     @Test
+    fun `references come from the top-level function using them, so a file splits into its halves (PY16)`() {
+        // report.py: total and doubled (RATE) use Money; label and _upper (SUFFIX) share nothing with them.
+        val money = refs("shop.orders.report").single { it.toClass == "shop.core.money" }
+        assertEquals("total", money.fromMember)
+        val split = me.blzr.gda.structure.Cohesion.find(read.bytecode, minMethods = 2).single { it.cls == "shop.orders.report" }
+        assertEquals(setOf(setOf("_upper", "label"), setOf("doubled", "total")), split.groups.map { it.methods.toSet() }.toSet())
+    }
+
+    @Test
+    fun `a function alone importing a layer up is a part of its own (PY16b)`() {
+        // ids.py: last_order_id imports the order repository (orders, a layer above core); new_id imports nothing of ours.
+        val layers = listOf(listOf(":shop.core"), listOf(":shop.orders"), listOf(":shop.web"))
+        val splits = me.blzr.gda.structure.ImportSplits.find(read.bytecode, layers)
+        assertEquals(listOf(setOf("new_id"), setOf("last_order_id")), splits["shop.core.ids"]?.groups)
+        assertEquals(":shop.orders", splits["shop.core.ids"]?.to)
+        // Without a layer order nothing goes up.
+        assertTrue(me.blzr.gda.structure.ImportSplits.find(read.bytecode, emptyList()).isEmpty())
+    }
+
+    @Test
     fun `a module named in a string where a file imports modules by name is a deferred reference (PY13)`() {
         // shop/plugins/__init__.py: NAMES = ["csv.export"], then importlib.import_module(f"{__name__}.{name}").
         val dynamic = refs("shop.plugins.__init__").single { it.toClass == "shop.plugins.csv.export" }

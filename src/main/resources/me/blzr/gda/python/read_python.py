@@ -18,6 +18,8 @@ Output: {"roots": [{"root": ..., "files": [file...]}]}, one file:
     names      top-level names bound by assignments
     main       whether it has `if __name__ == "__main__":`
     uses       {name: loads of that name}
+    defUses    per top-level function or class ("" for module-level code): its loads of each name (PY16)
+    defChains  per top-level function or class: its dotted attribute chains (PY16)
     chains     {dotted attribute chain: occurrences}, e.g. "store.blocks.Block"
 """
 import ast
@@ -62,6 +64,8 @@ class Reader(ast.NodeVisitor):
         self.imports, self.classes, self.functions, self.names = [], [], [], []
         self.main = False
         self.uses, self.chains = {}, {}
+        self.top = ""  # the top-level function or class being read; "" at module level (PY16)
+        self.def_uses, self.def_chains = {}, {}
         self.type_only = 0
         self.depth = 0  # inside a function or class body: imports there are local
         self.dynamic = None  # the line of a call importing a module by name (importlib.import_module, __import__)
@@ -96,19 +100,25 @@ class Reader(ast.NodeVisitor):
         return [d for d in (dotted(x) for x in node.decorator_list) if d]
 
     def visit_ClassDef(self, node):
+        top = self.top
         if self.depth == 0:
+            self.top = node.name
             self.classes.append({"name": node.name, "bases": [b for b in (dotted(x) for x in node.bases) if b],
                                  "decorators": self._decorators(node), "line": node.lineno})
         self.depth += 1
         self.generic_visit(node)
         self.depth -= 1
+        self.top = top
 
     def _function(self, node):
+        top = self.top
         if self.depth == 0:
+            self.top = node.name
             self.functions.append({"name": node.name, "decorators": self._decorators(node), "line": node.lineno})
         self.depth += 1
         self.generic_visit(node)
         self.depth -= 1
+        self.top = top
 
     visit_FunctionDef = _function
     visit_AsyncFunctionDef = _function
@@ -134,11 +144,15 @@ class Reader(ast.NodeVisitor):
     def visit_Name(self, node):
         if isinstance(node.ctx, ast.Load):
             self.uses[node.id] = self.uses.get(node.id, 0) + 1
+            own = self.def_uses.setdefault(self.top, {})
+            own[node.id] = own.get(node.id, 0) + 1
 
     def visit_Attribute(self, node):
         chain = dotted(node)
         if chain and isinstance(node.ctx, ast.Load):
             self.chains[chain] = self.chains.get(chain, 0) + 1
+            own = self.def_chains.setdefault(self.top, {})
+            own[chain] = own.get(chain, 0) + 1
         # The chain's inner parts are not chains of their own: only the root name counts as a use.
         inner = node.value
         while isinstance(inner, ast.Attribute):
@@ -183,7 +197,8 @@ def read_file(root, path):
             reader.imports.append({"kind": "dynamic", "module": name, "level": 0, "names": [], "alias": None,
                                    "line": reader.dynamic, "typeOnly": False, "local": True})
     entry.update(imports=reader.imports, classes=reader.classes, functions=reader.functions, names=reader.names,
-                 main=reader.main, uses=reader.uses, chains=reader.chains)
+                 main=reader.main, uses=reader.uses, chains=reader.chains, defUses=reader.def_uses,
+                 defChains=reader.def_chains)
     return entry
 
 

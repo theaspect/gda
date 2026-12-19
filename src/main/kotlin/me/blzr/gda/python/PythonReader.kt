@@ -137,7 +137,12 @@ object PythonReader {
             val out = mutableListOf<Reference>()
             val bases = file.classes.flatMap { it.bases }
             var current: PyImport? = null
-            fun add(to: Pair<String, String>, count: Int, bound: String) {
+            val defs = file.defUses.keys + file.defChains.keys
+            /**
+             * A reference to [to], [count] uses of [bound]. PY16: from each top-level function using it ([inDef] counts
+             * its uses there), so a file can split into parts; from module-level code (`""`) when none does.
+             */
+            fun add(to: Pair<String, String>, count: Int, bound: String, inDef: ((Map<String, Int>, Map<String, Int>) -> Int)? = null) {
                 if (to.first == file.module) return
                 val imp = current
                 val kind = when {
@@ -146,17 +151,23 @@ object PythonReader {
                     bases.any { it == bound || it.startsWith("$bound.") } -> ReferenceKind.INHERIT
                     else -> ReferenceKind.CALL
                 }
-                out += Reference(file.module, "", to.first, to.second, kind, count = count.coerceAtLeast(1))
+                val split = if (inDef == null) emptyMap()
+                else defs.associateWith { inDef(file.defUses[it].orEmpty(), file.defChains[it].orEmpty()) }.filterValues { it > 0 }
+                if (split.isEmpty()) out += Reference(file.module, "", to.first, to.second, kind, count = count.coerceAtLeast(1))
+                else for ((def, n) in split) out += Reference(file.module, def, to.first, to.second, kind, count = n)
             }
+            fun usesOf(bound: String) = { u: Map<String, Int>, _: Map<String, Int> -> u[bound] ?: 0 }
             /** References through `prefix.member…` chains to [module]'s members, or the module as a whole. */
             fun throughChains(module: String, atom: String, prefix: String, bound: String) {
                 val members = file.chains.filterKeys { it.startsWith("$prefix.") }
                     .entries.groupBy({ it.key.removePrefix("$prefix.").substringBefore('.') }, { it.value })
                     .mapValues { it.value.sum() }
-                if (members.isEmpty()) return add(atom to "", file.uses[bound] ?: 1, bound)
+                if (members.isEmpty()) return add(atom to "", file.uses[bound] ?: 1, bound, usesOf(bound))
                 for ((member, count) in members) {
                     val sub = atomOf("$module.$member")
-                    add(sub?.let { it to "" } ?: follow(atom, member), count, bound)
+                    add(sub?.let { it to "" } ?: follow(atom, member), count, bound) { _, chains ->
+                        chains.filterKeys { it.startsWith("$prefix.") && it.removePrefix("$prefix.").substringBefore('.') == member }.values.sum()
+                    }
                 }
             }
             for (imp in file.imports) {
@@ -187,12 +198,12 @@ object PythonReader {
                             val bound = alias ?: name
                             val sub = atomOf("$base.$name")
                             if (sub != null) throughChains("$base.$name", sub, bound, bound)
-                            else atomOf(base)?.let { add(follow(it, name), file.uses[bound] ?: 1, bound) }
+                            else atomOf(base)?.let { add(follow(it, name), file.uses[bound] ?: 1, bound, usesOf(bound)) }
                         }
                     }
                 }
             }
-            return out.groupBy { listOf(it.toClass, it.toMember, it.kind.name) }
+            return out.groupBy { listOf(it.fromMember, it.toClass, it.toMember, it.kind.name) }
                 .map { (_, refs) -> refs.first().copy(count = refs.sumOf { it.count }) }
         }
 
@@ -208,8 +219,25 @@ object PythonReader {
             return top.takeIf { count >= 3 && count * 2 >= counts.values.sum() }
         }
 
+        /**
+         * PY16: a source file's references to itself, for its split into parts: each top-level function and class
+         * declares itself (one referring to no name of the project, a helper over the standard library, is still a
+         * member of the file's halves), and each one's uses of the file's own top-level names (calls, shared globals).
+         * A part referring to itself is no edge; between two parts it is.
+         */
+        fun ownReferences(file: PyFile): List<Reference> {
+            val out = mutableListOf<Reference>()
+            val own = (file.functions.map { it.name } + file.classes.map { it.name } + file.names).toSet()
+            for (def in file.functions.map { it.name } + file.classes.map { it.name }) out += Reference(file.module, def, file.module, def, ReferenceKind.CALL, count = 1)
+            for ((def, uses) in file.defUses) {
+                if (def.isEmpty()) continue
+                for ((name, n) in uses) if (name in own && name != def) out += Reference(file.module, def, file.module, name, ReferenceKind.CALL, count = n)
+            }
+            return out
+        }
+
         fun read(): StructureCache.Read {
-            val references = sources.filter { it.error == null }.associate { it.module to references(it) }
+            val references = sources.filter { it.error == null }.associate { it.module to references(it) + ownReferences(it) }
             val byProject = atoms.groupBy(::projectOf)
             val projects = byProject.keys.sorted().map { ProjectInfo(path = it, configurations = emptyList(), failures = emptyMap()) }
             val bytecode = byProject.mapValues { (_, members) ->
