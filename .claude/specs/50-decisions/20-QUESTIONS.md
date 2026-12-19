@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) After no disagreement is left, update the documentation; analyse project-structure approaches and the proposed graph algorithms for better heuristics and recommendations; work alone; document every investigation | "after no disagreement left, update documentation, and run analysis for different project structure approaches ... also analyze proposed heuristic algorhytms. could we imrove our recommendations"; "i will step aside, work on your own"; "make sure all investigation documented" | R099–R117 to Disagree 0 (R117: 3/3/0); D153–D159; 30-APPROACHES (both analyses); plan M7–M10, PY12–PY19; RUN-CONFIGURATION's Python starting configuration |
+| — | (2026-12-20) Build PY12 and DM6, then the next run ("go on") | "go on" | D153, D154; R099–R103 |
 | — | (2026-12-20) Investigate R095's Disagree verdicts | "and investigate disagreements" | R096–R098, one change each: the package `__init__` pinned, OCR's files labelled, the per-pair price off; journal |
 | — | (2026-12-20) Write the assessment's agreed items as to-dos in the owner's project | "write agree items as todo into kept" | the project's own to-do list (its repository, not gda) |
 | Q119 | (2026-12-20) Rewrite the 9 unpushed commits to remove two names of the owner's Python project that reached a code comment and the privacy skill's example (fixed in the tree, still in old versions), or keep them since the project is the owner's | "yes" | Rewritten in place since the last push; the fix-only commit became empty and was dropped; `scan --history` clean for both targets |

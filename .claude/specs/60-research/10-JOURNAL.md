@@ -39,10 +39,12 @@ the two split fixes. R117: R116 with the model catalog pinned where the architec
   item 15; the move is won by the data folder's upward import of it).
 - R117: 6 moves; the triage: every earlier Disagree dropped (36 of 36); the five judged moves Agree 3 (the OCR
   plugin's two files, the secret store's commands), Partly 2 (the OCR command function: the core still calls it by
-  name until the plugin publishes it; the card contract: the core, not the runner); the sixth assessed apart.
+  name until the plugin publishes it; the card contract: the core, not the runner); the sixth, the Whisper command
+  function into its plugin, Partly too (the same name lookups; and one owner decision proposed as two moves).
+- R117 assessed: **Agree 3, Partly 3, Disagree 0**. Its assessment found the split parts' report lines counting
+  the whole file (callers, tests to change, dead code), not the part.
 
-**Conclusions.** Agreement over the investigation, by run: R095 4/6/20, R103 4/3/14, R111 4/1/2, R115 3/4/2, R117
-see below. The Disagree went by four routes: configuration of the owner's architecture (labels, layers, roles as
+**Conclusions.** Agreement over the investigation, by run: R095 4/6/20, R103 4/3/14, R111 4/1/2, R115 3/4/2, R117 3/3/0. The Disagree went by four routes: configuration of the owner's architecture (labels, layers, roles as
 pins and freezes), what Python is (the `__init__` pinned, imports by name, no `dragged`), the price of a move
 (displacement, least gain), and part moves (splits). What is left are Partly verdicts naming gaps: references by name
 (PY18), shapes beside the registry (M10), splits by users (PY16c), net moves (M9).

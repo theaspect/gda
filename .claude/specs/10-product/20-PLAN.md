@@ -439,6 +439,7 @@ between subpackages, dead code and co-change are what it can show.
 | PY17 | **`dragged` per file for Python**: Python loads the files it imports, not a module's every file, and a program ships whole; count only files an application's imports reach, or leave the term off | R103 assessment (moves 10, 11, 19), R108: off, three attic moves gone | S / medium |
 | PY16c | **A file split by its users** (Extract Class): the functions and data used from a lower layer (a settings catalog: three layers) apart from those used by the file's own layer (the page drawing it), shared data going with the lower part | R111's assessment names the parts of two files (the settings page, the installer); R115 pins the page meanwhile | M / high |
 | PY18 | **References by name**: `getattr(module, name)` with a literal or a name from a table, and command lines in data (`["orders", "export"]`) naming the project's functions | R115: a command reached that way looked free to move (disagreement 47) | S–M / medium |
+| PY19 | **A split part's report lines** (its callers, the tests to change, dead code) counted for the part, not the whole file | R117's assessment: a part listed as "only tests use" and "0 callers" while the core called it by name and the tests counted were the file's | S / medium |
 | PY6 | **gda as a GraalVM native image** (separate from Python) | One binary, fast start; the Tooling API and ASM need reflection configuration | M / low |
 
 ### MG: planning a migration to a newer stack
