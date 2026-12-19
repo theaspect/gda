@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q115 | A migration plan: the target versions (Java, the web framework, the DI framework), and read the target's cleanup umbrella as the starting list? | open | plan MG1–MG6 |
+| Q114 | A Python project: one distribution or several, a framework, a lock file? | open | plan PY1–PY5 |
+| — | Let gda analyze a Python project; help plan the migration of the target's old stack to newer Java and framework versions, blocked by old code that may be deleted: a graph task | the owner | plan PY1–PY5, MG1–MG6; Q114, Q115 |
 | — | Conway's law is said to make modules reflect the team; they reflect every team that has worked on the application | the owner | journal A9 (D064's premise revised); plan TODO *Past teams*, CW1–CW4 |
 | — | Add a list of decomposition methods (two slides: Meyer, Jacobson, Reenskaug, Brown, DCI, Larman, Coplien, Wirfs-Brock, West, Righting Software, DDD; layered, Myers, screaming, Martin's package principles, Parnas, Löwy's volatility, Constantine, RUP, hexagonal, by feature, clean) and effect-based decomposition (Zhidkov, 2023) as items to investigate | the owner | plan ED1 (read: operations, resources, read and write effects; ED1a–e), DM1–DM22 (summaries from memory, unverified) |
 | — | Which graph algorithm does the optimizer use (something like traffic optimization)? Write the alternatives down as items to investigate | the owner | answered: Newman's modularity with a resolution per level, greedy local search, connected components, Tarjan; plan GA1–GA8 (Leiden, Louvain, Kernighan–Lin / Fiduccia–Mattheyses, annealing, max-flow min-cut, multilevel partitioning, label propagation, min-cost flow) |
