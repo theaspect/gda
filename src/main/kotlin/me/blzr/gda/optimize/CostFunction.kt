@@ -91,6 +91,9 @@ interface CostFunction {
     /** Per unit of weight of the references from a layer to a higher one ([Layers], DM6). */
     fun upward(): Double = 0.0
 
+    /** Per atom outside the module it started in: the price of doing a move (D155). */
+    fun displaced(): Double = 0.0
+
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
@@ -208,6 +211,8 @@ data class StructureCost(
     val cycleWeight: Double = 0.0,
     /** Per unit of weight of a reference going up the layer order (DM6, D153): each one, not each pair (M6). */
     val upwardWeight: Double = 0.0,
+    /** Per file outside its start module (D155): a move must gain more than the review of the files it moves. */
+    val displacedWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -275,6 +280,7 @@ data class StructureCost(
 
     override fun cycle() = cycleWeight
     override fun upward() = upwardWeight
+    override fun displaced() = displacedWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

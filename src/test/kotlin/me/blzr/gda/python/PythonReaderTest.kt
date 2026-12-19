@@ -80,14 +80,12 @@ class PythonReaderTest {
     }
 
     @Test
-    fun `a file references its package's __init__, which Python runs on its import, within its module (PY12)`() {
-        val init = { from: String -> refs(from).filter { it.toClass.endsWith(".__init__") }.map { it.toClass }.toSet() }
-        assertEquals(setOf("shop.core.__init__"), init("shop.core.money"))
-        // The root package's __init__ is in another module (`:shop`): left out, or every module would depend on it.
-        assertEquals(emptySet<String>(), init("shop.core.__init__"))
-        assertEquals(emptySet<String>(), init("shop.plugins.csv.export") - "shop.plugins.csv.__init__")
-        // No module dependency comes from it.
-        assertEquals(setOf(":shop.core"), read.dependsOn.getValue(":shop.orders"))
+    fun `a module named in a string where a file imports modules by name is a deferred reference (PY13)`() {
+        // shop/plugins/__init__.py: NAMES = ["csv.export"], then importlib.import_module(f"{__name__}.{name}").
+        val dynamic = refs("shop.plugins.__init__").single { it.toClass == "shop.plugins.csv.export" }
+        assertEquals(ReferenceKind.DEFERRED, dynamic.kind)
+        // A file without such a call names modules in strings for other reasons: none.
+        assertTrue(refs("shop.web.app").none { it.kind == ReferenceKind.DEFERRED })
     }
 
     @Test

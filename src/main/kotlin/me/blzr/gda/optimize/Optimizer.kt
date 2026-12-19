@@ -48,6 +48,8 @@ class GreedyOptimizer(
     /** Every this many moves, recompute the cost from scratch and stop if the counters drifted; 0 never. */
     private val verifyEvery: Int = 0,
     private val threads: Int = 1,
+    /** The least a move must gain to be made (D156): a break-even move is no recommendation. */
+    private val minGain: Double = 0.0,
 ) : Optimizer {
     override fun optimize(problem: Problem, cost: CostFunction): Result {
         val start = TimeSource.Monotonic.markNow()
@@ -108,7 +110,7 @@ class GreedyOptimizer(
 
     private fun bestMove(layout: Layout, workers: List<Layout>, pool: ExecutorService?, step: Int): Relocate? {
         // Floating-point noise must not count as an improvement, or the search could cycle.
-        val threshold = -1e-9 * max(1.0, abs(layout.total))
+        val threshold = -max(1e-9 * max(1.0, abs(layout.total)), minGain)
         val candidates = generators.flatMap { it.candidates(layout) }
         val scanned = AtomicInteger()
         val layouts = listOf(layout) + workers

@@ -146,6 +146,24 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The weight of the references going up the layer order (DM6). */
     private var upwardRefs = 0L
 
+    /** Each atom's module at the start, for the displacement term (D155); empty when its weight is 0. */
+    private val startModule: Map<String, String> = if (cost.displaced() == 0.0) emptyMap() else
+        problem.atoms.mapValues { (_, group) -> startChain(group)[problem.topLevel - 2] }
+
+    /** The atoms outside their start module: each one a file a move's pull request touches (D155). */
+    private var displacedAtoms = 0
+
+    private fun isDisplaced(atom: String): Boolean {
+        val start = startModule[atom] ?: return false
+        return chain(atomGroup.getValue(atom))[problem.topLevel - 2] != start
+    }
+
+    /** [group]'s chain in the problem as given, before any move: the layout's own chains aren't built yet here. */
+    private fun startChain(group: String): List<String> {
+        val parents = problem.groups.associate { it.id to it.parent }
+        return generateSequence(group) { parents[it] }.toList()
+    }
+
     /** A module in no layer sits above them all (D153): nothing below may use it, and moving into it escapes nothing. */
     private fun layerOf(group: String): Int = layers?.groupLayer?.get(group) ?: createdLayer[group] ?: Int.MAX_VALUE
 
@@ -435,6 +453,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["splitScope"] = cost.splitScope() * splitScopeSum
         result["cycle"] = cycleCost()
         result["upward"] = cost.upward() * upwardRefs
+        result["displaced"] = cost.displaced() * displacedAtoms
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -714,7 +733,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
-        cycleCost() + cost.upward() * upwardRefs
+        cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -831,6 +850,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "class splits" to cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum,
             "module cycles" to cycleCost(),
             "upward references" to cost.upward() * upwardRefs,
+            "displaced files" to cost.displaced() * displacedAtoms,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -963,6 +983,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 .filter { (from, to) -> from != to }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
             result += cost.cycle() * cyclicCount(arcs)
         }
+        // The atoms outside their start module (D155).
+        result += cost.displaced() * atomGroup.keys.count(::isDisplaced)
         // The references going up the layer order, each edge by its ends' layers (DM6).
         if (layers != null) result += cost.upward() * edges
             .filter { isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
@@ -1178,6 +1200,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val moved = placement.keys.flatMap { atomsUnder(it, nodeLevel) }.toSet()
         moved.forEach(::markDirty)
         val misplacedBefore = moved.count(::isMisplaced)
+        val displacedBefore = moved.count(::isDisplaced)
         val foreignBefore = moved.count(::isForeignVendor)
         val repositoryBefore = moved.count(::isForeignRepository)
         val tiesBefore = moved.sumOf(::unsatisfiedTies)
@@ -1216,6 +1239,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         touchedUses.forEach { countUse(it, +1) }
         moved.forEach(::markDirty)
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
+        displacedAtoms += moved.count(::isDisplaced) - displacedBefore
         foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
         foreignRepositoryAtoms += moved.count(::isForeignRepository) - repositoryBefore
         unsatisfiedTies += moved.sumOf(::unsatisfiedTies) - tiesBefore

@@ -10,7 +10,7 @@ import java.util.Properties
 
 /**
  * One `optimize` run, saved as a `.properties` file so it can be repeated and cited in the research journal
- * (`.claude/specs/60-research/runs/`). Command-line options override it. [project] is relative to the file.
+ * (`.claude/specs/60-research/runs/`). Command-line options override it. [project] is relative to the file, or absolute.
  */
 data class RunConfig(
     val project: File? = null,
@@ -20,6 +20,8 @@ data class RunConfig(
     val pin: List<String> = emptyList(),
     val depth: Depth = Depth.MODULE,
     val maxMoves: Int = 50,
+    /** The least a move must gain to be made (D156); 0: any gain. */
+    val minGain: Double = 0.0,
     /** Drop the references of classes generated for others, such as Micronaut's wrappers (not lambdas). */
     val skipGenerated: Boolean = true,
     /** Save the moves every this many moves, so `--resume` can continue an interrupted run; 0 never. */
@@ -117,6 +119,7 @@ data class RunConfig(
         add("pin = ${pin.joinToString(",")}")
         add("depth = ${depth.name.lowercase()}")
         add("maxMoves = $maxMoves")
+        add("minGain = $minGain")
         add("skipGenerated = $skipGenerated")
         add("checkpointEvery = $checkpointEvery")
         add("verifyEvery = $verifyEvery")
@@ -203,13 +206,14 @@ data class RunConfig(
         add("cost.processorWeight = ${cost.processorWeight}")
         add("cost.cycleWeight = ${cost.cycleWeight}")
         add("cost.upwardWeight = ${cost.upwardWeight}")
+        add("cost.displacedWeight = ${cost.displacedWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
             "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "subtreeTieWeight", "featureScatterWeight", "libraryWeight",
-            "processorWeight", "cycleWeight", "upwardWeight",
+            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`, `vendor.fromContent`. */
@@ -235,7 +239,7 @@ data class RunConfig(
         fun load(file: File): RunConfig {
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
-                "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
+                "project", "include", "freeze", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
@@ -261,12 +265,13 @@ data class RunConfig(
 
             val defaults = StructureCost()
             return RunConfig(
-                project = text("project")?.let { File(file.absoluteFile.parentFile, it).normalize() },
+                project = text("project")?.let { path -> File(path).takeIf { it.isAbsolute } ?: File(file.absoluteFile.parentFile, path) }?.normalize(),
                 include = text("include"),
                 freeze = list(text("freeze")),
                 pin = list(text("pin")),
                 depth = text("depth")?.let { Depth.valueOf(it.uppercase()) } ?: Depth.MODULE,
                 maxMoves = text("maxMoves")?.toInt() ?: 50,
+                minGain = text("minGain")?.toDouble() ?: 0.0,
                 skipGenerated = text("skipGenerated")?.toBooleanStrict() ?: true,
                 pinEntryPoints = text("pinEntryPoints")?.toBooleanStrict() ?: true,
                 applications = list(text("applications")),
@@ -362,6 +367,7 @@ data class RunConfig(
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
                     cycleWeight = number("cost.cycleWeight", defaults.cycleWeight),
                     upwardWeight = number("cost.upwardWeight", defaults.upwardWeight),
+                    displacedWeight = number("cost.displacedWeight", defaults.displacedWeight),
                 ),
             )
         }

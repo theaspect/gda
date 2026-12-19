@@ -40,6 +40,13 @@ class GreedyOptimizerTest {
     }
 
     @Test
+    fun `makes no move gaining less than the least gain asked (D156)`() {
+        // The one move gains 900.
+        assertEquals(emptyList<ScoredMove>(), GreedyOptimizer(minGain = 901.0).optimize(leaningOnC(), levelsOnly).moves)
+        assertEquals(1, GreedyOptimizer(minGain = 899.0).optimize(leaningOnC(), levelsOnly).moves.size)
+    }
+
+    @Test
     fun `never moves a pinned atom`() {
         // A then B follow C into p2, each saving 450; A goes first on a tie.
         val result = GreedyOptimizer().optimize(leaningOnC { pin("C") }, levelsOnly)

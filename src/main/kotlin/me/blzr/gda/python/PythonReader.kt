@@ -170,6 +170,13 @@ object PythonReader {
                         val prefix = imp.alias ?: target.first
                         throughChains(target.first, target.second, prefix, imp.alias ?: module.substringBefore('.'))
                     }
+                    // PY13: a module named by a string in a file importing modules by name, absolute or relative to
+                    // the file's package (`f"{__name__}.{name}"`); deferred, as the call runs in a function.
+                    "dynamic" -> {
+                        val name = imp.module ?: continue
+                        val atom = atomOf(name) ?: atomOf("${packageOf(file.module)}.$name") ?: continue
+                        add(atom to "", 1, name)
+                    }
                     "from" -> {
                         val base = base(file, imp) ?: continue
                         for ((name, alias) in imp.names) {
@@ -201,26 +208,8 @@ object PythonReader {
             return top.takeIf { count >= 3 && count * 2 >= counts.values.sum() }
         }
 
-        /**
-         * PY12: Python runs a package's `__init__` (and its ancestors') on any import of a file inside it, so each file
-         * references the `__init__` of its own package and of each ancestor in the same module. A docstring-only
-         * `__init__` no import names is then used, not dead, and moving it away costs those references (a penalty, not
-         * a ban). An ancestor in another module is left out: every subpackage module would depend on the root module
-         * and drag all of its files, where Python runs only its `__init__`.
-         */
-        fun packageReferences(atom: String): List<Reference> {
-            val project = projectOf(atom)
-            return generateSequence(packageOf(atom).takeIf { atom.endsWith(".__init__") }?.substringBeforeLast('.', "") ?: packageOf(atom)) {
-                it.substringBeforeLast('.', "").ifEmpty { null }
-            }.filter { it.isNotEmpty() }
-                .map { "$it.__init__" }
-                .filter { it in atoms && it != atom && projectOf(it) == project }
-                .map { Reference(atom, "", it, "", ReferenceKind.CALL, count = 1) }
-                .toList()
-        }
-
         fun read(): StructureCache.Read {
-            val references = sources.filter { it.error == null }.associate { it.module to references(it) + packageReferences(it.module) }
+            val references = sources.filter { it.error == null }.associate { it.module to references(it) }
             val byProject = atoms.groupBy(::projectOf)
             val projects = byProject.keys.sorted().map { ProjectInfo(path = it, configurations = emptyList(), failures = emptyMap()) }
             val bytecode = byProject.mapValues { (_, members) ->

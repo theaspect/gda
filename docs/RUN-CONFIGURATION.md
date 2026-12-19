@@ -45,6 +45,7 @@ The format is Java `.properties`: `key = value`, `#` comments, lists comma-separ
 | `include` | the whole build | Only this project and what it depends on, e.g. `:svc`. Everything is still read: projects outside it are frozen, because they still use classes that might move. |
 | `depth` | `module` | `module` moves classes between modules; `package` also moves them between packages (slower, finer). |
 | `maxMoves` | 50 | Stop after this many moves. 20 is enough to judge a run; the first moves matter most. |
+| `minGain` | 0 | The least a move must gain, after every price, to be made (D156): a break-even move is no recommendation. 1 is enough to drop moves gaining 0.0 |
 | `skipGenerated` | true | Drop the references of code generated for another class (a framework's bean definitions), which would tie the class to its generator. Lambdas are kept. |
 | `threads` | all cores | Each step's candidates are scored in parallel (D057). |
 | `checkpointEvery` | 1 | Save the moves every N steps, so `--resume` continues a long run. |
@@ -258,6 +259,7 @@ A8 in the journal).
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
 | `upwardWeight` | each reference from a module to one of a higher layer (`layers`; D153), by its weight: one per reference, not per pair, so gathering the offenders gains nothing (M6) | 0 (off); a guess to try: 5, what a reference into a vendor costs (`crossingWeight`), above most modularity gains of a single file |
+| `displacedWeight` | each class or file outside the module it started in (D155): the review a moved file costs; a chain of moves pays once, a move back is free | 0 (off); 10 on a Python project (R104–R111): a move must gain more than two references into a plugin, which removed every move the assessment judged noise |
 | `cycleWeight` | each module dependency on a cycle: two modules reaching each other (D148, D150) | A Python project only (a Gradle build has no module cycles). 1 000: breaking one cycle dependency outweighs a few misplaced files; 0 shows the cycles in the report without steering moves |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
 | `libraryMBWeight` | each megabyte (extracted) of external libraries an application's closure needs, each library once per application (L2): moving a library's only users out of a shared module saves its megabytes on every application that didn't need it | 0 (off); a guess to try: 30, so a 48 MB SDK dropped from one application weighs like about 500 dragged classes at 3 each |

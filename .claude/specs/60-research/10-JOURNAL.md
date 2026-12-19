@@ -23,6 +23,42 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R104–R111: R103's verdicts worked off; a snapshot; the price of a move (2026-12-20)
+
+**Setup.** R103 assessed by an agent with the project's context: **Agree 4, Partly 3, Disagree 14** (one Partly
+cached from R095; tallies checked by the verdict lines). Then one change per run. R104: a price per displaced file
+(D155, `displacedWeight` 10, a guess: two references into a plugin). R105: R104 on a fixed snapshot of the project (a
+local clone at one commit: the live tree changed during R096–R104, the owner working through the lean-core to-do
+list), with three fixes from the assessment: no package references (D154 revised), sources hashed for Python's triage
+(the hash was of empty text, so cached verdicts were never checked), an absolute project path read as such. R106: the
+configuration the assessment found missing (the new plugin as a module, application, label and entry point; the
+plugin list in the lowest layer). R107: dynamic imports read (PY13, D157), and a transition named after a plugin
+labelled the core's. R108: `dragged` off. R109: the store's schema file pinned, the plugin list's module frozen.
+R110: `minGain` 1 (D156). R111: the transitions' package frozen too.
+
+**Facts.**
+
+- R103's assessment: the 11 moves gaining under 10.3 were all wrong; the Disagree's gaps were moves gda can't make
+  (split a file, cut one import), references it doesn't see (an import by name, SQL tables), roles it doesn't know
+  (the transitions only the upgrade may import, a package's defining file, a dependency-free leaf), modularity
+  pulling a hub down, and `dragged` counting every file of a module as carried, where Python loads what it imports.
+- R104: the tail went (14 moves; the last ones gaining 0.0 to 0.2 were transitions, unseen references).
+- R105 (snapshot): 13 moves; the triage judged none "on the same sources", rightly: the old verdicts carried the
+  empty hash, and the sources had changed.
+- R106: the plugin's transition moved into the plugin by its name (−283), fixed in R107; R107: the transitions no
+  longer move (PY13).
+- R108: without `dragged`, the upgrade plan into the transitions, the process guard into the launcher and the
+  throttle into an attic are gone (9 moves).
+- R109–R111: the schema stays; the card contract stops landing in the plugin list's module (R109) and in the
+  transitions' (R110), and goes to the core (R111); `minGain` drops a 0.0 move (R110). R111: 7 moves: the plugin's two
+  files, the secret store's commands beside it, the settings page into the runner, the data folder into the viewer,
+  the installer into the viewer, the card contract into the core.
+
+**Conclusions.** Of R103's 14 Disagree, configuration fixed the roles (pin, freeze, labels, layers), PY13 the unseen
+imports, the displacement price and the least gain the noise, and `dragged` off the attics. What remains in R111 by
+the earlier verdicts is two moves of a whole file where part of it should move (PY16: Python file splits). R111 sent
+to an assessment on the snapshot.
+
 ## R099–R103: the `__init__` references and pin, the plugin list's module, the layer order (2026-12-20)
 
 **Setup.** The owner's Python project, R098's configuration (the per-pair plugin price off, the plugin's two files

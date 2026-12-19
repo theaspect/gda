@@ -889,6 +889,42 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each file outside the module it started in, a move back free (D155)`() {
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") }; group("p2") { atoms("C") } }
+            group("m2") { group("p3") { atoms("D") } }
+        }
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            displacedWeight = 7.0))
+
+        assertEquals(0.0, layout.total)
+        // Within its module, a file is not displaced; into another module it is.
+        assertEquals(0.0, layout.delta(Relocate.atom("A", "p2")))
+        assertEquals(7.0, layout.delta(Relocate.atom("A", "p3")))
+        // A package of two files into m2: both displaced.
+        assertEquals(14.0, layout.delta(Relocate(setOf("p1"), 1, Target.Existing("m2"))))
+        layout.apply(Relocate.atom("A", "p3"))
+        assertEquals(7.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // Onwards to a new module: still one file displaced; back home: none.
+        assertEquals(0.0, layout.delta(Relocate(setOf("A"), 0, Target.New(Target.New(Target.Existing(ROOT))))))
+        assertEquals(-7.0, layout.delta(Relocate.atom("A", "p1")))
+    }
+
+    @Test
+    fun `keeps the incremental displaced files equal to the cost from scratch`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 14,
+            crossEdges = 3).problem
+        val layout = Layout(planted, StructureCost(displacedWeight = 9.0))
+        val random = Random(15)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `keeps the incremental upward references equal to the cost from scratch`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 12,
             crossEdges = 3).problem

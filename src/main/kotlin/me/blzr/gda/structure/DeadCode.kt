@@ -82,7 +82,8 @@ object DeadCode {
             }
         }
         for (cls in entry.classes) if (cls in atoms) roots.putIfAbsent(cls, "listed")
-        for (cls in pinned) if (cls in atoms) roots.putIfAbsent(cls, "used by another project")
+        // A Python package's __init__ runs on every import of the package (D154).
+        for (cls in pinned) if (cls in atoms) roots.putIfAbsent(cls, if (cls.endsWith(".__init__")) "a package's __init__, run on its import" else "used by another project")
         return roots
     }
 

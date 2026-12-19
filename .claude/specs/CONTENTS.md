@@ -10,4 +10,5 @@
 | [50-decisions/10-DECISIONS.md](50-decisions/10-DECISIONS.md) | Decisions D001+, each with its rationale and the rejected alternative | before reversing or "simplifying" a choice |
 | [50-decisions/20-QUESTIONS.md](50-decisions/20-QUESTIONS.md) | Every question asked of the user, the answer, and the decision it led to | before asking something that may have been asked already |
 | [60-research/20-DISAGREEMENTS.md](60-research/20-DISAGREEMENTS.md) | The assessment agents' Disagree verdicts by the knowledge the model lacked, each with its fix and the run confirming it | before a contribution; when a new disagreement looks familiar |
+| [60-research/30-APPROACHES.md](60-research/30-APPROACHES.md) | Decomposition approaches and graph algorithms against gda's model: what each would fix, and what to build | before choosing the next term, generator or search change |
 | [60-research/10-JOURNAL.md](60-research/10-JOURNAL.md) | Research journal: experiments on the cost model, their facts and conclusions, unchecked assumptions | choosing cost parameters; before claiming the model does something |

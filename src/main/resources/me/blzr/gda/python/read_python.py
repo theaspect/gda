@@ -11,7 +11,8 @@ Output: {"roots": [{"root": ..., "files": [file...]}]}, one file:
     module     its dotted name; a package's `__init__.py` is `pkg.__init__`
     package    whether it is an `__init__.py`
     error      a syntax error, when the file doesn't parse (nothing else is read then)
-    imports    [{kind: "import"|"from", module, level, names: [[name, alias]], alias, line, typeOnly, local}]
+    imports    [{kind: "import"|"from"|"dynamic", module, level, names: [[name, alias]], alias, line, typeOnly, local}]
+           ("dynamic": a module-level string naming a module, in a file importing modules by name, PY13)
     classes    [{name, bases: [dotted text], decorators: [dotted text], line}]
     functions  [{name, decorators: [dotted text], line}]
     names      top-level names bound by assignments
@@ -22,6 +23,7 @@ Output: {"roots": [{"root": ..., "files": [file...]}]}, one file:
 import ast
 import json
 import os
+import re
 import sys
 import tokenize
 
@@ -62,6 +64,7 @@ class Reader(ast.NodeVisitor):
         self.uses, self.chains = {}, {}
         self.type_only = 0
         self.depth = 0  # inside a function or class body: imports there are local
+        self.dynamic = None  # the line of a call importing a module by name (importlib.import_module, __import__)
 
     def visit_If(self, node):
         if is_main_guard(node.test):
@@ -122,6 +125,12 @@ class Reader(ast.NodeVisitor):
             self.names.append(node.target.id)
         self.generic_visit(node)
 
+    def visit_Call(self, node):
+        name = dotted(node.func)
+        if self.dynamic is None and name and (name == "__import__" or name.split(".")[-1] == "import_module"):
+            self.dynamic = node.lineno
+        self.generic_visit(node)
+
     def visit_Name(self, node):
         if isinstance(node.ctx, ast.Load):
             self.uses[node.id] = self.uses.get(node.id, 0) + 1
@@ -135,6 +144,21 @@ class Reader(ast.NodeVisitor):
         while isinstance(inner, ast.Attribute):
             inner = inner.value
         self.visit(inner)
+
+
+MODULE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
+
+
+def module_strings(tree):
+    """The string constants assigned at module level, alone or in a list, tuple or set, that look like module names."""
+    found = []
+    for statement in tree.body:
+        value = statement.value if isinstance(statement, (ast.Assign, ast.AnnAssign)) else None
+        items = value.elts if isinstance(value, (ast.List, ast.Tuple, ast.Set)) else [value]
+        for item in items:
+            if isinstance(item, ast.Constant) and isinstance(item.value, str) and MODULE_NAME.match(item.value):
+                found.append(item.value)
+    return found
 
 
 def read_file(root, path):
@@ -151,6 +175,13 @@ def read_file(root, path):
         return entry
     reader = Reader()
     reader.visit(tree)
+    if reader.dynamic is not None:
+        # PY13: a file importing modules by name; its module-level strings that look like module names are the
+        # candidates (absolute, or relative to its package: `f"{__name__}.{name}"`); the reader keeps those
+        # naming the project's modules, as deferred imports.
+        for name in module_strings(tree):
+            reader.imports.append({"kind": "dynamic", "module": name, "level": 0, "names": [], "alias": None,
+                                   "line": reader.dynamic, "typeOnly": False, "local": True})
     entry.update(imports=reader.imports, classes=reader.classes, functions=reader.functions, names=reader.names,
                  main=reader.main, uses=reader.uses, chains=reader.chains)
     return entry

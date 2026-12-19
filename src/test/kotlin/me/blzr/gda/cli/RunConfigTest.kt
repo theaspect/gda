@@ -23,6 +23,7 @@ class RunConfigTest {
         pin = listOf("com.example.A", "com.example.B"),
         depth = Depth.PACKAGE,
         maxMoves = 7,
+        minGain = 2.5,
         skipGenerated = false,
         checkpointEvery = 3,
         verifyEvery = 4,
@@ -78,7 +79,7 @@ class RunConfigTest {
             rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
             consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
             coChangeWeight = 26.0, featureScatterWeight = 27.0, newModuleWeight = 28.0, draggedBeanWeight = 29.0, foreignVendorWeight = 30.0, repositoryMoveWeight = 31.0, copyTieWeight = 32.0, missingLibraryWeight = 33.0, classSplitWeight = 34.0, splitScopeWeight = 35.0,
-            libraryMBWeight = 36.0, subtreeTieWeight = 37.0, cycleWeight = 38.0, upwardWeight = 39.0,
+            libraryMBWeight = 36.0, subtreeTieWeight = 37.0, cycleWeight = 38.0, upwardWeight = 39.0, displacedWeight = 40.0,
         ),
     )
 
@@ -119,6 +120,16 @@ class RunConfigTest {
         val file = File(dir, "metric.properties").apply { writeText("historyMetric = vibes\n") }
 
         assertThrows<IllegalArgumentException> { RunConfig.load(file) }
+    }
+
+    @Test
+    fun `reads the project relative to the file, or as given when absolute`() {
+        val target = File(dir, "target").apply { mkdirs() }
+        val relative = File(dir, "relative.properties").apply { writeText("project = target\n") }
+        val absolute = File(dir, "absolute.properties").apply { writeText("project = ${target.absolutePath.replace('\\', '/')}\n") }
+
+        assertEquals(target.absoluteFile.normalize(), RunConfig.load(relative).project)
+        assertEquals(target.absoluteFile.normalize(), RunConfig.load(absolute).project)
     }
 
     @Test

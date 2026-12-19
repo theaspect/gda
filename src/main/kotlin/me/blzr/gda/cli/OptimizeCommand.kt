@@ -268,6 +268,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             onMove = { moves -> if (run.checkpointEvery > 0 && moves.size % run.checkpointEvery == 0) Checkpoint.save(checkpoint, moves) },
             verifyEvery = run.verifyEvery,
             threads = run.threads.takeIf { it > 0 } ?: Runtime.getRuntime().availableProcessors(),
+            minGain = run.minGain,
         )
         val result = optimizer.optimize(problem, run.cost)
         // A look at the start alone (`--max-moves 0`) keeps the last real run's checkpoint (R079's was emptied by one).
@@ -311,8 +312,15 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, imports[name].orEmpty())
             }
             // A class's source text, for the triage key: its file under any source root of the target.
-            val sourceFiles by lazy { if (python) emptyMap() else me.blzr.gda.structure.Copies.sources(projectDir) }
             val sourceOfClass = bytecode.values.flatMap { read -> read.sources.entries }.associate { it.key to it.value }
+            // A Python file's path is relative to its source root (`src/` or the project): read it there, not by
+            // walking the JVM source roots (PY10). Without it every triage key had empty sources (R103).
+            val sourceFiles by lazy {
+                if (!python) me.blzr.gda.structure.Copies.sources(projectDir)
+                else sourceOfClass.values.associateWith { path ->
+                    listOf(java.io.File(projectDir, "src/$path"), java.io.File(projectDir, path)).filter { it.isFile }.take(1)
+                }
+            }
             val repositorySources = repositoryDirs.mapValues { (_, dir) -> lazy { me.blzr.gda.structure.Copies.sources(dir) } }
             val sourceOf = { atom: String ->
                 sourceOfClass[StructureAdapter.classOf(atom)]?.let { key ->
