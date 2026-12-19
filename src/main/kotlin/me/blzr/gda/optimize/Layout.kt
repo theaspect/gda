@@ -138,6 +138,32 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
     private var badWeight = 0L
 
+    private val layers = problem.layers?.takeIf { cost.upward() != 0.0 }
+
+    /** Layers of groups created by moves: the layer of the group their first atom left (D153). */
+    private val createdLayer = HashMap<String, Int>()
+
+    /** The weight of the references going up the layer order (DM6). */
+    private var upwardRefs = 0L
+
+    /** A module in no layer sits above them all (D153): nothing below may use it, and moving into it escapes nothing. */
+    private fun layerOf(group: String): Int = layers?.groupLayer?.get(group) ?: createdLayer[group] ?: Int.MAX_VALUE
+
+    /** Whether a reference from [source] to [target] (their chains) goes up the layer order. */
+    private fun isUpward(source: List<String>, target: List<String>): Boolean {
+        val layers = layers ?: return false
+        return layerOf(target[layers.level - 1]) > layerOf(source[layers.level - 1])
+    }
+
+    /** New groups at the layered level take the layer of the group the move's first atom leaves. */
+    private fun layerCreated(created: List<String>, move: Relocate) {
+        val layers = layers ?: return
+        if (created.isEmpty()) return
+        val first = move.nodes.firstNotNullOfOrNull { atomsUnder(it, move.level).firstOrNull() } ?: return
+        val layer = layerOf(chain(atomGroup.getValue(first))[layers.level - 1])
+        created.filter { level[it] == layers.level }.forEach { createdLayer[it] = layer }
+    }
+
     /**
      * Bad dependencies between labeled groups, by (from group, a vendor label of the target): a group depending on a
      * vendor counts once however many of the vendor's groups it reaches (R014: dropping one of three arcs to the same
@@ -408,6 +434,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["classSplit"] = cost.classSplit() * splitScatter
         result["splitScope"] = cost.splitScope() * splitScopeSum
         result["cycle"] = cycleCost()
+        result["upward"] = cost.upward() * upwardRefs
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -687,7 +714,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
-        cycleCost()
+        cycleCost() + cost.upward() * upwardRefs
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -803,6 +830,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "copy ties" to cost.copyTie() * unsatisfiedTies,
             "class splits" to cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum,
             "module cycles" to cycleCost(),
+            "upward references" to cost.upward() * upwardRefs,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -815,6 +843,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val from = move.nodes.associateWith { parentOf(it, move.level) }
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
+        layerCreated(created, move)
         provideCreated(created, move)
         repositoryCreated(created, move)
         val delta = rehang(move.nodes.associateWith { to }, move.level)
@@ -934,6 +963,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 .filter { (from, to) -> from != to }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
             result += cost.cycle() * cyclicCount(arcs)
         }
+        // The references going up the layer order, each edge by its ends' layers (DM6).
+        if (layers != null) result += cost.upward() * edges
+            .filter { isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
+            .sumOf { it.weight.toLong() }
         splits?.let { sp ->
             for ((cls, parts) in sp.parts) {
                 val groups = parts.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[sp.level - 1] }.toSet().size
@@ -1078,6 +1111,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val versionBefore = version
         val (to, created) = resolve(move.target, move.level + 1)
         labelCreated(created, move)
+        layerCreated(created, move)
         provideCreated(created, move)
         repositoryCreated(created, move)
         // A new group may change the global terms before anything moves into it: not the cached version.
@@ -1229,6 +1263,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         groupIn.remove(group)
         inside.remove(group)
         createdLabels.remove(group)
+        createdLayer.remove(group)
         libraryRefs.remove(group)
         processorRefs.remove(group)
         librarySize.remove(group)
@@ -1323,6 +1358,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 if (weight == 0L) applicationArcWeight.remove(key) else applicationArcWeight[key] = weight
             }
         }
+        if (isUpward(source, target)) upwardRefs += sign.toLong() * edge.weight
         if (isBad(source, target)) {
             badWeight += sign.toLong() * edge.weight
             val level = labels!!.level - 1

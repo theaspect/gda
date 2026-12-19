@@ -174,6 +174,8 @@ object StructureAdapter {
         deferredWeight: Double = 1.0,
         /** A type-only import's weight against a load-time one (PY7); 0 drops it. */
         typeOnlyWeight: Double = 1.0,
+        /** The modules' layer order, lowest first (DM6, D153); a module in none is unconstrained. */
+        layers: List<List<String>> = emptyList(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -614,11 +616,22 @@ object StructureAdapter {
                 )
             },
             subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
+            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")
+
+    /** The layer order over the build's [modules]: a module listed but absent is an error, a typo silently unlayered. */
+    private fun layerModel(layers: List<List<String>>, modules: Set<String>, level: Int): me.blzr.gda.optimize.Layers? {
+        if (layers.isEmpty()) return null
+        val unknown = layers.flatten().filter { it !in modules }
+        require(unknown.isEmpty()) { "Layered modules not in the build: $unknown" }
+        val repeated = layers.flatten().groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        require(repeated.isEmpty()) { "Modules in more than one layer: $repeated" }
+        return me.blzr.gda.optimize.Layers(level, layers.flatMapIndexed { i, layer -> layer.map { it to i } }.toMap())
+    }
 
     /** An atom's class: `a.B#2^` → `a.B`. */
     private fun atomClass(atom: String) = atom.substringBefore('#').removeSuffix("^")

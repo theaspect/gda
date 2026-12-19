@@ -80,6 +80,31 @@ class PythonReaderTest {
     }
 
     @Test
+    fun `a file references its package's __init__, which Python runs on its import, within its module (PY12)`() {
+        val init = { from: String -> refs(from).filter { it.toClass.endsWith(".__init__") }.map { it.toClass }.toSet() }
+        assertEquals(setOf("shop.core.__init__"), init("shop.core.money"))
+        // The root package's __init__ is in another module (`:shop`): left out, or every module would depend on it.
+        assertEquals(emptySet<String>(), init("shop.core.__init__"))
+        assertEquals(emptySet<String>(), init("shop.plugins.csv.export") - "shop.plugins.csv.__init__")
+        // No module dependency comes from it.
+        assertEquals(setOf(":shop.core"), read.dependsOn.getValue(":shop.orders"))
+    }
+
+    @Test
+    fun `the dependencies going up a layer order, by kind (DM6)`() {
+        val layers = listOf(listOf(":shop.core"), listOf(":shop.orders"), listOf(":shop.web"))
+        val upward = me.blzr.gda.structure.Layering.find(read.bytecode, layers)
+        // `ids.py` imports the order repository inside a function: the ground reaching up, deferred.
+        val ground = upward.single { it.from == ":shop.core" }
+        assertEquals(":shop.orders", ground.to)
+        assertEquals(mapOf(ReferenceKind.DEFERRED to 1), ground.byKind)
+        // The plugin is in no layer: above them all, so the web module's use of it goes up too.
+        assertEquals(setOf(":shop.core" to ":shop.orders", ":shop.web" to ":shop.plugins.csv"), upward.map { it.from to it.to }.toSet())
+        val section = me.blzr.gda.structure.Layering.section(upward, layers)
+        assertTrue("| `:shop.web` (2) | `:shop.plugins.csv` (none) |" in section, section)
+    }
+
+    @Test
     fun `entry points and sources keyed as the history keys them`() {
         assertEquals(setOf("shop.__main__"), read.bytecode.getValue(":shop").mains)
         assertEquals("shop/core/money.py", read.bytecode.getValue(":shop.core").sources["shop.core.money"])

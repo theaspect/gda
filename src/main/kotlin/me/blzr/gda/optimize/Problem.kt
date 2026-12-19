@@ -183,6 +183,15 @@ data class Labels(
 }
 
 /**
+ * A layer order of [level]'s groups (DM6, D153): [groupLayer] gives each listed group its layer, the lowest 0. A
+ * reference from a group to one of a higher layer goes up and costs `upwardWeight` per unit of weight; within a layer
+ * or down it is free. A group in no layer sits above them all (plugins, applications: nothing below may use them),
+ * so moving files into one escapes nothing (R101: the whole ground moved into an unlisted module). A group a move
+ * creates takes the layer of the group its first atom left, so splitting a module off doesn't escape the order.
+ */
+data class Layers(val level: Int, val groupLayer: Map<String, Int>)
+
+/**
  * A structure to optimize, independent of Gradle (spec: 20-STRUCTURE-COST).
  *
  * [atoms] maps each atom to its starting group, which must be at level 1.
@@ -249,6 +258,7 @@ data class Problem(
     val repositories: Repositories? = null,
     val splits: ClassSplits? = null,
     val subtreeTies: SubtreeTies? = null,
+    val layers: Layers? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 
@@ -274,6 +284,7 @@ data class Problem(
         labels?.let { require(it.level in 1 until topLevel) { "No labeled level ${it.level} below the root" } }
         libraries?.let { require(it.level in 1 until topLevel) { "No library level ${it.level} below the root" } }
         repositories?.let { require(it.level in 1 until topLevel) { "No repository level ${it.level} below the root" } }
+        layers?.let { require(it.level in 1 until topLevel) { "No layered level ${it.level} below the root" } }
         for (constraint in constraints) {
             when (constraint) {
                 is Constraint.Pinned -> {

@@ -23,6 +23,38 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R099–R103: the `__init__` references and pin, the plugin list's module, the layer order (2026-12-20)
+
+**Setup.** The owner's Python project, R098's configuration (the per-pair plugin price off, the plugin's two files
+labelled) with one change per run. R099: PY12 as references (each file referencing its package's `__init__` and its
+ancestors' in the same module), the R096 pins removed. R100: the plugin list as a module of its own. R101: the core's
+layer order from the project's own architecture (the ground < the archive and the secret store < the runner and the
+jobs < the frames and the data's upgrade < the launcher), `upwardWeight` 5, a guess: what a reference into a plugin
+costs. R102: R100 with gda pinning every `__init__` (D154 corrected). R103: R101 with a module in no layer above them
+all, and the pin. The working tree held the owner's unfinished work (a new plugin); its one new file moved into it in
+each run.
+
+**Facts.**
+
+- R099: no docstring-only `__init__` of a module's own package moved. Three moved still: the transitions' package
+  `__init__` (it holds their registry; its one user outside is the upgrade plan, −65), and the empty `__init__` of
+  two packages whose children are all other modules (nothing in their own module references them).
+- R100: the plugin list's move into the core (R098: −808, foreign entry points and dragged files from grouping it
+  with the launcher) is gone; the list still moves into the core late (−6), the registry reading it.
+- R101: the start's upward references weighed 65 (13). Move 4 put 21 files of the ground into the plugin list's
+  module, which no layer listed: a module in no layer was free, so the whole ground escaped the order (−36).
+- R102: no `__init__` moves; otherwise R100's moves.
+- R103: a module in no layer above them all: upward references at the start 190 (38: the core's references into
+  plugins count now). No escape; 21 moves, all of R095's 20 Disagree gone (triage: dropped 20 of 20). Left: the
+  plugin's two files into it (−331, −312), single files moved down the order to their users above (the settings page
+  into the jobs, −35), or up the order to drop their own upward import (the data folder into the viewer, −38: its
+  import of the model catalog, which the earlier assessment says to cut instead), and a tail of gains under 10.
+
+**Conclusions.** A package's `__init__` is a fact, not a weighing: pinned (D154). An order with holes is no order: a
+module outside it must sit on top (D153). The layer order stops files moving up to their users, but not a file moving
+up to escape its own upward import, which the code fixes by cutting the import: the move kind gda lacks (M5's). The
+tail of tiny gains asks for a significance rule. R103 sent to an assessment.
+
 ## R096–R098: R095's Disagree verdicts, one cause per run (2026-12-20)
 
 **Setup.** The owner's Python project, R095's configuration, one change per run, each a hypothesis for a group of

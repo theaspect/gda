@@ -195,8 +195,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val outOfScope = read.outOfScope(run.include)
         if (outOfScope.isNotEmpty()) progress("frozen as outside ${run.include}: ${outOfScope.sorted().joinToString()}")
         val frozen = run.freeze.toSet() + outOfScope
+        // A Python package's __init__ is the package itself: it can't move as a file, only with a renamed package (D154).
+        val pinned = run.pin.toSet() + if (python) bytecode.values.flatMap { it.classes }.filter { it.endsWith(".__init__") } else emptyList()
         val structure = StructureAdapter.problem(
-            projects, bytecode, run.depth, frozen, run.skipGenerated, run.pin.toSet(), run.vendors, merged.dependsOn,
+            projects, bytecode, run.depth, frozen, run.skipGenerated, pinned, run.vendors, merged.dependsOn,
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
             run.wraps, merged.testUses, run.pinUnplaceable, run.apiModules.toSet().takeIf { it.isNotEmpty() },
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
@@ -204,6 +206,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             tolerateCycles = python,
             deferredWeight = run.deferredImportWeight,
             typeOnlyWeight = run.typeOnlyImportWeight,
+            layers = run.layers,
         )
         if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->
@@ -279,11 +282,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val title = "Structure report: ${config?.nameWithoutExtension ?: projectDir.name}"
             val start = me.blzr.gda.optimize.Layout(problem, run.cost)
             val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
-            val dead = DeadCode.find(problem, bytecode, run.entry, run.pin.toSet(), read.testUses.values.flatMapTo(HashSet()) { it.keys })
+            val dead = DeadCode.find(problem, bytecode, run.entry, pinned, read.testUses.values.flatMapTo(HashSet()) { it.keys })
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
             val cycleSection = me.blzr.gda.structure.ModuleCycles.section(me.blzr.gda.structure.ModuleCycles.find(bytecode)) +
-                me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf))
+                me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf)) +
+                me.blzr.gda.structure.Layering.section(me.blzr.gda.structure.Layering.find(bytecode, run.layers), run.layers)
             // Generated code (frozen) and entry points (a controller's actions are independent by design) aside.
             val notToSplit = problem.applications?.entryPoints.orEmpty().map { it.substringBefore('@') }.toSet() +
                 bytecode.filterKeys { it in run.freeze }.values.flatMap { it.classes }

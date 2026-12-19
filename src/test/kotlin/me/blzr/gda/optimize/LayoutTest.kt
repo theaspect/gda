@@ -856,6 +856,53 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each reference going up the layer order, a split-off module keeping its layer (DM6, D153)`() {
+        // m1 is the ground (layer 0), m2 and m3 above it (layer 1), m4 in no layer: above them all. Up: A → C (3),
+        // B → D (4), C → E (1). C → A and E → A go down, D → C stays in its layer: free.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") } }
+            group("m2") { group("p2") { atoms("C") } }
+            group("m3") { group("p3") { atoms("D") } }
+            group("m4") { group("p4") { atoms("E") } }
+            edge("A", "C", weight = 3)
+            edge("C", "A", weight = 2)
+            edge("D", "C")
+            edge("B", "D", weight = 4)
+            edge("C", "E")
+            edge("E", "A")
+        }.copy(layers = Layers(2, mapOf("m1" to 0, "m2" to 1, "m3" to 1)))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            upwardWeight = 5.0))
+
+        assertEquals(40.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(40.0, layout.breakdown().getValue("upward"))
+        // C into the ground: A → C inside m1 (-15), D → C now down, but C → E now goes up from the ground: still 5.
+        assertEquals(-15.0, layout.delta(Relocate.atom("C", "p1")))
+        // A into the unlayered m4 escapes nothing: A → C now goes down from the top (-15), but C → A now goes up to it (+10).
+        assertEquals(-5.0, layout.delta(Relocate.atom("A", "p4")))
+        // C's package split off into a module of its own keeps m2's layer: A → C still goes up.
+        assertEquals(0.0, layout.delta(Relocate(setOf("p2"), 1, Target.New(Target.Existing(ROOT)))))
+        layout.apply(Relocate.atom("B", "p2"))
+        assertEquals(20.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
+    fun `keeps the incremental upward references equal to the cost from scratch`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 12,
+            crossEdges = 3).problem
+        val layered = planted.copy(layers = Layers(2, mapOf("m0" to 0, "m1" to 1, "m2" to 2)))
+        val layout = Layout(layered, StructureCost(upwardWeight = 7.0))
+        val random = Random(13)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `charges each module a task touches beyond its first`() {
         // Task T1 changed A (m1) and B, C (m2): 2 modules, 1 beyond the first. T2 changed only C.
         val problem = problem {

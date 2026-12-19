@@ -111,6 +111,7 @@ needs `= core` (or the other vendor), or it moves the wrong way. Vendor rules ar
 | Key | Default | What and why |
 | --- | --- | --- |
 | `apiModules` | modules whose path ends in `-api` | Modules that hold contracts only: interfaces, enums, data classes, declarative clients. An implementation inside one, or a contract leaving one, costs `contractWeight` (D061). List them explicitly when a `-api` module is something else (a vendor's client layer). The default covers this build's modules only: another repository's `-api` modules (often its applications) are never contract modules. |
+| `layers` | none | The modules' layer order, lowest first: `:core < :store,:keys < :web`, a comma between the modules of one layer. A reference from a module to one of a higher layer goes up and costs `cost.upwardWeight` (DM6, D153); within a layer or down it is free. A module in no layer (a plugin, an application) sits above them all, so nothing listed may use it for free and moving files into it escapes nothing. A module a move splits off keeps its origin's layer. Write it from the target's own architecture (its docs, its packages' descriptions); the report lists the upward dependencies at the start. |
 
 ## 6. History and teams
 
@@ -256,6 +257,7 @@ A8 in the journal).
 | `subtreeTieWeight` | each pair of classes of one package, one referring to the other, in different modules (D132, Q67) | 150–300: on one build 150 and 300 kept the same rejected moves out and 31–32 of the agreed ones; 600 dropped 6 agreed moves (journal R083–R084) |
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
+| `upwardWeight` | each reference from a module to one of a higher layer (`layers`; D153), by its weight: one per reference, not per pair, so gathering the offenders gains nothing (M6) | 0 (off); a guess to try: 5, what a reference into a vendor costs (`crossingWeight`), above most modularity gains of a single file |
 | `cycleWeight` | each module dependency on a cycle: two modules reaching each other (D148, D150) | A Python project only (a Gradle build has no module cycles). 1 000: breaking one cycle dependency outweighs a few misplaced files; 0 shows the cycles in the report without steering moves |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
 | `libraryMBWeight` | each megabyte (extracted) of external libraries an application's closure needs, each library once per application (L2): moving a library's only users out of a shared module saves its megabytes on every application that didn't need it | 0 (off); a guess to try: 30, so a 48 MB SDK dropped from one application weighs like about 500 dragged classes at 3 each |
