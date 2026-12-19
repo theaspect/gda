@@ -94,6 +94,15 @@ class PythonReaderTest {
         assertEquals(setOf(":shop.orders", ":shop.core"), read.testProjects)
     }
 
+    @Test
+    fun `configured modules override the subpackage rule, a single file as a module of its own (D151)`() {
+        val configured = PythonReader.read(dir, SystemPython(), modules = mapOf("money" to listOf("shop.core.money"), "shopfront" to listOf("shop.web", "shop.__main__")))
+        assertEquals(listOf(":money", ":shop", ":shop.core", ":shop.orders", ":shop.plugins.csv", ":shopfront"), configured.projects.map { it.path })
+        assertEquals(setOf("shop.core.money"), configured.bytecode.getValue(":money").classes)
+        assertEquals(setOf("shop.__main__", "shop.web.__init__", "shop.web.app"), configured.bytecode.getValue(":shopfront").classes)
+        assertTrue(":money" in configured.dependsOn.getValue(":shopfront"))
+    }
+
     private fun pythonAvailable(): Boolean = try {
         ProcessBuilder("python", "--version").redirectErrorStream(true).start().waitFor() == 0
     } catch (_: Exception) {

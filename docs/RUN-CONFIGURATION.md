@@ -41,6 +41,7 @@ The format is Java `.properties`: `key = value`, `#` comments, lists comma-separ
 | `python.executable` | `python` | A Python project (a `pyproject.toml`, `setup.py` or `setup.cfg` and no Gradle build) is parsed by this Python, a command on the `PATH` or an interpreter's path: it only parses the sources (`ast`), nothing of the project runs (D146, D147). |
 | `python.deferredImportWeight` | 1 | A Python import inside a function, against one at load time (D149): the usual way around a circular import, so the design still has the dependency. 0 drops it; 0.5 halves it (rounded up). |
 | `python.typeOnlyImportWeight` | 1 | A Python import under `if TYPE_CHECKING:` (D149): only the type checker needs it. |
+| `python.module.<name> = a.b, a.c.d` | the root package's subpackages | A Python module of your own: the files under each listed package, or the listed files, become the module `:<name>` (D151). For a plugin that is one file in a shared package (`steps/ocr.py`), or a launcher apart from the code it launches. The longest listed prefix wins. |
 | `include` | the whole build | Only this project and what it depends on, e.g. `:svc`. Everything is still read: projects outside it are frozen, because they still use classes that might move. |
 | `depth` | `module` | `module` moves classes between modules; `package` also moves them between packages (slower, finer). |
 | `maxMoves` | 50 | Stop after this many moves. 20 is enough to judge a run; the first moves matter most. |

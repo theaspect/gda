@@ -74,6 +74,8 @@ data class RunConfig(
     val fixPattern: String = DEFAULT_FIX_PATTERN,
     /** The Python that parses a Python project (D146, D147): a command on the PATH or a path to the interpreter. */
     val pythonExecutable: String = "python",
+    /** A Python project's modules by name (D151): each the files under the listed packages, or the listed files. */
+    val pythonModules: Map<String, List<String>> = emptyMap(),
     /** A Python import inside a function, against one at load time (PY7); 0 drops it. */
     val deferredImportWeight: Double = 1.0,
     /** A Python import for the type checker only (`if TYPE_CHECKING:`), against one at load time (PY7); 0 drops it. */
@@ -147,6 +149,7 @@ data class RunConfig(
         add("python.executable = $pythonExecutable")
         add("python.deferredImportWeight = $deferredImportWeight")
         add("python.typeOnlyImportWeight = $typeOnlyImportWeight")
+        pythonModules.forEach { (name, prefixes) -> add("python.module.$name = ${prefixes.joinToString(",")}") }
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
@@ -231,7 +234,7 @@ data class RunConfig(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
@@ -285,6 +288,8 @@ data class RunConfig(
                 pythonExecutable = text("python.executable") ?: "python",
                 deferredImportWeight = text("python.deferredImportWeight")?.toDouble() ?: 1.0,
                 typeOnlyImportWeight = text("python.typeOnlyImportWeight")?.toDouble() ?: 1.0,
+                pythonModules = properties.stringPropertyNames().filter { it.startsWith("python.module.") }.sorted()
+                    .associate { it.removePrefix("python.module.") to list(properties.getProperty(it)) },
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
                 consumers = consumerKeys("").associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },

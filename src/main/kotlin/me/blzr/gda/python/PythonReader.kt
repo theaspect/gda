@@ -21,6 +21,9 @@ import java.io.File
  *   [ReferenceKind.DEFERRED], one under `if TYPE_CHECKING:` [ReferenceKind.TYPE_ONLY], PY7); `from pkg import Name` through `pkg/__init__.py`
  *   follows its re-export to the module defining the name. A reference's count is how often the bound name is used,
  *   at least once; a name used as a class base makes an inheritance reference.
+ * - **Configured modules** (`python.module.<name> = a.b, a.c.d`, D151) override that rule: the files under each listed
+ *   package, or the listed files, form the module `:<name>`, the longest listed prefix winning. A plugin that is
+ *   one file in a shared package (`steps/ocr.py`) becomes a module of its own.
  * - **Module dependencies** are the imports between modules: Python declares none.
  * - **Tests** (`tests/`, `test/`) are fixed users: each test file belongs to its own atom (`test_blocks.py` →
  *   `….blocks`, else the atom most of its references go to), and its other references hold their atoms in place.
@@ -42,7 +45,7 @@ object PythonReader {
         return Layout(sourceRoot, listOf("tests", "test").map { File(dir, it) }.filter { it.isDirectory })
     }
 
-    fun read(dir: File, parser: PythonParser, progress: (String) -> Unit = {}): StructureCache.Read {
+    fun read(dir: File, parser: PythonParser, progress: (String) -> Unit = {}, modules: Map<String, List<String>> = emptyMap()): StructureCache.Read {
         val layout = layout(dir)
         progress("parsing the Python sources under ${layout.sourceRoot} and ${layout.testRoots.size} test folders")
         val roots = parser.parse(listOf(layout.sourceRoot) + layout.testRoots)
@@ -54,11 +57,15 @@ object PythonReader {
         val tests = roots.drop(1).flatMap { it.files }
         sources.filter { it.error != null }.forEach { progress("not parsed: ${it.path}: ${it.error}") }
         progress("parsed ${sources.size} source files and ${tests.size} test files")
-        return Model(sources, tests).read()
+        return Model(sources, tests, modules).read()
     }
 
     /** The project's atoms and the rules resolving imports to them. */
-    private class Model(val sources: List<PyFile>, val tests: List<PyFile>) {
+    private class Model(val sources: List<PyFile>, val tests: List<PyFile>, modules: Map<String, List<String>> = emptyMap()) {
+        /** Configured modules (D151): each listed package or file → its module, longest first. */
+        val configured: List<Pair<String, String>> = modules.flatMap { (name, prefixes) -> prefixes.map { it to ":$name" } }
+            .sortedByDescending { it.first.length }
+
         val atoms = sources.map { it.module }.toSet()
         val packages = sources.filter { it.isPackage }.map { packageOf(it.module) }.toSet()
         val fileOf = sources.associateBy { it.module }
@@ -72,6 +79,7 @@ object PythonReader {
 
         /** The gda module an atom belongs to. */
         fun projectOf(atom: String): String {
+            configured.firstOrNull { (prefix, _) -> atom == prefix || atom.startsWith("$prefix.") }?.let { return it.second }
             val pkg = packageOf(atom)
             val segments = pkg.split('.')
             var key = segments[0]

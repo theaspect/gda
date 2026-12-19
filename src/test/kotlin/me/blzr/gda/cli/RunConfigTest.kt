@@ -52,6 +52,7 @@ class RunConfigTest {
         pythonExecutable = "python3.12",
         deferredImportWeight = 0.25,
         typeOnlyImportWeight = 0.0,
+        pythonModules = mapOf("plugin" to listOf("com.example.plugin", "com.example.steps.ocr")),
         consumers = mapOf("other" to listOf("com.example.jobs.*", "com.example.Tool")),
         consumerModules = mapOf("other" to listOf(":shared", ":util")),
         consumerForbid = mapOf("other" to listOf("io.framework", "x.Bean")),
@@ -100,7 +101,7 @@ class RunConfigTest {
             "consumer.other.copies" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
             "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web" -
             "pythonExecutable" + "python.executable" - "deferredImportWeight" + "python.deferredImportWeight" -
-            "typeOnlyImportWeight" + "python.typeOnlyImportWeight"
+            "typeOnlyImportWeight" + "python.typeOnlyImportWeight" - "pythonModules" + "python.module.plugin"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

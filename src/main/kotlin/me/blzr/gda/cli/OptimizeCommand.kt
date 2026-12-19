@@ -86,6 +86,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         run.describe().forEach { echo("  $it") }
 
         pythonExecutable = run.pythonExecutable
+        pythonModules = run.pythonModules
         val python = me.blzr.gda.python.PythonReader.isPythonProject(projectDir)
         val clock = TimeSource.Monotonic.markNow()
         // The whole build is read: projects outside the include still use classes that might move.
@@ -433,6 +434,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
      * new commits, read again (F045's check measured a change it couldn't see).
      */
     private fun cachedRead(dir: java.io.File): StructureCache.Read {
+        // A Python read takes a second and depends on the run's modules (D151): never cached.
+        if (me.blzr.gda.python.PythonReader.isPythonProject(dir)) return read(dir)
         val cache = StructureCache.fileFor(dir, null)
         val stamp = java.io.File(cache.path + ".sources")
         val fingerprint = me.blzr.gda.history.Git.fingerprint(dir)
@@ -452,13 +455,16 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     /** The Python that parses a Python project (`python.executable`, D147). */
     private var pythonExecutable = "python"
 
+    /** A Python project's configured modules (`python.module.<name>`, D151). */
+    private var pythonModules: Map<String, List<String>> = emptyMap()
+
     /**
      * Extracts, compiles and reads every project of the build. Runs the target's build. A Python project is parsed
      * instead (D147): nothing of it runs.
      */
     private fun read(projectDir: java.io.File): StructureCache.Read {
         if (me.blzr.gda.python.PythonReader.isPythonProject(projectDir)) {
-            return me.blzr.gda.python.PythonReader.read(projectDir, me.blzr.gda.python.SystemPython(pythonExecutable), ::progress)
+            return me.blzr.gda.python.PythonReader.read(projectDir, me.blzr.gda.python.SystemPython(pythonExecutable), ::progress, pythonModules)
         }
         val extractor = DependencyExtractor()
         progress("extracting the dependency graph of $projectDir")
