@@ -201,6 +201,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             history, merged.testProjects, ownership, coChange, tasks, constantUses, consumers, run.consumerModules, run.consumerForbid,
             repositoryOf, imports, run.repositoryForbid, copyUses, run.pinAnnotations.toSet(), splits, splitScopes, splitVendors, run.extractContracts,
             tolerateCycles = python,
+            deferredWeight = run.deferredImportWeight,
+            typeOnlyWeight = run.typeOnlyImportWeight,
         )
         if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->
@@ -279,7 +281,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val dead = DeadCode.find(problem, bytecode, run.entry, run.pin.toSet(), read.testUses.values.flatMapTo(HashSet()) { it.keys })
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
-            val cycleSection = me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf))
+            val cycleSection = me.blzr.gda.structure.ModuleCycles.section(me.blzr.gda.structure.ModuleCycles.find(bytecode)) +
+                me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf))
             // Generated code (frozen) and entry points (a controller's actions are independent by design) aside.
             val notToSplit = problem.applications?.entryPoints.orEmpty().map { it.substringBefore('@') }.toSet() +
                 bytecode.filterKeys { it in run.freeze }.values.flatMap { it.classes }

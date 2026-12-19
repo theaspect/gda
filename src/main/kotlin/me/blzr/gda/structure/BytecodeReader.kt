@@ -14,8 +14,12 @@ import org.objectweb.asm.signature.SignatureVisitor
 import org.objectweb.asm.tree.ClassNode
 import java.io.File
 
-/** How one class uses another (D033); the optimizer doesn't weigh kinds yet. */
-enum class ReferenceKind { CALL, INHERIT, INSTANTIATE }
+/**
+ * How one class uses another (D033). [DEFERRED] and [TYPE_ONLY] are a Python project's imports (PY7): inside a
+ * function (the usual way around a circular import), or under `if TYPE_CHECKING:`; their weights are settings
+ * (`python.deferredImportWeight`, `python.typeOnlyImportWeight`). The other kinds weigh the same.
+ */
+enum class ReferenceKind { CALL, INHERIT, INSTANTIATE, DEFERRED, TYPE_ONLY }
 
 /**
  * [fromClass]'s member [fromMember] uses [toClass]'s member [toMember]. Class names are dotted and top-level: a nested

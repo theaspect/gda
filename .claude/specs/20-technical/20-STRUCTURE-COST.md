@@ -329,6 +329,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `subtreeTieWeight` | each class referring to a class of its own package or one above it, the two in different modules (D132) |
   | `featureScatterWeight` | each module a task's commits touch beyond the first; `taskPattern` (D073) |
   | `newModuleWeight` | each module a move creates (D078) |
+  | `cycleWeight` | each module dependency on a cycle, counted from the edges alone (D148, D150) |
   | `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) |
   | `foreignVendorWeight` | each vendor class in another vendor's module, on top of `misplacedWeight` (D086) |
   | `repositoryMoveWeight` | each class in a module of another repository than its own; repositories as `repository.<name>` (D087) |

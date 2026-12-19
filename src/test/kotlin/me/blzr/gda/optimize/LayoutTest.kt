@@ -830,6 +830,32 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each module dependency on a cycle (D148, PY8)`() {
+        // m1 ⇄ m2 (A ⇄ B), m3 → m1 (C → A): two of the three module dependencies are on the cycle.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A") } }
+            group("m2") { group("p2") { atoms("B") } }
+            group("m3") { group("p3") { atoms("C") } }
+            edge("A", "B")
+            edge("B", "A")
+            edge("C", "A")
+            acyclicAt("module", tolerateExisting = true)
+        }
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            cycleWeight = 10.0))
+
+        assertEquals(20.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(20.0, layout.breakdown().getValue("cycle"))
+        // B joining A dissolves the cycle; C joining B instead adds a module dependency, but not one on the cycle.
+        assertEquals(-20.0, layout.delta(Relocate.atom("B", "p1")))
+        assertEquals(0.0, layout.delta(Relocate.atom("C", "p2")))
+        layout.apply(Relocate.atom("B", "p1"))
+        assertEquals(0.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
     fun `charges each module a task touches beyond its first`() {
         // Task T1 changed A (m1) and B, C (m2): 2 modules, 1 beyond the first. T2 changed only C.
         val problem = problem {

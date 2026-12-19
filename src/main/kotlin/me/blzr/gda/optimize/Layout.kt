@@ -407,6 +407,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["copyTie"] = cost.copyTie() * unsatisfiedTies
         result["classSplit"] = cost.classSplit() * splitScatter
         result["splitScope"] = cost.splitScope() * splitScopeSum
+        result["cycle"] = cycleCost()
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -675,11 +676,18 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             groupLevel == problem.topLevel - 1 && group !in originalGroups && size.getOrDefault(group, 0) > 0
         }
 
+    /** The level the cycle term counts module dependencies at: the acyclic constraint's, else the modules'. */
+    private val cycleLevel = problem.constraints.filterIsInstance<Constraint.AcyclicAt>().firstOrNull()?.level ?: (problem.topLevel - 1)
+
+    /** The cycle term (D148, PY8): its weight per module dependency on a cycle. */
+    private fun cycleCost(): Double = if (cost.cycle() == 0.0) 0.0 else cost.cycle() * cyclicArcs(cycleLevel)
+
     /** The global terms: those not owned by one group. */
     private fun globalCost() =
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
-        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum
+        cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
+        cycleCost()
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -794,6 +802,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "repositories" to cost.repositoryMove() * foreignRepositoryAtoms,
             "copy ties" to cost.copyTie() * unsatisfiedTies,
             "class splits" to cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum,
+            "module cycles" to cycleCost(),
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -919,6 +928,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             return (fromEdges + fromUses).filter { (from, to) -> from != to }.toSet()
         }
         for (arcLevel in arcLevels) result += cost.dependency(arcLevel) * arcsAt(arcLevel).size
+        // The cycle term from the edges alone (tests' uses don't make modules import each other), D148.
+        if (cost.cycle() != 0.0) {
+            val arcs = edges.map { chain(atomGroup.getValue(it.from.atom))[cycleLevel - 1] to chain(atomGroup.getValue(it.to.atom))[cycleLevel - 1] }
+                .filter { (from, to) -> from != to }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+            result += cost.cycle() * cyclicCount(arcs)
+        }
         splits?.let { sp ->
             for ((cls, parts) in sp.parts) {
                 val groups = parts.filter { it in atomGroup }.map { chain(atomGroup.getValue(it))[sp.level - 1] }.toSet().size
@@ -1398,11 +1413,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
 
     /** How many arcs at [arcLevel] lie on a cycle (both ends in one strongly connected set), D148. */
-    private fun cyclicArcs(arcLevel: Int): Int {
-        val arcs = arcsAt(arcLevel)
+    private fun cyclicArcs(arcLevel: Int): Int = cyclicCount(arcsAt(arcLevel))
+
+    /** How many of [arcs] lie on a cycle. */
+    private fun cyclicCount(arcs: Map<String, Set<String>>): Int {
         val componentOf = HashMap<String, Int>()
         me.blzr.gda.structure.PackageCycles.components(arcs).forEachIndexed { i, members -> members.forEach { componentOf[it] = i } }
-        return arcs.entries.sumOf { (from, tos) -> tos.count { componentOf[it] == componentOf[from] } }
+        return arcs.entries.sumOf { (from, tos) -> tos.count { it != from && componentOf[it] == componentOf[from] } }
     }
 
     /** A cycle among the groups at [arcLevel], as its path (`a, b, a`), or null when there is none. */

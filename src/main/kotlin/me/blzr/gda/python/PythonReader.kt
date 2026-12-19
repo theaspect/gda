@@ -17,7 +17,8 @@ import java.io.File
  * - **Modules** (gda's projects) are the root package's direct subpackages, `:root.sub`; files directly in the root
  *   package form `:root`. A package holding only an `__init__.py` and subpackages is descended into (`plugins` with
  *   `plugins.csv` and `plugins.mail` gives two modules), its `__init__` going to the module above.
- * - **References** come from imports, resolved to the project's atoms; `from pkg import Name` through `pkg/__init__.py`
+ * - **References** come from imports, resolved to the project's atoms (an import inside a function is
+ *   [ReferenceKind.DEFERRED], one under `if TYPE_CHECKING:` [ReferenceKind.TYPE_ONLY], PY7); `from pkg import Name` through `pkg/__init__.py`
  *   follows its re-export to the module defining the name. A reference's count is how often the bound name is used,
  *   at least once; a name used as a class base makes an inheritance reference.
  * - **Module dependencies** are the imports between modules: Python declares none.
@@ -127,10 +128,17 @@ object PythonReader {
         fun references(file: PyFile): List<Reference> {
             val out = mutableListOf<Reference>()
             val bases = file.classes.flatMap { it.bases }
+            var current: PyImport? = null
             fun add(to: Pair<String, String>, count: Int, bound: String) {
                 if (to.first == file.module) return
-                val inherits = bases.any { it == bound || it.startsWith("$bound.") }
-                out += Reference(file.module, "", to.first, to.second, if (inherits) ReferenceKind.INHERIT else ReferenceKind.CALL, count = count.coerceAtLeast(1))
+                val imp = current
+                val kind = when {
+                    imp != null && imp.typeOnly -> ReferenceKind.TYPE_ONLY
+                    imp != null && imp.local -> ReferenceKind.DEFERRED
+                    bases.any { it == bound || it.startsWith("$bound.") } -> ReferenceKind.INHERIT
+                    else -> ReferenceKind.CALL
+                }
+                out += Reference(file.module, "", to.first, to.second, kind, count = count.coerceAtLeast(1))
             }
             /** References through `prefix.member…` chains to [module]'s members, or the module as a whole. */
             fun throughChains(module: String, atom: String, prefix: String, bound: String) {
@@ -144,6 +152,7 @@ object PythonReader {
                 }
             }
             for (imp in file.imports) {
+                current = imp
                 when (imp.kind) {
                     "import" -> {
                         val module = imp.module ?: continue

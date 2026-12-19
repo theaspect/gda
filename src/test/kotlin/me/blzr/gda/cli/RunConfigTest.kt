@@ -50,6 +50,8 @@ class RunConfigTest {
         taskPattern = "TASK-[0-9]+",
         fixPattern = "(?i)oops",
         pythonExecutable = "python3.12",
+        deferredImportWeight = 0.25,
+        typeOnlyImportWeight = 0.0,
         consumers = mapOf("other" to listOf("com.example.jobs.*", "com.example.Tool")),
         consumerModules = mapOf("other" to listOf(":shared", ":util")),
         consumerForbid = mapOf("other" to listOf("io.framework", "x.Bean")),
@@ -74,7 +76,7 @@ class RunConfigTest {
             rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
             consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
             coChangeWeight = 26.0, featureScatterWeight = 27.0, newModuleWeight = 28.0, draggedBeanWeight = 29.0, foreignVendorWeight = 30.0, repositoryMoveWeight = 31.0, copyTieWeight = 32.0, missingLibraryWeight = 33.0, classSplitWeight = 34.0, splitScopeWeight = 35.0,
-            libraryMBWeight = 36.0, subtreeTieWeight = 37.0,
+            libraryMBWeight = 36.0, subtreeTieWeight = 37.0, cycleWeight = 38.0,
         ),
     )
 
@@ -97,7 +99,8 @@ class RunConfigTest {
             "consumerModules" - "consumerForbid" - "consumerCopies" + "consumer.other.modules" + "consumer.other.forbid" +
             "consumer.other.copies" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
             "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web" -
-            "pythonExecutable" + "python.executable"
+            "pythonExecutable" + "python.executable" - "deferredImportWeight" + "python.deferredImportWeight" -
+            "typeOnlyImportWeight" + "python.typeOnlyImportWeight"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

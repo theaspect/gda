@@ -39,6 +39,8 @@ The format is Java `.properties`: `key = value`, `#` comments, lists comma-separ
 | --- | --- | --- |
 | `project` | the `--project` directory | The build's root, relative to this file. gda compiles it and reads its bytecode. **gda runs its build scripts**: only trusted builds. |
 | `python.executable` | `python` | A Python project (a `pyproject.toml`, `setup.py` or `setup.cfg` and no Gradle build) is parsed by this Python, a command on the `PATH` or an interpreter's path: it only parses the sources (`ast`), nothing of the project runs (D146, D147). |
+| `python.deferredImportWeight` | 1 | A Python import inside a function, against one at load time (D149): the usual way around a circular import, so the design still has the dependency. 0 drops it; 0.5 halves it (rounded up). |
+| `python.typeOnlyImportWeight` | 1 | A Python import under `if TYPE_CHECKING:` (D149): only the type checker needs it. |
 | `include` | the whole build | Only this project and what it depends on, e.g. `:svc`. Everything is still read: projects outside it are frozen, because they still use classes that might move. |
 | `depth` | `module` | `module` moves classes between modules; `package` also moves them between packages (slower, finer). |
 | `maxMoves` | 50 | Stop after this many moves. 20 is enough to judge a run; the first moves matter most. |
@@ -253,6 +255,7 @@ A8 in the journal).
 | `subtreeTieWeight` | each pair of classes of one package, one referring to the other, in different modules (D132, Q67) | 150–300: on one build 150 and 300 kept the same rejected moves out and 31–32 of the agreed ones; 600 dropped 6 agreed moves (journal R083–R084) |
 | `featureScatterWeight` | each module a task touches beyond its first (D073) | 20: a task spread over three modules costs 40 |
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
+| `cycleWeight` | each module dependency on a cycle: two modules reaching each other (D148, D150) | A Python project only (a Gradle build has no module cycles). 1 000: breaking one cycle dependency outweighs a few misplaced files; 0 shows the cycles in the report without steering moves |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
 | `libraryMBWeight` | each megabyte (extracted) of external libraries an application's closure needs, each library once per application (L2): moving a library's only users out of a shared module saves its megabytes on every application that didn't need it | 0 (off); a guess to try: 30, so a 48 MB SDK dropped from one application weighs like about 500 dragged classes at 3 each |
 | `consumerApplicationWeight` | each application on a consumer's classpath (D067) | 1 000 000: prohibitive, short of a ban |

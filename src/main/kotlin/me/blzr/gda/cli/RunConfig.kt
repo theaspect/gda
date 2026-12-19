@@ -74,6 +74,10 @@ data class RunConfig(
     val fixPattern: String = DEFAULT_FIX_PATTERN,
     /** The Python that parses a Python project (D146, D147): a command on the PATH or a path to the interpreter. */
     val pythonExecutable: String = "python",
+    /** A Python import inside a function, against one at load time (PY7); 0 drops it. */
+    val deferredImportWeight: Double = 1.0,
+    /** A Python import for the type checker only (`if TYPE_CHECKING:`), against one at load time (PY7); 0 drops it. */
+    val typeOnlyImportWeight: Double = 1.0,
     /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
     val consumers: Map<String, List<String>> = emptyMap(),
     /** Per consumer: the modules it takes, published (D068); `consumer.<name>.modules`. */
@@ -141,6 +145,8 @@ data class RunConfig(
         add("taskPattern = $taskPattern")
         add("fixPattern = $fixPattern")
         add("python.executable = $pythonExecutable")
+        add("python.deferredImportWeight = $deferredImportWeight")
+        add("python.typeOnlyImportWeight = $typeOnlyImportWeight")
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
@@ -189,13 +195,14 @@ data class RunConfig(
         add("cost.featureScatterWeight = ${cost.featureScatterWeight}")
         add("cost.libraryWeight = ${cost.libraryWeight}")
         add("cost.processorWeight = ${cost.processorWeight}")
+        add("cost.cycleWeight = ${cost.cycleWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
             "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "subtreeTieWeight", "featureScatterWeight", "libraryWeight",
-            "processorWeight",
+            "processorWeight", "cycleWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`, `vendor.fromContent`. */
@@ -222,7 +229,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -276,6 +283,8 @@ data class RunConfig(
                 taskPattern = (text("taskPattern") ?: DEFAULT_TASK_PATTERN).also { Regex(it) },
                 fixPattern = (text("fixPattern") ?: DEFAULT_FIX_PATTERN).also { Regex(it) },
                 pythonExecutable = text("python.executable") ?: "python",
+                deferredImportWeight = text("python.deferredImportWeight")?.toDouble() ?: 1.0,
+                typeOnlyImportWeight = text("python.typeOnlyImportWeight")?.toDouble() ?: 1.0,
                 teams = properties.stringPropertyNames().filter { it.startsWith("team.") }.sorted()
                     .associate { it.removePrefix("team.") to list(properties.getProperty(it)) },
                 consumers = consumerKeys("").associate { it.removePrefix("consumer.") to list(properties.getProperty(it)) },
@@ -341,6 +350,7 @@ data class RunConfig(
                     featureScatterWeight = number("cost.featureScatterWeight", defaults.featureScatterWeight),
                     libraryWeight = number("cost.libraryWeight", defaults.libraryWeight),
                     processorWeight = number("cost.processorWeight", defaults.processorWeight),
+                    cycleWeight = number("cost.cycleWeight", defaults.cycleWeight),
                 ),
             )
         }

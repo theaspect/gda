@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q118 | Next: PY7 with PY8 (deferred imports and module cycles shown and weighed), PY11 (assess R093), or push? | implement all of it, then assess the owner's Python project; the goal is a lean core and separate modules consuming and providing services, an architecture like the Eclipse platform | PY7–PY10 done (D149, D150); the goal modelled by the run's settings; an assessment |
 | Q117 | Start PY1, the Python reader: the script's JSON into gda's model, the project's subpackages as modules, then a first run on the owner's project? | yes, go on | D147, D148; R093; plan PY7–PY11 |
 | — | Put the Apache 2.0 license into the first commit, rebase, force-push, and republish the release, removing the old one | the owner | D145; LICENSE added to the root commit (filter-branch: an interactive rebase needs a terminal), in the zip; v0.1.0 republished |
 | Q116 | Parse Python with the system Python (a stdlib script, `ast.parse` only) or with GraalPy embedded in gda? | the system Python now, replaceable by GraalVM if we distribute | D146: one script behind `PythonParser`, two runners |

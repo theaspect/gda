@@ -170,6 +170,10 @@ object StructureAdapter {
         contracts: Boolean = false,
         /** Module cycles at the start are tolerated, no move adding to them (a Python project, D148). */
         tolerateCycles: Boolean = false,
+        /** A deferred import's weight against a load-time one (PY7); 0 drops it. */
+        deferredWeight: Double = 1.0,
+        /** A type-only import's weight against a load-time one (PY7); 0 drops it. */
+        typeOnlyWeight: Double = 1.0,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -322,7 +326,15 @@ object StructureAdapter {
                 }
             else implementation
             val key = Member(from, fromMember) to Member(to, toMember)
-            weights.merge(key, reference.count, Int::plus)
+            // PY7: a deferred or type-only import weighs its setting's share of a load-time one, rounded up; 0 drops it.
+            val factor = when (reference.kind) {
+                ReferenceKind.DEFERRED -> deferredWeight
+                ReferenceKind.TYPE_ONLY -> typeOnlyWeight
+                else -> 1.0
+            }
+            val weight = if (factor == 1.0) reference.count else kotlin.math.ceil(reference.count * factor).toInt()
+            if (weight <= 0) continue
+            weights.merge(key, weight, Int::plus)
         }
         // Each implementation refers to its contract (it implements it).
         for ((implementation, contract) in contractOf) weights.merge(Member(implementation) to Member(contract), 1, Int::plus)

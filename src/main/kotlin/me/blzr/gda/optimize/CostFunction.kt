@@ -85,6 +85,9 @@ interface CostFunction {
     /** Per module (a group one level under the root) a move created. */
     fun newModule(): Double = 0.0
 
+    /** Per module dependency on a cycle: an arc whose two modules reach each other (D148, PY8). */
+    fun cycle(): Double = 0.0
+
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
@@ -198,6 +201,8 @@ data class StructureCost(
     val libraryWeight: Double = 0.0,
     /** Per annotation processor a module needs but doesn't declare (D046). */
     val processorWeight: Double = 0.0,
+    /** Per module dependency on a cycle (D148, PY8): moves breaking a cycle win. */
+    val cycleWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -262,6 +267,8 @@ data class StructureCost(
     override fun library() = libraryWeight
 
     override fun processor() = processorWeight
+
+    override fun cycle() = cycleWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

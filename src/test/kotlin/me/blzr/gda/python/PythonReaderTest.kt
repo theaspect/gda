@@ -54,15 +54,29 @@ class PythonReaderTest {
         assertEquals(2, order.single { it.toClass == "shop.core.money" }.count)
         // `from ..core import ids`, then `ids.new_id()`.
         assertEquals("new_id", order.single { it.toClass == "shop.core.ids" }.toMember)
-        // An import under TYPE_CHECKING is a reference too: the type checker needs the module.
-        assertTrue(refs("shop.orders.repo").any { it.toClass == "shop.orders.order" && it.toMember == "Order" })
+        // An import under TYPE_CHECKING is a reference too, of its own kind: the type checker needs the module (PY7).
+        assertEquals(ReferenceKind.TYPE_ONLY, refs("shop.orders.repo").single { it.toClass == "shop.orders.order" }.kind)
+        // An import inside a function is deferred (PY7): `from shop.orders import repo`, then `repo.OrderRepo`.
+        val deferred = refs("shop.core.ids").single { it.toClass == "shop.orders.repo" }
+        assertEquals(ReferenceKind.DEFERRED, deferred.kind)
+        assertEquals("OrderRepo", deferred.toMember)
     }
 
     @Test
-    fun `module dependencies are the imports between modules`() {
+    fun `module dependencies are the imports between modules, deferred ones too`() {
         assertEquals(setOf(":shop.core", ":shop.orders", ":shop.plugins.csv"), read.dependsOn.getValue(":shop.web"))
         assertEquals(setOf(":shop.core"), read.dependsOn.getValue(":shop.orders"))
-        assertEquals(emptySet<String>(), read.dependsOn.getValue(":shop.core"))
+        assertEquals(setOf(":shop.orders"), read.dependsOn.getValue(":shop.core"))
+    }
+
+    @Test
+    fun `the module cycle at the start, each dependency's imports by kind (PY8)`() {
+        val cycle = me.blzr.gda.structure.ModuleCycles.find(read.bytecode).single()
+        assertEquals(listOf(":shop.core", ":shop.orders"), cycle.modules)
+        val back = cycle.arcs.single { it.from == ":shop.core" }
+        assertEquals(mapOf(ReferenceKind.DEFERRED to 1), back.byKind)
+        val section = me.blzr.gda.structure.ModuleCycles.section(listOf(cycle))
+        assertTrue("2 dependencies; 1 held by deferred or type-only imports alone." in section, section)
     }
 
     @Test
