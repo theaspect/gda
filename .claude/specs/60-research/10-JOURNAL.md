@@ -23,6 +23,37 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R096–R098: R095's Disagree verdicts, one cause per run (2026-12-20)
+
+**Setup.** The owner's Python project, R095's configuration, one change per run, each a hypothesis for a group of
+R095's 20 Disagree verdicts. R096: every package's `__init__` pinned. R097: R096 with a plugin's two neutrally named
+files labelled the plugin's. R098: R097 with the per-(module, plugin) price off. Not assessed: the report's triage
+carries R095's verdicts for the moves that came back. The project's working tree held one new, unfinished file of the
+owner's (one move of it in each run, the same kind as the `__init__` moves).
+
+**Facts.**
+
+- R096: the seven `__init__` moves are gone, and the move they set up (a file joining a moved `__init__`): 8 of the
+  20 Disagree. The reader draws no reference from `import pkg.mod` to `pkg/__init__`, so a docstring-only `__init__`
+  looks unused, and moving it saves its `dragged` (21: seven plugins × 3).
+- R097: the two files move into the plugin (−332, −323), the largest gains after the merges; R095 moved one of them
+  into the core instead (Disagree): 9 of 20 gone.
+- R098: the three concentrating moves are gone, and with them the moves that undid part of the merges: 19 of 20
+  gone. The one left moved the data folder into the ground package, keeping its load-time import of the model
+  catalog on the cycle.
+- R098's 25 moves: 2 into the plugin (R097's), 1 configuration miss (the plugin list into the core, R095 Partly), 16
+  on modularity alone between the core's own packages (the settings page into the job queue, the installer into the
+  viewer, the archive into the ground package; one judged Partly in R095), 5 parking files the plugins carry unused
+  in leaf modules no plugin reaches (a source's throttle into the transitions' module; the GPU lease and the model
+  catalog with three more files into the ground package), 1 the unfinished file.
+
+**Conclusions.** R095's Disagree verdicts had four causes, each confirmed by removing it: the pair price gamed by
+concentration (3 moves, 7 500 of 8 581), the `__init__` files the reader saw as unused (8), a label from a file's name
+(1), and single files moved between the core's own packages (8). The first three are confirmed by removing them; the
+last is a kind, not a setting: no change removed it, and with the larger terms off it is 21 of R098's 25 moves. Inside
+one label gda has no roles, so modularity alone moves files across the core's layers, and `dragged` rewards an attic. Plan: PY12
+as references rather than a ban, DM6 (a layer order) raised to high, M7 (no attic).
+
 ## R094–R095: the owner's Python project against its target architecture (2026-12-19)
 
 **Setup.** The owner's goal for the project from R093, also its own written architecture: a lean core, and modules

@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) Investigate R095's Disagree verdicts | "and investigate disagreements" | R096–R098, one change each: the package `__init__` pinned, OCR's files labelled, the per-pair price off; journal |
+| — | (2026-12-20) Write the assessment's agreed items as to-dos in the owner's project | "write agree items as todo into kept" | the project's own to-do list (its repository, not gda) |
+| Q119 | (2026-12-20) Rewrite the 9 unpushed commits to remove two names of the owner's Python project that reached a code comment and the privacy skill's example (fixed in the tree, still in old versions), or keep them since the project is the owner's | "yes" | Rewritten in place since the last push; the fix-only commit became empty and was dropped; `scan --history` clean for both targets |
 | Q118 | Next: PY7 with PY8 (deferred imports and module cycles shown and weighed), PY11 (assess R093), or push? | implement all of it, then assess the owner's Python project; the goal is a lean core and separate modules consuming and providing services, an architecture like the Eclipse platform | PY7–PY10 done (D149, D150); the goal modelled by the run's settings; an assessment |
 | Q117 | Start PY1, the Python reader: the script's JSON into gda's model, the project's subpackages as modules, then a first run on the owner's project? | yes, go on | D147, D148; R093; plan PY7–PY11 |
 | — | Put the Apache 2.0 license into the first commit, rebase, force-push, and republish the release, removing the old one | the owner | D145; LICENSE added to the root commit (filter-branch: an interactive rebase needs a terminal), in the zip; v0.1.0 republished |
