@@ -40,6 +40,15 @@ application {
     mainClass = "me.blzr.gda.cli.MainKt"
 }
 
+// The license travels with the release zip (Apache License 2.0 requires it with every copy).
+distributions {
+    main {
+        contents {
+            from("LICENSE")
+        }
+    }
+}
+
 tasks.test {
     useJUnitPlatform {
         excludeTags("experiment")
