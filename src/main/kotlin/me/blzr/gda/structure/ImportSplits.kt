@@ -14,8 +14,8 @@ package me.blzr.gda.structure
  * (a reference to itself). Module-level code (`""`) using a helper or the import keeps it in the file.
  */
 object ImportSplits {
-    /** The file's functions in two groups, the rest first; [to] the module the split-off part imports. */
-    data class Split(val groups: List<Set<String>>, val to: String)
+    /** The file's functions in groups, the rest first; [to] per split-off group, the module its import reaches. */
+    data class Split(val groups: List<Set<String>>, val to: List<String>)
 
     fun find(bytecode: Map<String, Bytecode>, layers: List<List<String>>): Map<String, Split> {
         if (layers.isEmpty()) return emptyMap()
@@ -35,10 +35,18 @@ object ImportSplits {
                     val to = moduleOf[r.toClass]?.takeIf { it != module } ?: return@mapNotNull null
                     if ((layerOf[to] ?: Int.MAX_VALUE) > own) to to r.fromMember else null
                 }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
-                val (to, part) = upward.entries.sortedBy { it.key }.firstNotNullOfOrNull { (to, users) ->
-                    users.singleOrNull()?.takeIf { it in defs }?.let { to to exclusive(it, defs, callers) }
-                } ?: continue
-                if (part.size < defs.size) result[file] = Split(listOf(defs - part, part), to)
+                // One part per such import, disjoint (R115: the twin command for a second plugin stayed behind).
+                val parts = mutableListOf<Pair<String, Set<String>>>()
+                for ((to, users) in upward.entries.sortedBy { it.key }) {
+                    val def = users.singleOrNull()?.takeIf { it in defs } ?: continue
+                    val taken = parts.flatMap { it.second }.toSet()
+                    if (def in taken) continue
+                    val part = exclusive(def, defs - taken, callers)
+                    parts += to to part
+                }
+                val rest = defs - parts.flatMap { it.second }.toSet()
+                if (parts.isEmpty() || rest.isEmpty()) continue
+                result[file] = Split(listOf(rest) + parts.map { it.second }, parts.map { it.first })
             }
         }
         return result

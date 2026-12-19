@@ -229,8 +229,9 @@ object PythonReader {
             val out = mutableListOf<Reference>()
             val own = (file.functions.map { it.name } + file.classes.map { it.name } + file.names).toSet()
             for (def in file.functions.map { it.name } + file.classes.map { it.name }) out += Reference(file.module, def, file.module, def, ReferenceKind.CALL, count = 1)
+            // Module-level code ("") counts too: a table of the file's functions filled at import (R115: a command table
+            // made its functions look unused once the file split).
             for ((def, uses) in file.defUses) {
-                if (def.isEmpty()) continue
                 for ((name, n) in uses) if (name in own && name != def) out += Reference(file.module, def, file.module, name, ReferenceKind.CALL, count = n)
             }
             return out

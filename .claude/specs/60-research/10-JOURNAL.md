@@ -23,6 +23,30 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R116–R117: the split fixes and the last role (2026-12-20)
+
+**Setup.** R115 assessed on the snapshot: **Agree 3, Partly 4, Disagree 2** (6 new verdicts, 3 cached). Its findings:
+a command table filled at module level made its functions look unused once the file split (module-level code's uses
+of the file's own names were dropped); the upward-import split took one part per file, so the second plugin's twin
+command stayed behind; a chain moved the command line's options and run commands through an unrelated module (three
+moves for two destinations); a command reached by `getattr` and by a job's command line looked free to move. R116:
+the two split fixes. R117: R116 with the model catalog pinned where the architecture names it.
+
+**Facts.**
+
+- R116: both plugins' command functions go to their plugins (−693, −504); the chain is gone; 7 moves, the model
+  catalog into the core the one judged Disagree (cached from R115: each module should declare its models, to-do
+  item 15; the move is won by the data folder's upward import of it).
+- R117: 6 moves; the triage: every earlier Disagree dropped (36 of 36); the five judged moves Agree 3 (the OCR
+  plugin's two files, the secret store's commands), Partly 2 (the OCR command function: the core still calls it by
+  name until the plugin publishes it; the card contract: the core, not the runner); the sixth assessed apart.
+
+**Conclusions.** Agreement over the investigation, by run: R095 4/6/20, R103 4/3/14, R111 4/1/2, R115 3/4/2, R117
+see below. The Disagree went by four routes: configuration of the owner's architecture (labels, layers, roles as
+pins and freezes), what Python is (the `__init__` pinned, imports by name, no `dragged`), the price of a move
+(displacement, least gain), and part moves (splits). What is left are Partly verdicts naming gaps: references by name
+(PY18), shapes beside the registry (M10), splits by users (PY16c), net moves (M9).
+
 ## R112–R115: Python file splits (2026-12-20)
 
 **Setup.** R111 assessed on the snapshot: **Agree 4, Partly 1, Disagree 2**. The two Disagree (the settings page

@@ -86,6 +86,8 @@ class PythonReaderTest {
         assertEquals("total", money.fromMember)
         val split = me.blzr.gda.structure.Cohesion.find(read.bytecode, minMethods = 2).single { it.cls == "shop.orders.report" }
         assertEquals(setOf(setOf("_upper", "label"), setOf("doubled", "total")), split.groups.map { it.methods.toSet() }.toSet())
+        // Module-level code ("") using the file's functions references them, so neither half looks unused.
+        assertEquals(setOf("label", "total"), refs("shop.orders.report").filter { it.fromMember == "" && it.toClass == "shop.orders.report" }.map { it.toMember }.toSet())
     }
 
     @Test
@@ -94,7 +96,7 @@ class PythonReaderTest {
         val layers = listOf(listOf(":shop.core"), listOf(":shop.orders"), listOf(":shop.web"))
         val splits = me.blzr.gda.structure.ImportSplits.find(read.bytecode, layers)
         assertEquals(listOf(setOf("new_id"), setOf("last_order_id")), splits["shop.core.ids"]?.groups)
-        assertEquals(":shop.orders", splits["shop.core.ids"]?.to)
+        assertEquals(listOf(":shop.orders"), splits["shop.core.ids"]?.to)
         // Without a layer order nothing goes up.
         assertTrue(me.blzr.gda.structure.ImportSplits.find(read.bytecode, emptyList()).isEmpty())
     }

@@ -51,6 +51,30 @@ The format is Java `.properties`: `key = value`, `#` comments, lists comma-separ
 | `checkpointEvery` | 1 | Save the moves every N steps, so `--resume` continues a long run. |
 | `verifyEvery` | 10 | Every N steps, recompute the cost from scratch and compare with the incremental one: a guard against bookkeeping bugs. |
 
+### Starting a Python project
+
+What R093–R117 learned on a Python project with a lean core and plugins, as a starting configuration. Each value is
+a guess the runs confirmed, not a measured optimum.
+
+- **Modules:** the root package's subpackages by default; a plugin that is one file, or a launcher, as a module of
+  its own with `python.module.<name>`. A module that holds one thing by design (a plugin list, removable transition
+  code) goes in `freeze`.
+- **Plugins:** each one an application and a vendor (`vendor.<name>`), its manifest in `entry.classes`, wrapped by the
+  launcher. Plugins may not depend on each other: no `vendor.allow`. A file only one plugin uses but named neutrally
+  gets its label with `vendor.class.<file> = <plugin>`.
+- **Prices:** `crossingWeight` 5 and `crossingArcWeight` 0, since a price per pair rewards gathering the offenders
+  (R095). Also `misplacedWeight` 300, `cycleWeight` 0 (it rewards merges, PY15) and `draggedWeight` 0 (Python loads
+  what it imports and ships whole, R108).
+- **The core's layers:** `layers` from the project's own architecture, the ground first, with `cost.upwardWeight` 5.
+  A plugin, in no layer, sits above them all.
+- **Roles the architecture names:** `pin` for a file whose home it states (a schema, a page, a catalog) when the
+  change it needs is no move: a split by users, or a manifest part.
+- **The search:** `cost.displacedWeight` 10 and `minGain` 1, so no move is recommended for less than its review.
+  `splitClasses = true` with `cost.classSplitWeight` 20 and `cost.splitScopeWeight` 2 lets part of a file move
+  (D158, D159).
+- **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
+  references (D157).
+
 ## 2. What must not move
 
 The optimizer moves anything not held. These settings hold what the bytecode can't show is held.

@@ -196,7 +196,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
         // An import split's part takes the label of the vendor module its import reaches (M1b's rule, PY16b).
         val splitVendors = vendorSplits.mapValues { it.value.vendors } + importSplits.mapNotNull { (file, split) ->
-            run.vendors.ofModule(split.to).singleOrNull()?.let { file to listOf(null, it) }
+            val vendors = split.to.map { run.vendors.ofModule(it).singleOrNull() }
+            if (vendors.all { it == null }) null else file to listOf(null) + vendors
         }.toMap()
         // What each split makes change: callers and tests (D102).
         val testReferences = merged.testReferences.values.flatten()

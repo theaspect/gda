@@ -19,3 +19,7 @@ def label(name):
 
 def _upper(text):
     return text.upper()
+
+
+# A table of the file's functions, filled at import: module-level code using them (PY16).
+ACTIONS = {"total": total, "label": label}
