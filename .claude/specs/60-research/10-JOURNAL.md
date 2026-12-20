@@ -23,6 +23,37 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R153–R154: variant shapes, both ways, assessed (2026-12-21)
+
+**Setup.** The *Variant shapes* section (F13, D182): enums, sealed types, open interfaces and enums sharing an
+interface, each judged for a change into the others. New reads: each sealed type's permitted subclasses, each class's
+supertypes, fields, statics, methods, instructions and constructor arguments, each method's `instanceof` tests (cache
+versions 29–33). The gathering enums gained each enum's changes in the history window and the modules above its
+module. R153 on R147's configuration of the Gradle target, the start alone; an agent with the target's context
+assessed its 7 families; R154 with the lessons. gda checked each time.
+
+**Facts.**
+
+- R153: 7 families: 5 enums (4 → beans, 1 → an enum per module), a sealed type of six cases → enum, an interface of
+  three objects → enum. Two false-positive kinds closed on the way: abstract repositories a framework implements read
+  as stateless implementations; the search's own move generators (stateless objects, a page of logic each) read as
+  constants (on gda).
+- The assessment: Agree 0 / Partly 1 / Disagree 6 (counted from the verdict lines). Partly: the job kinds, whose cost
+  is real (67 changes in the window, each rerunning 24 modules here, 14 test modules by the target's own note) but
+  whose cases are already controllers of one base taking their constant: move the enum with the job model into a job
+  module rather than reshape it. Disagree: a vendor enum and a category enum (their classes only compared or passed the
+  constant), an ML-origin enum (stored data; its behaviour already in beans keyed by it), a response tag (a value
+  hierarchy already; at most a sealed base without the tag), the sealed type (its cases pass a path to the base), the
+  objects (their properties load large files).
+- R154: 3 families: the job kinds → move, the ML enum → move (1 change in the window), the response tag → untag.
+  gda: none.
+
+**Conclusions.** Naming alone over-reads: a case class must hold its constant (constructor or getter), and one base
+under the case classes means the polymorphism exists and only the enum's place is wrong. State hides in a base's
+constructor and an object's statics. The rerun cost (changes × modules above) separates the one enum the owner's goal
+is about from keys that rarely change. Unchecked assumptions: the thresholds (a third, three cases, a quarter, 60
+instructions, three methods); the sealed → beans and beans → sealed rules fired nowhere yet.
+
 ## R152: gathering enums (2026-12-20)
 
 **Setup.** The *Gathering enums* section (F12, D181) on R147's configuration of the Gradle target, the start alone, and

@@ -79,6 +79,10 @@ data class Bytecode(
     val catalogue: List<Catalogue.Read> = emptyList(),
     /** Each enum's constants in declaration order (F12, D181). */
     val enumConstants: Map<String, List<String>> = emptyMap(),
+    /** Each sealed type's permitted subclasses, dotted, nested ones with `$` (F13, D182). */
+    val sealed: Map<String, List<String>> = emptyMap(),
+    /** Each class with a supertype: its direct supertypes and how many instance fields it holds, injected ones too (F13). */
+    val classShapes: List<VariantShapes.ClassShape> = emptyList(),
 )
 
 /**
@@ -110,6 +114,8 @@ object BytecodeReader {
         val fields = mutableListOf<AlikeClasses.Fields>()
         val idioms = mutableListOf<CallIdioms.Idioms>()
         val catalogue = mutableListOf<Catalogue.Read>()
+        val sealed = mutableMapOf<String, List<String>>()
+        val classShapes = mutableListOf<VariantShapes.ClassShape>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val bytes = file.readBytes()
             val reader = ClassReader(bytes)
@@ -129,6 +135,8 @@ object BytecodeReader {
             val node = ClassNode().also { reader.accept(it, 0) }
             ValueFlow.read(node).let { flows += it.flows; parameters += it.parameters }
             switchReads += RepeatedSwitches.read(node)
+            VariantShapes.read(node)?.let { classShapes += it }
+            node.permittedSubclasses?.takeIf { it.isNotEmpty() }?.let { sealed[node.name.replace('/', '.')] = it.map { s -> s.replace('/', '.') } }
             MiddleMen.read(node)?.let { middleMen += it }
             InlineClasses.read(node)?.let { sizes += it }
             AlikeClasses.read(node)?.let { fields += it }
@@ -138,7 +146,7 @@ object BytecodeReader {
         return Bytecode(
             classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
             switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms), mergeCatalogue(catalogue),
-            switchReads.filter { it.enums.isNotEmpty() }.associate { it.enums.single() to it.constants },
+            switchReads.filter { it.enums.isNotEmpty() }.associate { it.enums.single() to it.constants }, sealed, classShapes,
         )
     }
 

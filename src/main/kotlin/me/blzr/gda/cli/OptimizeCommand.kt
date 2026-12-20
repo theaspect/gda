@@ -436,7 +436,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 t.section(t.read(projectDir, own), origins.byName, others)
             }
             val switchSection = me.blzr.gda.structure.RepeatedSwitches.section(read.bytecode, generatedOrFrozen) +
-                me.blzr.gda.structure.GatheringEnums.section(read.bytecode, generatedOrFrozen)
+                me.blzr.gda.structure.GatheringEnums.section(
+                    read.bytecode, generatedOrFrozen, dependsOn = read.dependsOn,
+                    // Read only when an enum is listed (and once more only when the run didn't read it for its terms).
+                    changes = { history.ifEmpty { if (historyDays > 0) me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, historyDays) else emptyMap() } },
+                ) +
+                me.blzr.gda.structure.VariantShapes.section(read.bytecode, generatedOrFrozen)
             // F2: entry points forward to services by design (a controller, a listener): not middle men.
             val entryClasses = read.bytecode.values.flatMap { it.annotations.filterValues { names -> names.any { n -> n in run.entry.annotations } }.keys }
             val middleSection = me.blzr.gda.structure.MiddleMen.section(read.bytecode, read.dependsOn, generatedOrFrozen + entryClasses)

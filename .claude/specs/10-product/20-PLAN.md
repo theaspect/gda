@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| F13 Variant shapes | Enums, sealed types, open interfaces and enums sharing an interface, each judged for a change into the other shapes | M / high (the owner: both ways) | M / medium: 7 families on the Gradle target (5 enums, a sealed type of objects, an interface of three tiny objects), none on gda after two false-positive kinds were closed (framework-built classes, long bodies). R153 assessed 0/1/6; R154 with its lessons: 3 left, each matching the assessment's own advice (the job kinds moved out with their model, a response tag dropped; one low-churn key) | D182 |
 | F12 Gathering enums | Enums whose cases have classes of their own in other modules; the split each wants: sealed, an enum per module, or beans | S–M / high (the owner: a path to decomposition) | S / high: 5 of 46 candidates on the Gradle target, the job kinds (74 cases with own classes), the vendors and the ML algorithms among them; none on gda (R152) | D181 |
 | Q67 Package tie | A class leaving the classes of its package that use it | S / high | S / high: one Disagree left of 31 judged before, agreed moves kept (R082, S018); the "one above" half dropped (R081) | D132 |
 | Q33 Declared closures | Applications' closures through stale project declarations; each line priced | M / medium | S / high: library savings six times smaller and honest; one ready finding (R079, S017) | D128 |
@@ -292,6 +293,7 @@ how often the team did it by hand (commits) or how many debt items ask for it.
 
 | # | Item | Why | Expected |
 | --- | --- | --- | --- |
+| CI1 | **A CI build, releases only from tags**: build and test on every push and pull request; publish a release (the `installDist` distribution as an archive) only when a version tag is pushed | The owner (2026-12-21), with the repository public: a broken master or a release by hand goes unnoticed; a tag makes a release deliberate | S / medium. Each action it uses is a dependency: pinned by commit hash, with the trust analysis first (global rules); the Gradle wrapper already pins its checksum |
 | Q110 | **A project outside git**: run without the history terms (change frequency, teams, co-change, tasks), say so in the report, instead of a stack trace | Writing the quick start: a copied fixture with no `.git` stopped the first run with `git log failed`; a source export or a fresh copy has no history | S / medium: a first impression |
 | M1 | Methods as atoms: split a class | A god class blocks every extraction it sits in (R018) | L / high → built as parts decided beforehand (D101): actual M; to measure |
 | M2 | Extract, inline and split interface moves (D035, D041) | Dependency inversion where a move alone can't cut an arc | L / high → extract a contract built as parts (D106), split interfaces by clients (D104); inline still open |

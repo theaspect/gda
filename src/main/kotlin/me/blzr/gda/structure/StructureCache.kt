@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 28
+    const val VERSION = 33
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -104,6 +104,8 @@ object StructureCache {
                 for ((key, params) in read.parameters) out.appendLine("H\t$path\t$key\t${params.joinToString(";")}")
                 for (enum in read.enums) out.appendLine("E\t$path\t$enum")
                 for ((enum, constants) in read.enumConstants) out.appendLine("EK\t$path\t$enum\t${constants.joinToString(",")}")
+                for (c in read.classShapes) out.appendLine("CS\t$path\t${c.cls}\t${c.supertypes.joinToString(";")}\t${c.fields}\t${c.methods}\t${c.instructions}\t${c.statics}\t${c.noArgs}")
+                for ((root, subs) in read.sealed) out.appendLine("SL\t$path\t$root\t${subs.joinToString(",")}")
                 for (c in read.fields) out.appendLine("FD\t$path\t${c.cls}\t${c.supertypes.joinToString(";")}\t${c.fields.joinToString(";") { "${it.first}:${it.second}" }}")
                 for (z in read.sizes) out.appendLine("B\t$path\t${z.cls}\t${z.methods}\t${z.instructions}\t${z.extends}")
                 for (m in read.middleMen) out.appendLine("I\t$path\t${m.cls}\t${m.methods}\t${m.implements}\t${m.forwarding.entries.joinToString(";") { "${it.key}=${it.value}" }}")
@@ -144,6 +146,8 @@ object StructureCache {
         val parameters = mutableMapOf<String, MutableMap<String, List<String>>>()
         val enums = mutableMapOf<String, MutableSet<String>>()
         val enumConstants = mutableMapOf<String, MutableMap<String, List<String>>>()
+        val sealed = mutableMapOf<String, MutableMap<String, List<String>>>()
+        val classShapes = mutableMapOf<String, MutableList<VariantShapes.ClassShape>>()
         val switches = mutableMapOf<String, MutableList<RepeatedSwitches.Site>>()
         val middleMen = mutableMapOf<String, MutableList<MiddleMen.Shape>>()
         val sizes = mutableMapOf<String, MutableList<InlineClasses.Size>>()
@@ -181,6 +185,8 @@ object StructureCache {
                     "N" -> members.getOrPut(f[1]) { mutableMapOf() }.getOrPut(f[2]) { mutableSetOf() } += f[3]
                     "F" -> flows.getOrPut(f[1]) { mutableListOf() } += ValueFlow.Flow(f[2], f[3], f[4], f[5], f[6].toInt(), f[7], ValueFlow.Origin.decode(f[8]))
                     "E" -> enums.getOrPut(f[1]) { mutableSetOf() } += f[2]
+                    "CS" -> classShapes.getOrPut(f[1]) { mutableListOf() } += VariantShapes.ClassShape(f[2], f[3].split(';').filter { it.isNotEmpty() }, f[4].toInt(), f[5].toInt(), f[6].toInt(), f[7].toInt(), f[8].toBoolean())
+                    "SL" -> sealed.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f.getOrElse(3) { "" }.split(',').filter { it.isNotEmpty() }
                     "EK" -> enumConstants.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f.getOrElse(3) { "" }.split(',').filter { it.isNotEmpty() }
                     "Y" -> switches.getOrPut(f[1]) { mutableListOf() } +=
                         RepeatedSwitches.Site(f[2], f[3], f[4], RepeatedSwitches.Kind.valueOf(f[5]), f[6].split(',').toSet())
@@ -223,7 +229,7 @@ object StructureCache {
                 holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(), members[path].orEmpty(),
                 flows[path].orEmpty(), parameters[path].orEmpty(), enums[path].orEmpty(), switches[path].orEmpty(),
                 middleMen[path].orEmpty(), sizes[path].orEmpty(), fields[path].orEmpty(), idioms[path].orEmpty(), catalogue[path].orEmpty(),
-                enumConstants[path].orEmpty(),
+                enumConstants[path].orEmpty(), sealed[path].orEmpty(), classShapes[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->

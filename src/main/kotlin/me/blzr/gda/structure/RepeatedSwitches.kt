@@ -8,6 +8,7 @@ import org.objectweb.asm.tree.IntInsnNode
 import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.LookupSwitchInsnNode
 import org.objectweb.asm.tree.TableSwitchInsnNode
+import org.objectweb.asm.tree.TypeInsnNode
 
 /**
  * Repeated switches (F1, [Replace Conditional with Polymorphism](https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html)):
@@ -20,7 +21,8 @@ import org.objectweb.asm.tree.TableSwitchInsnNode
  * Only the target's own enums count; the enum's own class is left out.
  */
 object RepeatedSwitches {
-    enum class Kind { SWITCH, LIST }
+    /** [TYPE]: a method testing two classes or more with `instanceof` (a `when` with `is` branches), [Site.enum] empty (F13). */
+    enum class Kind { SWITCH, LIST, TYPE }
 
     /** In [cls]'s [member], a [kind] naming [cases] of [enum] (dotted internal names, nested classes with `$`). */
     data class Site(val cls: String, val member: String, val enum: String, val kind: Kind, val cases: Set<String>)
@@ -73,6 +75,9 @@ object RepeatedSwitches {
                 named.getOrPut(dotted(insn.owner)) { mutableSetOf() } += insn.name
             }
             for ((enum, cases) in named) if (cases.size >= MIN_CASES) lists += Site(top, member, enum, Kind.LIST, cases)
+            val tested = insns.filterIsInstance<TypeInsnNode>().filter { it.opcode == Opcodes.INSTANCEOF && !it.desc.startsWith("[") }
+                .map { dotted(it.desc) }.toSet()
+            if (tested.size >= 2) lists += Site(top, member, "", Kind.TYPE, tested)
         }
         val constants = if (enums.isEmpty()) emptyList() else node.fields.filter { it.access and Opcodes.ACC_ENUM != 0 }.map { it.name }
         return ClassRead(enums, mappings, pending, lists, constants)
