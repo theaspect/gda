@@ -28,7 +28,9 @@ object ConfigKeys {
     private val CONFIG_PROPERTIES = Regex("""@ConfigurationProperties\(\s*(?:value\s*=\s*)?"([\w.\-]+)"""")
     private val GET_PROPERTY = Regex("""\bgetProperty\(\s*"([\w.\-]+)"""")
 
-    fun reads(texts: Map<String, String>): List<Read> = texts.flatMap { (file, text) ->
+    fun reads(texts: Map<String, String>): List<Read> = texts.flatMap { (file, source) ->
+        // An example in a comment is no read (R128: gda's own doc comment named `a.b`).
+        val text = withoutComments(source)
         val defaults = PROPERTY_DEFAULT.findAll(text).map { it.range.first }.toSet()
         VALUE.findAll(text).map { Read(it.groupValues[1], file, it.groupValues[2].isNotEmpty()) }.toList() +
             // A nullable parameter (`: Duration?`) is optional: the code has its default (R078).
@@ -37,6 +39,31 @@ object ConfigKeys {
             GET_PROPERTY.findAll(text).map { Read(it.groupValues[1], file, hasDefault = true) }.toList() +
             // Other placeholders (a declarative client's address, a schedule): reads, their defaults unknown.
             PLACEHOLDER.findAll(text).map { Read(it.groupValues[1], file, hasDefault = true) }.toList()
+    }
+
+    /**
+     * [text] with its Kotlin or Java comments blanked to spaces (newlines kept, so offsets hold); string and character
+     * literals, raw strings included, are left as they are: an address in one holds `//`.
+     */
+    fun withoutComments(text: String): String {
+        val out = StringBuilder(text)
+        var i = 0
+        fun blank(from: Int, to: Int) { for (k in from until minOf(to, text.length)) if (out[k] != '\n') out[k] = ' ' }
+        while (i < text.length) {
+            when {
+                text.startsWith("//", i) -> { val end = text.indexOf('\n', i).let { if (it < 0) text.length else it }; blank(i, end); i = end }
+                text.startsWith("/*", i) -> { val end = text.indexOf("*/", i + 2).let { if (it < 0) text.length else it + 2 }; blank(i, end); i = end }
+                text.startsWith("\"\"\"", i) -> i = text.indexOf("\"\"\"", i + 3).let { if (it < 0) text.length else it + 3 }
+                text[i] == '"' || text[i] == '\'' -> {
+                    val quote = text[i]
+                    i++
+                    while (i < text.length && text[i] != quote && text[i] != '\n') i += if (text[i] == '\\') 2 else 1
+                    i++
+                }
+                else -> i++
+            }
+        }
+        return out.toString()
     }
 
     /** Whether the declaration after [end] has a nullable type: `…) private val x: Duration?,`. */

@@ -30,4 +30,18 @@ class ConfigKeysTest {
         assertEquals(listOf("mail.host"), result.undefined.map { it.key }, "a key with a default aside")
         assertTrue("| `shop.old-flag` | :app:application.yml |" in ConfigKeys.section(result))
     }
+
+    @Test
+    fun `an example in a comment is no read, an address in a string is (SB2)`() {
+        val source = listOf(
+            "/** Reads settings (`@Property(name = \"a.b\")`). */",
+            "// @Value(\"\${c.d}\")",
+            "class Mailer(@Value(\"http://\${mail.host}/x\") val url: String) // a trailing @Property(name = \"e.f\")",
+            "val quote = '\"'; val s = \"it's // not a comment\"",
+        ).joinToString("\n")
+
+        val keys = ConfigKeys.reads(mapOf(":app:a/Mailer.kt" to source)).map { it.key }
+
+        assertEquals(listOf("mail.host"), keys.distinct())
+    }
 }

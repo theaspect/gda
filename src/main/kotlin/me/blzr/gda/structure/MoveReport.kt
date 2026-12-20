@@ -83,7 +83,10 @@ object MoveReport {
         val classesBefore = startModules.entries.groupBy({ it.value }, { it.key }).filterKeys { it !in frozenModules && it !in otherRepositories }
         val ownPackages = ModulePackages.own(classesBefore, modulePackages, packageDepth)
         val adoptedSection = if (!packageRenames) "" else ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages, vendorWords))
-        val chains = chainLines(problem, cost, result.moves, startModules, moduleLevel)
+        // A file's home: its package at package depth, its module otherwise; nets compare homes (R129: at package
+        // depth every file's module is the one module, and every chain read "nothing moves").
+        val startHomes = problem.atoms.keys.associateWith { layout.ancestorOf(it, 1) }
+        val chains = chainLines(problem, cost, result.moves, startHomes, 1)
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -139,8 +142,8 @@ object MoveReport {
                 "to assess: ${toAssess.joinToString().ifEmpty { "none" }}. ${Assessments.keptSummary(ownAssessments, currentKeys)}",
         )
         appendLine()
+        append(netSection(netMoves(startHomes, problem.atoms.keys.associateWith { layout.ancestorOf(it, 1) })))
         val net = netMoves(startModules, problem.atoms.keys.associateWith { layout.ancestorOf(it, moduleLevel) })
-        append(netSection(net))
         append(graphSection(net, startArcs, problem.repositories?.groupRepository.orEmpty(), moduleArcs(layout, problem, moduleLevel)))
         append(
             Assessments.droppedSection(
@@ -436,11 +439,11 @@ object MoveReport {
      * destinations; R119: a part out, the rest after it, the part back to it). Replays [moves] on a layout of its own.
      */
     fun chainLines(
-        problem: Problem, cost: CostFunction, moves: List<ScoredMove>, startModules: Map<String, String>, moduleLevel: Int,
+        problem: Problem, cost: CostFunction, moves: List<ScoredMove>, startHomes: Map<String, String>, homeLevel: Int,
     ): Map<Int, List<String>> {
         val replay = Layout(problem, cost)
         val moved = moves.map { move -> move.nodes.flatMap { replay.atomsIn(it, move.level) }.toSet().also { replay.apply(move.move) } }
-        val end = problem.atoms.keys.associateWith { replay.ancestorOf(it, moduleLevel) }
+        val end = problem.atoms.keys.associateWith { replay.ancestorOf(it, homeLevel) }
         fun file(atom: String) = StructureAdapter.classOf(atom)
         val files = moved.map { atoms -> atoms.mapTo(HashSet(), ::file) }
         val result = HashMap<Int, List<String>>()
@@ -449,7 +452,7 @@ object MoveReport {
             if (chain.isEmpty()) continue
             val all = (chain + i).sorted()
             val atoms = all.flatMap { moved[it] }.toSet()
-            val net = atoms.filter { end[it] != startModules[it] }.groupBy { startModules.getValue(it) to end.getValue(it) }
+            val net = atoms.filter { end[it] != startHomes[it] }.groupBy { startHomes.getValue(it) to end.getValue(it) }
                 .entries.sortedBy { it.key.first }.joinToString("; ") { (pair, list) ->
                     "${list.map { "`${it.substringBefore('@').substringAfterLast('.')}`" }.sorted().joinToString()} ${pair.first} → ${pair.second}"
                 }.ifEmpty { "nothing moves: the files end where they started" }

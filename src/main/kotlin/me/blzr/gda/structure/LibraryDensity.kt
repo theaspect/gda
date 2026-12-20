@@ -99,10 +99,18 @@ object LibraryDensity {
         appendLine()
         appendLine("| Library | Jar (MB) | Modules | Classes | Methods | Calls | Members called | Effective users | Largest user's share | MB per method |")
         appendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for (u in weighed.take(limit)) {
+        // A library only named as a type (nullability annotations on every method, R128) has no calls to weigh.
+        val called = weighed.filterNot { it.typesOnly }
+        for (u in called.take(limit)) {
             appendLine("| `${u.library}` | ${mb(u.bytes)} | ${u.modules.size} | ${u.classes} | ${u.methods} | ${u.callSites} | ${u.members.size} | ${num(u.effectiveUsers)} | ${(u.topShare * 100).toInt()} % | ${num(u.mbPerMethod)} |")
         }
-        if (weighed.size > limit) appendLine("| ${weighed.size - limit} more | | | | | | | | | |")
+        if (called.size > limit) appendLine("| ${called.size - limit} more | | | | | | | | | |")
         appendLine()
+        val types = weighed.filter { it.typesOnly }
+        if (types.isNotEmpty()) {
+            appendLine("Named only as types (annotations, signatures, catch clauses), no member called: " +
+                types.joinToString { "`${it.library}` (${it.classes} class${if (it.classes == 1) "" else "es"})" } + ".")
+            appendLine()
+        }
     }
 }

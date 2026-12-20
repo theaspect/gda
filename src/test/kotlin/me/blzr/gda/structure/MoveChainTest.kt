@@ -31,4 +31,23 @@ class MoveChainTest {
         val undone = listOf(Relocate.atom("A", "p3"), Relocate.atom("A", "p1")).map(back::apply)
         assertTrue("nothing moves" in MoveReport.chainLines(problem, cost, undone, startModules, 2).getValue(0)[1])
     }
+
+    @Test
+    fun `at package depth in one module the net compares packages (SB1)`() {
+        val problem = problem {
+            group("m1") {
+                group("p1") { atoms("A", "B") }
+                group("p2") { atoms("C") }
+                group("p3") { atoms("D") }
+            }
+        }
+        val cost = StructureCost()
+        val start = Layout(problem, cost)
+        val startPackages = problem.atoms.keys.associateWith { start.ancestorOf(it, 1) }
+        val moves = listOf(Relocate.atom("A", "p2"), Relocate.atom("A", "p3")).map(start::apply)
+
+        val line = MoveReport.chainLines(problem, cost, moves, startPackages, 1).getValue(0)[1]
+
+        assertTrue("`A` p1 → p3" in line, line)
+    }
 }

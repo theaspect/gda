@@ -373,7 +373,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
             // Public classes only their module uses (K3): entry points, beans and frozen code aside.
             val frozenAtoms = problem.atoms.filterValues { group -> run.freeze.any { group == it || group.startsWith("$it/") } }.keys
-            val moduleLocalSection = me.blzr.gda.structure.ModuleLocal.let { k ->
+            // In a one-module build every class is "only its module's" (R128: 72 of 73): the section says nothing.
+            val severalModules = problem.atoms.keys.asSequence().map(moduleOf).distinct().take(2).count() > 1
+            val moduleLocalSection = if (!severalModules) "" else me.blzr.gda.structure.ModuleLocal.let { k ->
                 k.section(k.find(problem, moduleOf, problem.applications?.entryPoints.orEmpty() + problem.applications?.beans.orEmpty() + frozenAtoms) { atom ->
                     sourceOfClass[StructureAdapter.classOf(atom)]?.let { key ->
                         val repository = key.substringBefore(':', "")

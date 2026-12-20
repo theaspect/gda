@@ -23,6 +23,20 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R130: the self-run's report bugs fixed (2026-12-20)
+
+**Setup.** R129's configuration after SB1–SB4: chains and the net result compare each file's own group (its package
+at package depth), comments are skipped when reading configuration keys, a library only named as a type is listed
+apart, the module-local section is left out of a one-module build, a test idiom's rotations count once.
+
+**Facts.** The same 20 moves, their verdicts taken from R129 by the triage. The chain lines name package moves
+("`BuildModel` model → extractor; `TreeRenderer` render → extractor; `StructureAdapter` structure → extractor" for
+moves 2, 4 and 5); the net result lists 16 analyses and 5 command files ending in `new-2`. No configuration key, no
+module-local section; the annotations library on a line of its own; one test idiom instead of three.
+
+**Conclusions.** The report reads right at package depth; the moves are still R129's: the model needs package-level
+knowledge (M12).
+
 ## R128–R129: gda on itself (2026-12-20)
 
 **Setup.** gda's own build, a snapshot clone at f105a72 (the run's Gradle build runs there, not in the checkout).

@@ -2,6 +2,7 @@ package me.blzr.gda.structure
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
 
 /** Call idioms (F8, F5), built by hand: the reader's filters are covered through the report. */
@@ -62,5 +63,14 @@ class CallIdiomsTest {
         val tests = (1..4).map { CallIdioms.Idioms("a.Spec$it", mapOf("a" to 3), mapOf(setup to 2)) }
         val section = CallIdioms.testSection(mapOf(":app" to tests), setOf("a.Uploads", "a.Pipeline", "a.Checks"))
         assertTrue("| Uploads.upload → Pipeline.run → Checks.verify | 4 | 8 | :app |" in section, section)
+    }
+
+    @Test
+    fun `the rotations of one repeated sequence are one idiom (SB4)`() {
+        val s = CallIdioms.SEPARATOR
+        val keys = listOf("a#x${s}a#x${s}b#y", "b#y${s}a#x${s}a#x", "a#x${s}b#y${s}a#x").map(CallIdioms::rotationKey).toSet()
+
+        assertEquals(1, keys.size)
+        assertNotEquals(CallIdioms.rotationKey("a#x${s}b#y${s}c#z"), CallIdioms.rotationKey("a#x${s}c#z${s}b#y"))
     }
 }

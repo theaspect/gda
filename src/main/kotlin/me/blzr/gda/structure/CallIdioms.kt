@@ -186,9 +186,18 @@ object CallIdioms {
     private val ROLE = Regex("""(Service|Controller|Api|Info|Parser|Writer|Reader|Def|Columns)$""")
 
     /** Repeated test setup: runs of calls into the target's classes that many test classes repeat (F5). */
+    /** The same for every rotation of [run]'s calls: the least rotation, as text. */
+    fun rotationKey(run: String): String {
+        val calls = run.split(SEPARATOR)
+        return calls.indices.map { i -> (calls.drop(i) + calls.take(i)).joinToString(SEPARATOR) }.min()
+    }
+
     fun testSection(testIdioms: Map<String, List<Idioms>>, target: Set<String>, limit: Int = 15): String = buildString {
         val all = testIdioms.values.flatten()
+        // A repeated longer sequence shows as each of its rotations (R128: Member, Member, Edge three times): the
+        // strongest stands for them all.
         val idioms = idioms(all, 4) { owner -> BytecodeReader.topLevel(owner.replace('.', '/')) in target }
+            .distinctBy { rotationKey(it.run) }
         if (idioms.isEmpty()) return ""
         val projectOf = testIdioms.flatMap { (project, list) -> list.map { it.cls to project } }.toMap()
         appendLine("## Repeated test setup")
