@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) The data in the database is not modelled | "кстати да: аспект с данными в базе у нас не учтен насколько я понимаю" (by the way: the database data aspect is not accounted for, as I understand) → answered: report only (D084) until ED1; ED1c built, weight 0 by default, no run yet; gaps listed | Plan ED1g–ED1j |
 | — | (2026-12-20) Whether the dependency graph is directed, for reads and writes; then data flow as a plan item | "ты когда граф строишь зависимостей этот граф направленный или нет? чтение/запись" (when you build the dependency graph, is it directed? read/write) → answered: directed (directed modularity, cycles, layers), a read and a write one edge there; the effects graph separate, read and write as weights 1 and 2; "хорошая идея" (good idea) to data-flow cycles | Plan ED1f |
 | — | (2026-12-20) After each big improvement, reassess all three targets | "you already have 3 projects to analyze, after each big improvement reassess all three" | A standing rule: the Gradle target, the Python target and gda rerun and assessed after each improvement |
 | — | (2026-12-20) Resource-based analysis, consumer and supplier, from the effect-based decomposition | "what about resource based analysis consumer/supplier for the roles that we discussed yesterday from ergonomic development", "ys ed1" | ED1a–c built (D176, D177) |
