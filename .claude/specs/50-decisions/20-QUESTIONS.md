@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) Whether the dependency graph is directed, for reads and writes; then data flow as a plan item | "ты когда граф строишь зависимостей этот граф направленный или нет? чтение/запись" (when you build the dependency graph, is it directed? read/write) → answered: directed (directed modularity, cycles, layers), a read and a write one edge there; the effects graph separate, read and write as weights 1 and 2; "хорошая идея" (good idea) to data-flow cycles | Plan ED1f |
+| — | (2026-12-20) After each big improvement, reassess all three targets | "you already have 3 projects to analyze, after each big improvement reassess all three" | A standing rule: the Gradle target, the Python target and gda rerun and assessed after each improvement |
+| — | (2026-12-20) Resource-based analysis, consumer and supplier, from the effect-based decomposition | "what about resource based analysis consumer/supplier for the roles that we discussed yesterday from ergonomic development", "ys ed1" | ED1a–c built (D176, D177) |
 | — | (2026-12-20) Push, then SB6 and SB7 | "push and work sb6 and 7" | Pushed f105a72..62e0a02; package metrics (SB6) and no history outside git (SB7), R138 |
 | — | (2026-12-20) Make the agreed moves in gda, then M10 | "walk over agreed and then m10" | The report package, the cycle finder to the cost model (R135: −307.3, upward and cycle to 0); SB6, SB7 queued; M10 built (D175): R137 no move left |
 | — | (2026-12-20) Fix the self-run's report bugs, then package-level knowledge | "ok go on" | SB1–SB4 fixed (R130); M12 built (D173), a file into a new package (D174), SB5; R131–R134: 0/3/17 → 3/0/4 |
