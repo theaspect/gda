@@ -23,6 +23,29 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R136–R137: roles as configuration on gda (2026-12-20)
+
+**Setup.** gda after the agreed moves (a snapshot at cdd5f8f), R134's configuration with the report package layered
+between the adapter and the Python reader and MCP server. R136: that alone. R137: R136 plus M10 (D175), the two ground
+packages' roles from the architecture spec: the data model a package of contracts (`apiModules`) that refers to no
+Gradle class, the cost model referring to no Gradle, ASM or `kotlin.text.Regex` (`forbid.*`); `forbiddenImportWeight`
+and `contractWeight` 300 (guesses: what a misplaced file costs on the Python project). R137-try: the 29 report-section
+files of the adapter's package into a new package, the split the R133 assessment proposed next.
+
+**Facts.**
+
+- R136: 4 moves, the four R134 rejected (the renderer and the extractor into the data model, −22 and −21; two
+  source-text analyses into the cost model, −10 and −4), all four Disagree from the triage.
+- R137: 0 moves. The roles cost 0 at the start (gda's code keeps them); each of the four moves now pays 300.
+- R137-try: +742.8 (modularity +410.8, displaced +290, cycle +40, node +2). The adapter calls three of the sections
+  (dead code, library weight, split scope): the split makes a package cycle.
+
+**Conclusions.** The roles the architecture states, written as configuration, remove the last rejected moves without
+a ban: each still shows its price under `--try`. The run ends with nothing to recommend, which for gda after its
+agreed refactoring is the expected verdict. The split of the report sections from the adapter is a matter of role,
+not of ties: modularity rejects it by 411 and it needs the three sections the adapter calls to move first; it stays an
+idea. Agreement over the self-run: R129 0/3/17 → R132 1/2/5 → R133 3/1/6 → R134 3/0/4 → R137 no move left.
+
 ## R135: the self-run's agreed moves applied to gda (2026-12-20)
 
 **Setup.** The three moves R133–R134's assessments agreed with, made in gda: `MoveReport` and `Assessments` to a new
