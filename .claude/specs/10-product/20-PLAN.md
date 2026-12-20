@@ -22,6 +22,7 @@ target (CLAUDE.md, Safety).
 
 | Signal | What it finds | Expected | Actual | Where |
 | --- | --- | --- | --- | --- |
+| F12 Gathering enums | Enums whose cases have classes of their own in other modules; the split each wants: sealed, an enum per module, or beans | S–M / high (the owner: a path to decomposition) | S / high: 5 of 46 candidates on the Gradle target, the job kinds (74 cases with own classes), the vendors and the ML algorithms among them; none on gda (R152) | D181 |
 | Q67 Package tie | A class leaving the classes of its package that use it | S / high | S / high: one Disagree left of 31 judged before, agreed moves kept (R082, S018); the "one above" half dropped (R081) | D132 |
 | Q33 Declared closures | Applications' closures through stale project declarations; each line priced | M / medium | S / high: library savings six times smaller and honest; one ready finding (R079, S017) | D128 |
 | K3 Public but module-local | Members and classes only their module uses | S / medium | S / medium: the report section *Public, but only their module uses them* (listed as open by mistake) | D095 |

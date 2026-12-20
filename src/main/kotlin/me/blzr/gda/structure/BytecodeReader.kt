@@ -77,6 +77,8 @@ data class Bytecode(
     val idioms: List<CallIdioms.Idioms> = emptyList(),
     /** Each class's getter chains and method bodies' hashes (F6). */
     val catalogue: List<Catalogue.Read> = emptyList(),
+    /** Each enum's constants in declaration order (F12, D181). */
+    val enumConstants: Map<String, List<String>> = emptyMap(),
 )
 
 /**
@@ -136,6 +138,7 @@ object BytecodeReader {
         return Bytecode(
             classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
             switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms), mergeCatalogue(catalogue),
+            switchReads.filter { it.enums.isNotEmpty() }.associate { it.enums.single() to it.constants },
         )
     }
 

@@ -23,6 +23,27 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R152: gathering enums (2026-12-20)
+
+**Setup.** The *Gathering enums* section (F12, D181) on R147's configuration of the Gradle target, the start alone, and
+on gda itself (R150's configuration). A new read field, each enum's constants (cache version 28).
+
+**Facts.**
+
+- First cut (a constant's own users in other modules): 46 enums flagged on the Gradle target, every one "beans",
+  colours (164 constants), field lists (22 to 82) and project kinds among them.
+- With case classes required (naming one constant and named after it, three at least and a quarter of the constants
+  used): 5 enums. The job kinds (94 constants, 74 with classes of their own: a service, a controller, a parameters
+  class); the systems of record (vendors, 7 of 17); the ML algorithms (5 of 12), all beans; a vendor's category
+  enum (6 of 6), an enum per module; a response type in a shared library (5 of 5), beans.
+- gda: none.
+
+**Conclusions.** Users spread over modules don't tell a registry from a vocabulary: both are named everywhere. Classes
+named after one constant and naming only it are a case's implementation, and they tell the two apart. The three main
+finds are the target's known extension points: the job kinds (R151), the vendors (Q33's "vendors as extensions") and
+the ML algorithms. Unchecked assumptions: the thresholds (a third for a shared user, three cases and a quarter for a
+registry); a generic constant name (`CLIENT`) can match classes not of its case. Not assessed yet.
+
 ## R151: the shared job core as a planned consumer (2026-12-20)
 
 **Setup.** R147's configuration of the Gradle target plus a planned consumer: the 15 classes of the job core the owner

@@ -34,6 +34,8 @@ object RepeatedSwitches {
         val mappings: Map<String, Map<Int, Pair<String, String>>>,
         val pending: List<Pending>,
         val lists: List<Site>,
+        /** The enum's constants, when the class is one (F12). */
+        val constants: List<String> = emptyList(),
     )
 
     /** Fewer constants than this in one method are a comparison, not a list. */
@@ -72,7 +74,8 @@ object RepeatedSwitches {
             }
             for ((enum, cases) in named) if (cases.size >= MIN_CASES) lists += Site(top, member, enum, Kind.LIST, cases)
         }
-        return ClassRead(enums, mappings, pending, lists)
+        val constants = if (enums.isEmpty()) emptyList() else node.fields.filter { it.access and Opcodes.ACC_ENUM != 0 }.map { it.name }
+        return ClassRead(enums, mappings, pending, lists, constants)
     }
 
     /** A static field of its own class's type: an enum constant (a Kotlin object's `INSTANCE` aside). */

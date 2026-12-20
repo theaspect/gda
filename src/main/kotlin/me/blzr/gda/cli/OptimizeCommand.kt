@@ -435,7 +435,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                 val others = t.read(projectDir, frozen).aliases + repositoryDirs.flatMap { (name, dir) -> t.aliasesIn(dir, name) }
                 t.section(t.read(projectDir, own), origins.byName, others)
             }
-            val switchSection = me.blzr.gda.structure.RepeatedSwitches.section(read.bytecode, generatedOrFrozen)
+            val switchSection = me.blzr.gda.structure.RepeatedSwitches.section(read.bytecode, generatedOrFrozen) +
+                me.blzr.gda.structure.GatheringEnums.section(read.bytecode, generatedOrFrozen)
             // F2: entry points forward to services by design (a controller, a listener): not middle men.
             val entryClasses = read.bytecode.values.flatMap { it.annotations.filterValues { names -> names.any { n -> n in run.entry.annotations } }.keys }
             val middleSection = me.blzr.gda.structure.MiddleMen.section(read.bytecode, read.dependsOn, generatedOrFrozen + entryClasses)
