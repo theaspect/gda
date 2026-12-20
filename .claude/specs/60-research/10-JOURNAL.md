@@ -23,6 +23,44 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R139–R145: effects on tables on the Gradle target; the reassessment of all three (2026-12-20)
+
+**Setup.** ED1a–d (D176–D178) on the Gradle target's main, a local clone (the build runs there, not in the owner's
+checkout), its last configuration (R092) otherwise. R139: 0 moves, the effects report. R140: the effects term (a
+crossing write 100, what one module dependency costs; a read 50; guesses) and the effect moves, 40 moves. R141:
+without the configuration's pin on mapped entities (D097's convention, entities stay in the domain module: the owner
+now wants that module split, "a dump"). R144: two modules pinned (their own classes) instead of frozen, a dump/load
+layer and a test-support module, frozen since R024 to stop the search emptying the first into an application. R145:
+the effect moves taking an entity's closure in its module (down: what it uses; up: what uses it). Then the other two
+targets rerun with the same gda (R142, R143), the rule after each improvement.
+
+**Facts.**
+
+- R139: 29 tables with effects, every one with its home (the entity's module) in the domain module, the repositories
+  in four others: nearly every effect crosses (434 crossing reads, 75 crossing writes). The job table is written from
+  four places, two of them in the sibling service.
+- R140, R141: the same 40 moves (vendor moves, as since R092); the effects term unchanged (21 700 + 7 500). Every
+  effect move forbidden: all entities pinned, by the entity pin, and with it lifted (R141) by the two frozen modules,
+  which pin every class they use (67 and 54 domain classes).
+- R144: the entities free; an entity alone or with its repositories closes a module cycle (a value type left behind
+  refers to it; a repository's base class sits in a shared module that reaches the domain module). Three moves differ
+  from R141, the repository base class among them; one moves a class into the dump/load module, which the freeze had
+  prevented. The effects term unchanged.
+- R145: the same moves and end cost as R144 (282 056.7): no closure move wins. A move of the job entity with its
+  closure (7 files) or with its 86 job-parameter classes as well, priced with `--try`, closes a cycle through shared
+  base classes (an id generator, an enum dictionary, history types, the API log entity) the job classes use.
+- R142 (the Python target, R127's configuration): the same 3 moves, all Agree from the triage. R143 (gda, R137's): no move.
+
+**Conclusions.** The effects term prices a table's writers against its entity's module, so an entity moving with its
+repositories but without its writing services gains nothing: the article's cluster takes the operations along, and
+ED1d (D178) rejected that. The owner's split of the domain module is held by its shared base classes more than by
+any table: a feature module cut out of it either takes the shared classes with it or closes a cycle. That points to a
+split in two steps: the shared base types down into a core module first, then the feature modules (jobs among them)
+above it, each with its entities, repositories and the services writing its tables. The configuration's old
+conventions (the entity pin, the two frozen modules) were bans that hid this: without them the moves name what holds
+the split. Open: ED1k (a core-types extraction), ED1l (writers with their table). Agreement: not assessed yet (no new
+move of interest).
+
 ## R138: package metrics and a project outside git (2026-12-20)
 
 **Setup.** R135's two configurations again with `--metrics` after SB6 (package counts when packages are read:

@@ -35,4 +35,24 @@ class EffectMovesTest {
         assertEquals(5.0, layout.total)
         assertEquals(-4.0, layout.delta(Relocate(setOf("O", "OR", "L", "LR"), 0, Target.Existing("app"))))
     }
+
+    @Test
+    fun `offers an entity with what it uses of its module, and with what uses it there plus its repositories (R144)`() {
+        // In :domain, O uses its value type V; U uses O; P1-P4 are unrelated. OR, O's repository, is in :app.
+        val knot = problem(levels = listOf("class", "module", "project")) {
+            group("domain") { atoms("O", "V", "U", "P1", "P2", "P3", "P4") }
+            group("app") { atoms("OR", "S") }
+            edge("O", "V")
+            edge("U", "O")
+            edge("OR", "O")
+        }.copy(resourceEffects = ResourceEffects(1, mapOf("o" to "O"), mapOf("S" to mapOf("o" to true)), mapOf("o" to setOf("OR"))))
+
+        val candidates = EffectMoves.candidates(Layout(knot, StructureCost())).toSet()
+
+        val newModule = Target.New(Target.Existing(ROOT))
+        assertTrue(Relocate(setOf("O", "V"), 0, newModule) in candidates, "down: with what it uses")
+        assertTrue(Relocate(setOf("O", "U", "OR"), 0, newModule) in candidates, "up: with its users and repository")
+        val pinned = knot.copy(constraints = knot.constraints + Constraint.Pinned(setOf("V")))
+        assertTrue(EffectMoves.candidates(Layout(pinned, StructureCost())).none { "V" in it.nodes }, "a pinned class holds its closure")
+    }
 }

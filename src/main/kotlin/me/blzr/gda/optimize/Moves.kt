@@ -187,7 +187,33 @@ object EffectMoves : MoveGenerator {
         // Tables written by exactly the same classes: one resource in two tables.
         val joined = cores.keys.filter { !writers[it].isNullOrEmpty() }.groupBy { writers.getValue(it) }.values
             .filter { it.size > 1 }.map { tables -> tables.flatMap { cores.getValue(it) }.toSet() to tables }
-        val clusters = cores.map { (table, core) -> core to listOf(table) } + joined
+        // A class leaves its module without a cycle only with a closure there (R144: an entity alone left its value types
+        // behind, which refer to it): down, everything of its module it uses, so the module may go on using it from below;
+        // up, everything of its module using it, so nothing left refers to it, the repositories above it with it.
+        val out = HashMap<String, MutableSet<String>>()
+        val inn = HashMap<String, MutableSet<String>>()
+        for (edge in layout.edges) {
+            out.getOrPut(edge.from.atom) { HashSet() } += edge.to.atom
+            inn.getOrPut(edge.to.atom) { HashSet() } += edge.from.atom
+        }
+        fun closure(start: Set<String>, next: Map<String, Set<String>>): Set<String>? {
+            val home = layout.parentOf(start.first(), 0)
+            val inside = layout.atoms.count { layout.parentOf(it, 0) == home }
+            val seen = start.toMutableSet()
+            val queue = ArrayDeque(start)
+            while (queue.isNotEmpty()) for (n in next[queue.removeFirst()].orEmpty()) {
+                if (n in seen || layout.parentOf(n, 0) != home) continue
+                seen += n
+                queue += n
+            }
+            // Half its module or more is the module itself; a pinned class holds the closure.
+            return seen.takeIf { (it - start).isNotEmpty() && it.size * 2 <= inside && it.all { a -> layout.isMovable(a, 0) } }
+        }
+        val closures = cores.flatMap { (table, core) ->
+            val entity = effects.entity.getValue(table)
+            listOfNotNull(closure(setOf(entity), out), closure(setOf(entity), inn)?.plus(core)).map { it to listOf(table) }
+        }
+        val clusters = cores.map { (table, core) -> core to listOf(table) } + joined + closures
         return clusters.flatMap { (atoms, tables) ->
             val homes = atoms.map { layout.parentOf(it, 0) }.toSet()
             val writing = tables.flatMap { writers[it].orEmpty() }.filter { it in layout.atoms }.map { layout.parentOf(it, 0) }.toSet()
