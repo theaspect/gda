@@ -1,5 +1,7 @@
 package me.blzr.gda.structure
 
+import me.blzr.gda.optimize.PackageCycles
+
 /**
  * Module cycles at the start (D148, PY8): sets of modules that reach each other through their references. A Gradle
  * build has none; a Python project's packages may import each other. Each dependency on a cycle is shown with its

@@ -1,4 +1,4 @@
-package me.blzr.gda.structure
+package me.blzr.gda.report
 
 import me.blzr.gda.optimize.Changes
 import org.junit.jupiter.api.Assertions.assertEquals

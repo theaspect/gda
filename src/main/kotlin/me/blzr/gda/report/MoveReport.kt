@@ -1,7 +1,8 @@
-package me.blzr.gda.structure
+package me.blzr.gda.report
 
+
+import java.util.Locale
 import kotlin.math.abs
-
 import me.blzr.gda.optimize.CostFunction
 import me.blzr.gda.optimize.Layout
 import me.blzr.gda.optimize.Metrics
@@ -9,9 +10,11 @@ import me.blzr.gda.optimize.ModulePackages
 import me.blzr.gda.optimize.Problem
 import me.blzr.gda.optimize.Relocate
 import me.blzr.gda.optimize.Result
-import me.blzr.gda.optimize.Target
 import me.blzr.gda.optimize.ScoredMove
-import java.util.Locale
+import me.blzr.gda.optimize.Target
+import me.blzr.gda.structure.StructureAdapter
+import me.blzr.gda.structure.VendorReport
+import me.blzr.gda.structure.Vendors
 
 /**
  * A Markdown report explaining each recommended move: the classes it moves, the cost terms it changes, how strongly

@@ -18,7 +18,7 @@ import me.blzr.gda.structure.BytecodeReader
 import me.blzr.gda.structure.DeadCode
 import me.blzr.gda.structure.Depth
 import me.blzr.gda.optimize.Metrics
-import me.blzr.gda.structure.MoveReport
+import me.blzr.gda.report.MoveReport
 import me.blzr.gda.structure.RepositoryReads
 import me.blzr.gda.structure.StructureAdapter
 import me.blzr.gda.structure.StructureCache
@@ -278,7 +278,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
         // A move asked about (an assessment's "why not this one?"): its delta and terms at the start, or what forbids it.
         for (spec in tryMoves) {
-            val move = me.blzr.gda.structure.Assessments.decode(spec)
+            val move = me.blzr.gda.report.Assessments.decode(spec)
             val unknown = move?.takeIf { it.level == 0 }?.nodes.orEmpty().filter { it !in problem.atoms }
             when {
                 move == null -> progress("try $spec: not a move key (level|atoms|=target)")
@@ -328,7 +328,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
             val cycleSection = me.blzr.gda.structure.ModuleCycles.section(me.blzr.gda.structure.ModuleCycles.find(bytecode)) +
-                me.blzr.gda.structure.PackageCycles.section(me.blzr.gda.structure.PackageCycles.find(problem, moduleOf)) +
+                me.blzr.gda.optimize.PackageCycles.section(me.blzr.gda.optimize.PackageCycles.find(problem, moduleOf)) +
                 me.blzr.gda.structure.Layering.section(me.blzr.gda.structure.Layering.find(bytecode, run.layers), run.layers)
             // Generated code (frozen) and entry points (a controller's actions are independent by design) aside.
             val notToSplit = problem.applications?.entryPoints.orEmpty().map { it.substringBefore('@') }.toSet() +
@@ -472,7 +472,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val clashSection = me.blzr.gda.structure.ClasspathClashes.let { c -> c.section(c.find(read.projects)) }
             val inlineSection = me.blzr.gda.structure.InlineClasses.section(read.bytecode, generatedOrFrozen + entryClasses + read.bytecode.values.flatMap { it.mains })
             val triageFile = assessments ?: config?.let { java.io.File(it.absoluteFile.parentFile, "assessments.tsv") }
-            val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
+            val known = triageFile?.let(me.blzr.gda.report.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
                     title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),

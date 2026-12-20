@@ -1,8 +1,5 @@
-package me.blzr.gda.structure
+package me.blzr.gda.optimize
 
-import me.blzr.gda.optimize.Edge
-import me.blzr.gda.optimize.Member
-import me.blzr.gda.optimize.problem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

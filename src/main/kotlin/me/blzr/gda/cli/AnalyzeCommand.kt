@@ -188,9 +188,9 @@ class AssessmentsCommand : CoreCliktCommand(name = "assessments") {
         val target = file ?: File(report.absoluteFile.parentFile, "assessments.tsv")
         val run = report.name.substringBefore('-').substringBefore('.')
         val text = report.readText()
-        val entries = me.blzr.gda.structure.Assessments.harvest(text, run)
-        val completed = me.blzr.gda.structure.Assessments.completed(me.blzr.gda.structure.Assessments.load(target), text)
-        me.blzr.gda.structure.Assessments.append(target, entries + completed)
+        val entries = me.blzr.gda.report.Assessments.harvest(text, run)
+        val completed = me.blzr.gda.report.Assessments.completed(me.blzr.gda.report.Assessments.load(target), text)
+        me.blzr.gda.report.Assessments.append(target, entries + completed)
         echo("Recorded ${entries.size} verdicts from $run in $target; completed ${completed.size} earlier ones with their move")
     }
 }

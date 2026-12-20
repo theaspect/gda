@@ -974,7 +974,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** The groups of [arcLevel] on a cycle, each strongly connected set sorted, the largest first (D148). */
     fun cyclicGroups(arcLevel: Int): List<List<String>> =
-        me.blzr.gda.structure.PackageCycles.components(arcsAt(arcLevel)).filter { it.size > 1 }.map { it.sorted() }.sortedBy { -it.size }
+        PackageCycles.components(arcsAt(arcLevel)).filter { it.size > 1 }.map { it.sorted() }.sortedBy { -it.size }
 
     /** [total] computed from nothing but the problem and the current hierarchy; for checking the counters. */
     fun costFromScratch(): Double {
@@ -1506,7 +1506,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** How many of [arcs] lie on a cycle. */
     private fun cyclicCount(arcs: Map<String, Set<String>>): Int {
         val componentOf = HashMap<String, Int>()
-        me.blzr.gda.structure.PackageCycles.components(arcs).forEachIndexed { i, members -> members.forEach { componentOf[it] = i } }
+        PackageCycles.components(arcs).forEachIndexed { i, members -> members.forEach { componentOf[it] = i } }
         return arcs.entries.sumOf { (from, tos) -> tos.count { it != from && componentOf[it] == componentOf[from] } }
     }
 

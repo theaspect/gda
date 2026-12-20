@@ -23,6 +23,26 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R135: the self-run's agreed moves applied to gda (2026-12-20)
+
+**Setup.** The three moves R133–R134's assessments agreed with, made in gda: `MoveReport` and `Assessments` to a new
+package `me.blzr.gda.report` (with their four test classes), `PackageCycles` to `optimize`. Measured on R134's
+configuration at 0 moves: before on the snapshot at f105a72, after on a clone of it with the refactoring applied
+(uncommitted), the report package layered between the adapter and the Python reader and MCP server.
+
+**Facts.**
+
+- The tests: 289 before, 289 after, all passing; nothing else changed (imports, package lines, the architecture spec).
+- Start cost −8 263.8 → −8 571.1 (−307.3): upward 80 → 0 (four references, the cost model calling the cycle
+  finder), cycle 40 → 0, modularity −8 592.8 → −8 782.1, node 105 → 107 (the new package). The three moves' deltas in
+  R134 summed to −274.3. The layers section reads "Nothing depends on a higher layer"; no package cycle is left.
+- `--metrics` counts modules only: in a one-module build every count is 0 and shows nothing of the change. A project
+  outside git (a copy without `.git`) aborts the run at the history read instead of skipping it.
+
+**Conclusions.** The refactoring did what the moves priced, a little more (the report package in a layer of its own
+rather than the adapter's). The plain metrics need a package-level count for a one-module build (packages, package
+arcs, package cycles, upward references): open, SB6; the history read on a project without git: open, SB7.
+
 ## R131–R134: gda on itself with package layers (2026-12-20)
 
 **Setup.** R130's configuration (gda's snapshot at f105a72, one module, package depth) plus M12 (D173): `layers` over

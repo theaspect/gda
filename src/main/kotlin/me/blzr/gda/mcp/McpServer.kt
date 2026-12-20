@@ -1,6 +1,6 @@
 package me.blzr.gda.mcp
 
-import me.blzr.gda.structure.Assessments
+import me.blzr.gda.report.Assessments
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger

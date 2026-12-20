@@ -1,6 +1,4 @@
-package me.blzr.gda.structure
-
-import me.blzr.gda.optimize.Problem
+package me.blzr.gda.optimize
 
 /**
  * Package cycles inside each module (D080): packages that reference each other in a loop can't move out one at a
