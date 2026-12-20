@@ -60,7 +60,9 @@ python scripts/privacy_scan.py scan --terms $P/<target>.terms.tsv --decisions $P
 python scripts/privacy_scan.py scan --terms $P/<target>.terms.tsv --decisions $P/decisions.tsv --history --out $P/history.md
 ```
 
-- `--staged`: only the lines the staged diff adds. Before every commit after a run on a private target.
+- `--staged`: only the lines the staged diff adds. Before every commit after a run on a private target; the
+  pre-commit hook (`scripts/hooks/pre-commit`) runs it for every `*.terms.tsv` in the private folder, plus the short
+  names (under three letters, which term lists skip) in its `hook.patterns`, one extended regex per line.
 - default: every tracked file and path in the working tree.
 - `--history`: every version of every file on every ref, every path ever, every commit message, every author and
   committer. Before the first push or publish, and after any history rewrite.

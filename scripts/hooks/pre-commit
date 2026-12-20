@@ -1,0 +1,42 @@
+#!/bin/sh
+# Blocks a commit whose staged changes name a project gda analyzed (.claude/CLAUDE.md, Public Repository).
+#
+# 1. The privacy scan (scripts/privacy_scan.py, the privacy-scan skill) on the staged diff, once per private term
+#    list: a term not yet judged, or one judged a leak and still there, stops the commit.
+# 2. Short names the scan skips (under three letters): extended regexes, one per line, in a private file, so the
+#    names themselves never enter the repository. Matched against the added lines only.
+#
+# The term lists live in the git-ignored runs folder: a clone without them commits unchecked, and says so.
+# Install once per clone: printf '#!/bin/sh\nexec scripts/hooks/pre-commit "$@"\n' > .git/hooks/pre-commit
+P=.claude/specs/60-research/runs/privacy
+if [ ! -d "$P" ]; then
+    echo "pre-commit: no private term lists in $P; privacy scan skipped" >&2
+    exit 0
+fi
+PY=$(command -v python3 || command -v python)
+OUT=$(mktemp)
+trap 'rm -f "$OUT"' EXIT
+status=0
+
+for terms in "$P"/*.terms.tsv; do
+    [ -f "$terms" ] || continue
+    if ! "$PY" -I scripts/privacy_scan.py scan --terms "$terms" --decisions "$P/decisions.tsv" --staged > "$OUT" 2>&1; then
+        echo "pre-commit: the privacy scan found terms of $(basename "$terms" .terms.tsv) in the staged changes:" >&2
+        sed -n '3,40p' "$OUT" | cut -c1-240 >&2
+        status=1
+    fi
+done
+
+if [ -f "$P/hook.patterns" ]; then
+    hits=$(git diff --cached -U0 --no-color -- . ':!.claude/specs/60-research/runs' | grep '^+' | grep -v '^+++' | grep -nE -f "$P/hook.patterns")
+    if [ -n "$hits" ]; then
+        echo "pre-commit: private short names in the staged changes ($P/hook.patterns):" >&2
+        echo "$hits" | cut -c1-200 >&2
+        status=1
+    fi
+fi
+
+if [ "$status" -ne 0 ]; then
+    echo "pre-commit: fix the leak, or judge the term (privacy-scan skill), then commit again" >&2
+fi
+exit $status

@@ -159,7 +159,10 @@ service"). Agents' findings about a target project are reported to the user, not
 
 **Before every commit**, scan the staged diff for the target's terms: project, module and package names, class
 names from the run, people, vendors (`scripts/privacy_scan.py scan --staged`, the
-[privacy-scan skill](skills/privacy-scan/SKILL.md)); before a push or publish, `--history` too. Test fixtures and examples use neutral names (`other`, `alpha`,
+[privacy-scan skill](skills/privacy-scan/SKILL.md)); before a push or publish, `--history` too. The pre-commit hook
+(`scripts/hooks/pre-commit`, installed per clone as its header says) runs that scan for every private term list and
+greps the added lines for the short names the scan skips (`runs/privacy/hook.patterns`, private): a leak stops the
+commit. Never bypass it (`--no-verify`) without the user's yes. Test fixtures and examples use neutral names (`other`, `alpha`,
 `com.example`), even in a test about a feature the target inspired.
 
 ## Safety
