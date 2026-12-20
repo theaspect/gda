@@ -20,13 +20,17 @@ object TableOwnership {
 
     fun snake(name: String) = name.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase()
 
-    /** Reads every main source file of [projectDir]; a file's module is the path before `/src/`. */
-    fun find(projectDir: File): List<Table> {
-        val files = Copies.sources(projectDir).values.flatten().map { file ->
-            file.relativeTo(projectDir).invariantSeparatorsPath.substringBefore("/src/") to file.readText()
-        }
-        return find(files)
+    /**
+     * Every main source file of [projectDir] with its module's Gradle path: the path before `/src/` (`:app:web` for
+     * `app/web/src/…`), `:` for the root project's own sources.
+     */
+    fun files(projectDir: File): List<Pair<String, String>> = Copies.sources(projectDir).values.flatten().map { file ->
+        val path = file.relativeTo(projectDir).invariantSeparatorsPath
+        val module = if (path.startsWith("src/")) ":" else ":" + path.substringBefore("/src/").replace('/', ':')
+        module to file.readText()
     }
+
+    fun find(projectDir: File): List<Table> = find(files(projectDir))
 
     fun find(files: List<Pair<String, String>>): List<Table> {
         val entityTable = HashMap<String, String>()

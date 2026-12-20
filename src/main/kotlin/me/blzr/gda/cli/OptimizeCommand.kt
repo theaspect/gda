@@ -226,6 +226,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val frozen = run.freeze.toSet() + outOfScope
         // A Python package's __init__ is the package itself: it can't move as a file, only with a renamed package (D154).
         val pinned = run.pin.toSet() + if (python) bytecode.values.flatMap { it.classes }.filter { it.endsWith(".__init__") } else emptyList()
+        // Tables (D084) and which classes write and read each (ED1a, D176): the effects term's input (ED1c) and its report.
+        val tableSources = if (python) emptyList() else me.blzr.gda.structure.TableOwnership.files(projectDir)
+        val tables = me.blzr.gda.structure.TableOwnership.find(tableSources)
+        val effects = me.blzr.gda.structure.Effects.find(bytecode, tableSources, tables)
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, pinned, run.vendors, merged.dependsOn,
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
@@ -237,6 +241,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             typeOnlyWeight = run.typeOnlyImportWeight,
             layers = run.layers,
             forbid = run.forbid,
+            effects = effects,
+            tables = tables,
             // A pin on a Python file keeps the file; the part a user or import split extracts is a new file (PY16c).
             extractable = (userSplits.keys + importSplits.keys).filterNot { it.endsWith(".__init__") }.toSet(),
         )
@@ -342,7 +348,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val cohesionSection = me.blzr.gda.structure.Cohesion.section(me.blzr.gda.structure.Cohesion.find(bytecode, exclude = notToSplit))
             // PY10: the sections reading JVM sources and Gradle files walk the whole tree (vendored native code too) to
             // find none in a Python project: skipped there.
-            val tableSection = if (python) "" else me.blzr.gda.structure.TableOwnership.section(me.blzr.gda.structure.TableOwnership.find(projectDir))
+            val tableSection = me.blzr.gda.structure.TableOwnership.section(tables) +
+                me.blzr.gda.structure.Effects.section(me.blzr.gda.structure.Effects.byTable(effects, tables))
             // The target's own build files only: another repository's are its own.
             val dependencySection = if (python) "" else me.blzr.gda.structure.DeclaredDependencies.let { d ->
                 val paths = read.projects.map { it.path }

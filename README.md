@@ -197,6 +197,7 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 | `vendorMisplaced`, `vendorCrossings` | classes outside their vendor's modules; references crossing a vendor bound |
 | `contractsMisplaced` | non-contracts in API modules (or packages), contracts outside them |
 | `forbiddenImports` | files in a module or package forbidding one of their imports (`forbid.*`) |
+| `effectCrossingReads`, `effectCrossingWrites` | classes reading, writing, a table from outside its entity's module (ED1) |
 | `teamForeignShare` | % of commits to a module by a team other than its main one |
 | `coChangeSplitShare` | % of classes' joint commits that span two modules (hidden coupling) |
 | `taskModules` | modules an average task touches |

@@ -334,6 +334,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `displacedWeight` | each atom outside its start module (D155); its start package in a one-module build (D173) |
   | `liftedWeight` | each atom in a higher listed layer than its start's (D160, D168) |
   | `forbiddenImportWeight` | each atom in a group forbidding one of its imports (M10, D175) |
+  | `effectReadWeight`, `effectWriteWeight` | each class reading, writing, a table from outside its entity's group (ED1c, D177) |
   | `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) |
   | `foreignVendorWeight` | each vendor class in another vendor's module, on top of `misplacedWeight` (D086) |
   | `repositoryMoveWeight` | each class in a module of another repository than its own; repositories as `repository.<name>` (D087) |

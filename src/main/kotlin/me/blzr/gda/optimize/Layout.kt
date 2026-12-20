@@ -474,6 +474,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["displaced"] = cost.displaced() * displacedAtoms
         result["lifted"] = cost.lifted() * liftedAtoms
         result["forbiddenImport"] = cost.forbiddenImport() * forbiddenAtoms
+        result["effectRead"] = cost.effectRead() * crossingReads
+        result["effectWrite"] = cost.effectWrite() * crossingWrites
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -669,6 +671,35 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return cost.team() * (teamSum.values.sumOf { sums -> sums.values.sum() - (sums.values.maxOrNull() ?: 0.0) } + misplacedTeamCommits)
     }
 
+    private val resourceEffects = problem.resourceEffects?.takeIf { cost.effectRead() != 0.0 || cost.effectWrite() != 0.0 }
+
+    /** Per table, the atoms touching it and whether each writes; per entity atom, its tables (ED1c). */
+    private val effectsOnTable: Map<String, List<Pair<String, Boolean>>> = resourceEffects?.effects.orEmpty()
+        .flatMap { (atom, tables) -> tables.map { (table, write) -> table to (atom to write) } }.groupBy({ it.first }, { it.second })
+    private val tablesOfEntity: Map<String, List<String>> = resourceEffects?.entity.orEmpty().entries.groupBy({ it.value }, { it.key })
+
+    /** The crossing reads and writes: effects from another group than their table's entity's (ED1c). */
+    private var crossingReads = 0
+    private var crossingWrites = 0
+
+    private fun crosses(atom: String, table: String): Boolean {
+        val effects = resourceEffects ?: return false
+        val entity = effects.entity[table]?.takeIf { it in atomGroup } ?: return false
+        return chain(atomGroup.getValue(atom))[effects.level - 1] != chain(atomGroup.getValue(entity))[effects.level - 1]
+    }
+
+    /** The effects a move of [moved] can change: their own, and every effect on a table whose entity moves. */
+    private fun effectsTouching(moved: Collection<String>): Set<Triple<String, String, Boolean>> {
+        if (resourceEffects == null) return emptySet()
+        val own = moved.flatMap { atom -> resourceEffects.effects[atom].orEmpty().map { (table, write) -> Triple(atom, table, write) } }
+        val homes = moved.flatMap { tablesOfEntity[it].orEmpty() }.flatMap { table -> effectsOnTable[table].orEmpty().map { (atom, write) -> Triple(atom, table, write) } }
+        return (own + homes).toSet()
+    }
+
+    private fun countEffects(effects: Collection<Triple<String, String, Boolean>>, sign: Int) {
+        for ((atom, table, write) in effects) if (crosses(atom, table)) if (write) crossingWrites += sign else crossingReads += sign
+    }
+
     private val forbiddenImports = problem.forbiddenImports?.takeIf { cost.forbiddenImport() != 0.0 }
 
     /** The atoms in a group forbidding one of their imports (M10). */
@@ -768,7 +799,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
         cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms + cost.lifted() * liftedAtoms +
-        cost.forbiddenImport() * forbiddenAtoms
+        cost.forbiddenImport() * forbiddenAtoms + cost.effectRead() * crossingReads + cost.effectWrite() * crossingWrites
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -806,6 +837,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         unsatisfiedTies = tiesOf.keys.filter { it in atomGroup }.sumOf(::unsatisfiedTies)
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         forbiddenAtoms = atomGroup.keys.count(::isForbiddenImport)
+        countEffects(effectsTouching(atomGroup.keys), +1)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
         atomGroup.keys.forEach { countFeatures(it, +1) }
@@ -889,6 +921,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "displaced files" to cost.displaced() * displacedAtoms,
             "lifted files" to cost.lifted() * liftedAtoms,
             "forbidden imports" to cost.forbiddenImport() * forbiddenAtoms,
+            "table effects" to cost.effectRead() * crossingReads + cost.effectWrite() * crossingWrites,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -1027,6 +1060,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result += cost.lifted() * atomGroup.keys.count(::isLifted)
         // The atoms in a group forbidding one of their imports (M10).
         result += cost.forbiddenImport() * atomGroup.keys.count(::isForbiddenImport)
+        // The table effects crossing their entity's group (ED1c).
+        resourceEffects?.effects?.forEach { (atom, tables) ->
+            if (atom in atomGroup) for ((table, write) in tables) if (crosses(atom, table)) result += if (write) cost.effectWrite() else cost.effectRead()
+        }
         // The references going up the layer order, each edge by its ends' layers (DM6).
         if (layers != null) result += cost.upward() * edges
             .filter { isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
@@ -1249,6 +1286,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val tiesBefore = moved.sumOf(::unsatisfiedTies)
         val contractsBefore = moved.count(::isMisplacedContract)
         val forbiddenBefore = moved.count(::isForbiddenImport)
+        val touchedEffects = effectsTouching(moved)
+        countEffects(touchedEffects, -1)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
         moved.forEach { countFeatures(it, -1) }
@@ -1290,6 +1329,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         unsatisfiedTies += moved.sumOf(::unsatisfiedTies) - tiesBefore
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         forbiddenAtoms += moved.count(::isForbiddenImport) - forbiddenBefore
+        countEffects(touchedEffects, +1)
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
         moved.forEach { countFeatures(it, +1) }

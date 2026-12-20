@@ -100,6 +100,12 @@ interface CostFunction {
     /** Per atom in a group forbidding one of its imports ([ForbiddenImports], M10): a file with no place there. */
     fun forbiddenImport(): Double = 0.0
 
+    /** Per class reading a table whose entity is in another module ([ResourceEffects], ED1c). */
+    fun effectRead(): Double = 0.0
+
+    /** Per class writing a table whose entity is in another module ([ResourceEffects], ED1c). */
+    fun effectWrite(): Double = 0.0
+
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
@@ -226,6 +232,10 @@ data class StructureCost(
     val liftedWeight: Double = 0.0,
     /** Per file in a module or package that forbids one of its imports (M10): the owner's roles, priced like a misplaced file. */
     val forbiddenImportWeight: Double = 0.0,
+    /** Per class reading a table from outside its entity's module (ED1c, D177): coupling through the database. */
+    val effectReadWeight: Double = 0.0,
+    /** Per class writing a table from outside its entity's module (ED1c, D177): the article weighs a write twice a read. */
+    val effectWriteWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -296,6 +306,8 @@ data class StructureCost(
     override fun displaced() = displacedWeight
     override fun lifted() = liftedWeight
     override fun forbiddenImport() = forbiddenImportWeight
+    override fun effectRead() = effectReadWeight
+    override fun effectWrite() = effectWriteWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

@@ -177,6 +177,9 @@ object StructureAdapter {
         /** The modules' layer order, lowest first (DM6, D153); a module in none is unconstrained. */
         layers: List<List<String>> = emptyList(),
         forbid: Map<String, List<String>> = emptyMap(),
+        /** Read and write effects on tables (ED1a) and the tables they name, for the effects term (ED1c). */
+        effects: List<Effects.Effect> = emptyList(),
+        tables: List<TableOwnership.Table> = emptyList(),
         /**
          * Split classes whose extracted parts a pin doesn't hold (PY16c): a pin keeps the file, its name and the rest; a
          * part split off by its users or an import is a new file. R119: a settings page, pinned where the architecture puts it, holds
@@ -624,6 +627,7 @@ object StructureAdapter {
             published = repositoryImports,
             copyOf = copyTies.mapNotNull { (_, original, copy) -> copy?.let { it to original } }.toMap(),
         )
+        val unitLevel = 1.takeIf { depth == Depth.PACKAGE && groups.count { it.level == moduleLevel && it.id in projectsWithAtoms(atoms) } == 1 }
         val problem = Problem(
             levels, groups, atoms, edges, constraints, labels, libraryModel, applicationModel, externalUses, contractModel,
             changeModel, teamModel, coChangeModel, featureModel, repositoryModel,
@@ -637,7 +641,8 @@ object StructureAdapter {
             subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
             layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
                 ?: packageLayers(layers, groups.filter { it.level == 1 && depth == Depth.PACKAGE }.map { it.id }),
-            unitLevel = 1.takeIf { depth == Depth.PACKAGE && groups.count { it.level == moduleLevel && it.id in projectsWithAtoms(atoms) } == 1 },
+            unitLevel = unitLevel,
+            resourceEffects = resourceEffects(effects, tables, bytecode, unitLevel ?: moduleLevel) { cls, project -> resolve(cls, project)?.takeIf { it in atoms } },
             forbiddenImports = if (forbid.isEmpty()) null else forbiddenImports(forbid, groups, depth, bytecode.flatMap { (project, read) ->
                 read.references.mapNotNull { r -> resolve(r.fromClass, project)?.takeIf { it in atoms }?.let { it to r.toClass } }
             }),
@@ -671,6 +676,29 @@ object StructureAdapter {
             if (hit.isNotEmpty()) atomUses.getOrPut(atom) { HashSet() } += hit
         }
         return me.blzr.gda.optimize.ForbiddenImports(1, groupForbids, atomUses)
+    }
+
+    /**
+     * The effects term's model (ED1c): each table's entity atom, found by its simple name in its module's classes, and each
+     * atom's effects (a write wins over a read). Null when no effect names a table with an entity atom.
+     */
+    private fun resourceEffects(
+        effects: List<Effects.Effect>, tables: List<TableOwnership.Table>, bytecode: Map<String, Bytecode>, level: Int,
+        atomOf: (String, String) -> String?,
+    ): me.blzr.gda.optimize.ResourceEffects? {
+        if (effects.isEmpty()) return null
+        val entity = tables.mapNotNull { t ->
+            val module = t.entityModule ?: return@mapNotNull null
+            val cls = bytecode[module]?.classes?.firstOrNull { it.substringAfterLast('.') == t.entity } ?: return@mapNotNull null
+            atomOf(cls, module)?.let { t.name to it }
+        }.toMap()
+        val byAtom = HashMap<String, HashMap<String, Boolean>>()
+        for (e in effects) {
+            if (e.table !in entity) continue
+            val atom = atomOf(e.cls, e.module) ?: continue
+            byAtom.getOrPut(atom) { HashMap() }.merge(e.table, e.write, Boolean::or)
+        }
+        return if (byAtom.isEmpty()) null else me.blzr.gda.optimize.ResourceEffects(level, entity, byAtom)
     }
 
     /** The modules holding an atom (a consumer's placeholder module holds none). */

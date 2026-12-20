@@ -198,6 +198,15 @@ data class Layers(val level: Int, val groupLayer: Map<String, Int>)
  * imports otherwise (R134: a renderer moved into the data model, text parsers into the cost model, because those were
  * all they imported of the project). A group a move creates forbids nothing.
  */
+/**
+ * Read and write effects on tables (ED1c, D177; Zhidkov's effect-based decomposition): [effects] gives each atom the
+ * tables it touches, true for a write; [entity] each table's entity atom, whose group at [level] is the table's home and
+ * moves with it. An effect from another group than the home crosses: `effectReadWeight` per crossing read,
+ * `effectWriteWeight` per crossing write (the article: reads + 2 × writes). A table whose entity isn't an atom has no
+ * home and costs nothing.
+ */
+data class ResourceEffects(val level: Int, val entity: Map<String, String>, val effects: Map<String, Map<String, Boolean>>)
+
 data class ForbiddenImports(val level: Int, val groupForbids: Map<String, Set<String>>, val atomUses: Map<String, Set<String>>) {
     fun misplaced(atom: String, group: String): Boolean {
         val rules = groupForbids[group] ?: return false
@@ -280,6 +289,7 @@ data class Problem(
      */
     val unitLevel: Int? = null,
     val forbiddenImports: ForbiddenImports? = null,
+    val resourceEffects: ResourceEffects? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

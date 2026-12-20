@@ -999,6 +999,53 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each class reading or writing a table from outside its entity's module, the home moving with the entity (ED1c)`() {
+        // Table t, entity E in m1. W (m2) writes it, Q (m3) reads it, R (m1, beside E) writes it.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("E", "R") } }
+            group("m2") { group("p2") { atoms("W") } }
+            group("m3") { group("p3") { atoms("Q") } }
+        }.copy(resourceEffects = ResourceEffects(2, mapOf("t" to "E"),
+            mapOf("W" to mapOf("t" to true), "Q" to mapOf("t" to false), "R" to mapOf("t" to true))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            effectReadWeight = 10.0, effectWriteWeight = 20.0))
+
+        // W's crossing write 20, Q's crossing read 10.
+        assertEquals(30.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(20.0, layout.breakdown().getValue("effectWrite"))
+        assertEquals(10.0, layout.breakdown().getValue("effectRead"))
+        // The writer joining the home: -20; the reader: -10.
+        assertEquals(-20.0, layout.delta(Relocate.atom("W", "p1")))
+        assertEquals(-10.0, layout.delta(Relocate.atom("Q", "p1")))
+        // The entity into m2: W stops crossing, R starts (a write), Q still crosses: 0.
+        assertEquals(0.0, layout.delta(Relocate.atom("E", "p2")))
+        // The entity into m3: Q stops, R starts: +10.
+        layout.apply(Relocate.atom("E", "p3"))
+        assertEquals(40.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
+
+    @Test
+    fun `keeps the incremental table effects equal to the cost from scratch`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 20,
+            crossEdges = 3).problem
+        val atoms = planted.atoms.keys.toList()
+        val entity = mapOf("t1" to atoms[0], "t2" to atoms[5], "t3" to "missing")
+        val effects = atoms.withIndex().filter { it.index % 2 == 1 }.associate { (i, atom) ->
+            atom to mapOf("t1" to (i % 3 == 0), "t2" to (i % 5 == 0), "t3" to true)
+        }
+        val layout = Layout(planted.copy(resourceEffects = ResourceEffects(2, entity, effects)),
+            StructureCost(effectReadWeight = 3.0, effectWriteWeight = 7.0))
+        val random = Random(21)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `keeps the incremental forbidden imports equal to the cost from scratch`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 18,
             crossEdges = 3).problem

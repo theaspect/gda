@@ -28,6 +28,8 @@ object Metrics {
         "vendorCrossings" to "references crossing a vendor bound",
         "contractsMisplaced" to "non-contracts in api modules, contracts outside them",
         "forbiddenImports" to "files in a module or package forbidding one of their imports (M10)",
+        "effectCrossingReads" to "classes reading a table from outside its entity's module (ED1)",
+        "effectCrossingWrites" to "classes writing a table from outside its entity's module (ED1)",
         "teamForeignShare" to "% of commits to a module by a team other than its main one",
         "coChangeSplitShare" to "% of class pairs' joint commits that span two modules (hidden coupling)",
         "subtreeTiesSplit" to "classes referring to a class of their own package or one above it in another module (Q67)",
@@ -136,6 +138,14 @@ object Metrics {
         problem.contracts?.let { contracts ->
             // At the contracts' own level: packages of contracts (D175) as well as API modules.
             result["contractsMisplaced"] = problem.atoms.keys.count { contracts.misplaced(it, layout.ancestorOf(it, contracts.level)) }.toDouble()
+        }
+        problem.resourceEffects?.let { e ->
+            fun home(atom: String) = layout.ancestorOf(atom, e.level)
+            val crossing = e.effects.flatMap { (atom, tables) ->
+                tables.mapNotNull { (table, write) -> e.entity[table]?.takeIf { it in problem.atoms && home(it) != home(atom) }?.let { write } }
+            }
+            result["effectCrossingReads"] = crossing.count { !it }.toDouble()
+            result["effectCrossingWrites"] = crossing.count { it }.toDouble()
         }
         problem.forbiddenImports?.let { forbidden ->
             result["forbiddenImports"] = problem.atoms.keys.count { forbidden.misplaced(it, layout.ancestorOf(it, forbidden.level)) }.toDouble()

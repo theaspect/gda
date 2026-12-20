@@ -149,6 +149,24 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `maps table effects and entities to atoms for the effects term (ED1c)`() {
+        val tables = listOf(TableOwnership.Table("model", "Model", ":core", setOf(":core"), emptySet()))
+        val effects = listOf(
+            Effects.Effect(":app", "app.Service", "model", false),
+            Effects.Effect(":app", "app.Service", "model", true),
+            Effects.Effect(":app", "app.Main", "nowhere", true),
+        )
+
+        val problem = StructureAdapter.problem(StructureAdapter.selectProjects(build, ":app"), bytecode, Depth.MODULE, emptySet(),
+            effects = effects, tables = tables).problem
+
+        val model = problem.resourceEffects!!
+        assertEquals(mapOf("model" to "core.Model"), model.entity)
+        assertEquals(mapOf("app.Service" to mapOf("model" to true)), model.effects, "a write wins; a table with no entity dropped")
+        assertEquals(1, model.level)
+    }
+
+    @Test
     fun `keeps the module graph acyclic and frozen projects in place`() {
         val constraints = structure(Depth.MODULE, frozen = setOf(":core")).problem.constraints
 
