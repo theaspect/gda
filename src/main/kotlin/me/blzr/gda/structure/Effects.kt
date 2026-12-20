@@ -64,15 +64,23 @@ object Effects {
     /**
      * The effects of [bytecode]'s classes on the tables [tables] knows, through calls to the repositories [files]
      * declare. A repository is matched by its simple name among the build's classes.
+     *
+     * A table is a database's, not a name's (D179): [others], the modules of the team's other repositories, run against
+     * databases of their own, so their calls, and their copies of a repository, touch tables of the same name but not
+     * these. Only the target's modules write or read its tables.
      */
-    fun find(bytecode: Map<String, Bytecode>, files: List<Pair<String, String>>, tables: List<TableOwnership.Table>): List<Effect> {
+    fun find(
+        bytecode: Map<String, Bytecode>, files: List<Pair<String, String>>, tables: List<TableOwnership.Table>,
+        others: Set<String> = emptySet(),
+    ): List<Effect> {
         val tableOfEntity = tables.mapNotNull { t -> t.entity?.let { it to t.name } }.toMap()
         val repositoryTable = repositories(files).mapNotNull { (repository, entity) -> tableOfEntity[entity]?.let { repository to it } }.toMap()
         if (repositoryTable.isEmpty()) return emptyList()
         val queries = queryMethods(files)
-        val classes = bytecode.values.flatMapTo(HashSet()) { it.classes }
+        val own = bytecode.filterKeys { it !in others }
+        val classes = own.values.flatMapTo(HashSet()) { it.classes }
         val effects = HashMap<Triple<String, String, String>, Boolean>()
-        for ((module, read) in bytecode) for (r in read.references) {
+        for ((module, read) in own) for (r in read.references) {
             if (r.toClass !in classes) continue
             val repository = r.toClass.substringAfterLast('.').substringAfterLast('$')
             val table = repositoryTable[repository] ?: continue

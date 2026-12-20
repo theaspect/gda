@@ -40,6 +40,17 @@ class EffectsTest {
     }
 
     @Test
+    fun `leaves out another repository's calls, its database being its own whatever its tables are called (D179)`() {
+        val tables = TableOwnership.find(files)
+        // The sibling repository's job calls a repository of the same name: its copy, on its own database.
+        val withSibling = bytecode + ("sibling::jobs" to Bytecode(setOf("e.Worker", "d.OrderRepository"), listOf(call("e.Worker", "save"))))
+
+        val effects = Effects.byTable(Effects.find(withSibling, files, tables, others = setOf("sibling::jobs")), tables).single()
+
+        assertEquals(setOf(":web", ":store"), effects.writers.keys)
+    }
+
+    @Test
     fun `names a method's effect by Micronaut and Spring Data's conventions, or none`() {
         assertEquals(true, Effects.writes("saveAll"))
         assertEquals(true, Effects.writes("deleteByOwner"))

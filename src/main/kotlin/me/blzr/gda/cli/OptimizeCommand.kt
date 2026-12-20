@@ -229,7 +229,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // Tables (D084) and which classes write and read each (ED1a, D176): the effects term's input (ED1c) and its report.
         val tableSources = if (python) emptyList() else me.blzr.gda.structure.TableOwnership.files(projectDir)
         val tables = me.blzr.gda.structure.TableOwnership.find(tableSources)
-        val effects = me.blzr.gda.structure.Effects.find(bytecode, tableSources, tables)
+        // Another repository's database is its own: a table of the same name there is another table (D179).
+        val effects = me.blzr.gda.structure.Effects.find(bytecode, tableSources, tables, repositoryOf.keys)
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, pinned, run.vendors, merged.dependsOn,
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
@@ -293,6 +294,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         }
         // A move asked about (an assessment's "why not this one?"): its delta and terms at the start, or what forbids it.
         for (spec in tryMoves) {
+            if (spec.startsWith("generator:")) {
+                val (name, containing) = spec.substringAfter(':').split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                tryGenerator(name, containing, startLayout)
+                continue
+            }
             val move = me.blzr.gda.report.Assessments.decode(spec)
             val unknown = move?.takeIf { it.level == 0 }?.nodes.orEmpty().filter { it !in problem.atoms }
             when {
@@ -613,6 +619,25 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     }
 
     /** A timestamped line on stderr, so it doesn't mix with the results. */
+    /**
+     * `--try generator:<Name>[:<text>]`: every move a generator offers at the start (only those moving an atom whose name
+     * holds the text), priced: how many are allowed, what forbids the rest, and the best allowed with their terms (why
+     * a generator's moves lose, R147).
+     */
+    private fun tryGenerator(name: String, containing: String?, layout: me.blzr.gda.optimize.Layout) {
+        val generator = me.blzr.gda.optimize.GreedyOptimizer.GENERATORS.firstOrNull { it.javaClass.simpleName == name }
+            ?: return progress("try generator:$name: no such generator; one of ${me.blzr.gda.optimize.GreedyOptimizer.GENERATORS.joinToString { it.javaClass.simpleName }}")
+        val (allowed, forbidden) = generator.candidates(layout).filter { move -> containing == null || move.nodes.any { containing in it } }
+            .partition(layout::allows)
+        val reasons = forbidden.groupingBy { (layout.violation(it) ?: "a constraint").substringBefore(" (").substringBefore(":") }.eachCount()
+        progress("try generator:$name: ${allowed.size} allowed, ${forbidden.size} forbidden (${reasons.entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value}" }})")
+        for ((move, delta) in allowed.map { it to layout.delta(it) }.sortedBy { it.second }.take(10)) {
+            val terms = layout.breakdownDelta(move).filter { (term, value) -> ' ' !in term && kotlin.math.abs(value) >= 0.05 }
+                .entries.sortedBy { it.value }.joinToString { "${it.key} ${if (it.value > 0) "+" else ""}${format(it.value)}" }
+            progress("  delta ${format(delta)}: ${move.nodes.size} atoms (${move.nodes.sorted().take(4).joinToString { it.substringAfterLast('.') }}${if (move.nodes.size > 4) ", …" else ""}) → ${move.target} ($terms)")
+        }
+    }
+
     private fun progress(message: String) = echo("[${LocalTime.now().truncatedTo(ChronoUnit.SECONDS)}] $message", err = true)
 
     private fun describe(move: ScoredMove, depth: Depth): String {

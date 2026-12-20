@@ -75,7 +75,9 @@ a guess the runs confirmed, not a measured optimum.
   `splitClasses = true` with `cost.classSplitWeight` 20 and `cost.splitScopeWeight` 2 lets part of a file move
   (D158, D159, D161).
 - **Asking why not:** `--try '0|<file or part>|=<module>'` prints a move's delta and terms at the start (D163), for an
-  assessment's "the right change is this one".
+  assessment's "the right change is this one". `--try 'generator:<Name>[:<text>]'` prices every move one generator
+  (`FeatureMoves`, `EffectMoves`…) offers at the start, those moving a class whose name holds the text: how many are
+  allowed, what forbids the rest, the best ten with their terms (why a generator's moves never win).
 - **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
   references (D157).
 
@@ -115,7 +117,7 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | — | — | The report's *More of the catalogue* section (F6) needs no key: data clumps, message chains, duplicated methods and abstractions with one implementation (D117); `apiModules` (or the `-api` suffix) keeps API modules' contracts out of the last. |
 | — | — | The report's *External libraries per application* section needs no key (D120): each deployable's runtime jars in extracted MB, those its code doesn't need, proposals (move a library's users out of a shared module; check a library no class refers to), and slimming candidates; `--metrics` adds `appLibraryMB` and `appUnneededLibraryMB`. Entry points come from the `entry.*` keys. |
 | — | — | The report's *Configuration keys* section needs no key (D126): settings defined and never read in the code's own namespaces, and keys read with no default nor definition. Groovy isn't scanned. |
-| — | — | The report's *Effects on tables* section needs no key (ED1, D176): per table, the modules writing it and those only reading it, by method name (`save`, `update`, `delete`… write; `find`, `get`, `count`… read) or a `@Query`'s SQL verb, its home (the entity's module) and the score crossing reads + 2 × crossing writes. |
+| — | — | The report's *Effects on tables* section needs no key (ED1, D176): per table, the modules writing it and those only reading it, by method name (`save`, `update`, `delete`… write; `find`, `get`, `count`… read) or a `@Query`'s SQL verb, its home (the entity's module) and the score crossing reads + 2 × crossing writes. The target's own modules only: another repository runs its own database, whatever its tables are called (D179). |
 | — | — | The report's *Methods to move* section needs no key (D125): methods one other class calls, envious of it or far from it. |
 | — | — | The report's *Constants* section needs no key (D124): duplicates, one name with several values, one value under several names. |
 | — | — | The report's *Thin module dependencies* section needs no key (D123): declared dependencies held by one or two members of one class. |

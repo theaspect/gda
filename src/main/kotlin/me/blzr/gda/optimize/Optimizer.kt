@@ -36,7 +36,7 @@ fun interface Optimizer {
  * mutates and restores its layout); the chosen move is the same as a single thread would choose, ties included (Q40).
  */
 class GreedyOptimizer(
-    private val generators: List<MoveGenerator> = listOf(AtomMoves, GroupMoves, ClusterMoves, PackageMoves, ConsumerMoves, EffectMoves),
+    private val generators: List<MoveGenerator> = GENERATORS,
     private val maxMoves: Int = 10_000,
     /** Receives a line after each move, and every [progressEvery] while a step scans its candidates. */
     private val progress: (String) -> Unit = {},
@@ -51,6 +51,11 @@ class GreedyOptimizer(
     /** The least a move must gain to be made (D156): a break-even move is no recommendation. */
     private val minGain: Double = 0.0,
 ) : Optimizer {
+    companion object {
+        /** The move generators a search uses, in order. */
+        val GENERATORS: List<MoveGenerator> = listOf(AtomMoves, GroupMoves, ClusterMoves, PackageMoves, ConsumerMoves, EffectMoves, FeatureMoves)
+    }
+
     override fun optimize(problem: Problem, cost: CostFunction): Result {
         val start = TimeSource.Monotonic.markNow()
         val layout = Layout(problem, cost)

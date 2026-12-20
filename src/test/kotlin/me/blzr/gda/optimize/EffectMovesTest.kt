@@ -55,4 +55,34 @@ class EffectMovesTest {
         val pinned = knot.copy(constraints = knot.constraints + Constraint.Pinned(setOf("V")))
         assertTrue(EffectMoves.candidates(Layout(pinned, StructureCost())).none { "V" in it.nodes }, "a pinned class holds its closure")
     }
+    @Test
+    fun `takes along the classes writing only the cluster's tables, with what they use in their module (ED1l)`() {
+        val candidates = EffectMoves.candidates(Layout(problem, StructureCost())).toSet()
+
+        val newModule = Target.New(Target.Existing(ROOT))
+        // S writes both tables: with the two, not with either alone.
+        assertTrue(Relocate(setOf("O", "OR", "L", "LR", "S"), 0, newModule) in candidates)
+        assertTrue(candidates.none { "S" in it.nodes && it.nodes.containsAll(setOf("O", "OR")) && "L" !in it.nodes })
+    }
+
+    @Test
+    fun `lets a module's weakly coupled cluster leave above it with its users there, its shared classes staying (ED1k)`() {
+        // In :domain, core.Id is used from three other packages: the shared core. f.A and f.B form a cluster d.D uses.
+        val domain = problem(levels = listOf("class", "module", "project")) {
+            group("domain") { atoms("core.Id", "a.X", "b.Y", "c.Z", "f.A", "f.B", "d.D") }
+            group("app") { atoms("FR", "S") }
+        }.let { p ->
+            // Atoms named with packages: the DSL's `edge` reads a dot as a member.
+            val uses = listOf("a.X", "b.Y", "c.Z", "f.A").map { it to "core.Id" } + listOf("f.B" to "f.A", "d.D" to "f.B", "FR" to "f.A")
+            p.copy(edges = uses.map { (from, to) -> Edge(Member(from, ""), Member(to, ""), 1) })
+        }.copy(resourceEffects = ResourceEffects(1, mapOf("t" to "f.A"), mapOf("S" to mapOf("t" to true)), mapOf("t" to setOf("FR"))))
+
+        val candidates = FeatureMoves.candidates(Layout(domain, StructureCost())).toSet()
+
+        val newModule = Target.New(Target.Existing(ROOT))
+        assertTrue(Relocate(setOf("f.A", "f.B", "d.D"), 0, newModule) in candidates, "up: with its users in its module")
+        assertTrue(Relocate(setOf("f.A", "f.B", "d.D", "FR"), 0, newModule) in candidates, "with its table's repository")
+        assertTrue(Relocate(setOf("f.A", "f.B", "d.D", "FR", "S"), 0, newModule) in candidates, "and the writer of only that table")
+        assertTrue(candidates.none { "core.Id" in it.nodes }, "the shared class stays")
+    }
 }

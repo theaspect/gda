@@ -178,8 +178,9 @@ object EffectMoves : MoveGenerator {
     override fun candidates(layout: Layout): List<Relocate> {
         val effects = layout.problem.resourceEffects ?: return emptyList()
         if (effects.level != 1) return emptyList()
+        val atoms = layout.atoms.toSet()
         val cores = effects.entity.mapNotNull { (table, entity) ->
-            val core = (setOf(entity) + effects.repositories[table].orEmpty()).filter { it in layout.atoms && layout.isMovable(it, 0) }.toSet()
+            val core = (setOf(entity) + effects.repositories[table].orEmpty()).filter { it in atoms && layout.isMovable(it, 0) }.toSet()
             if (entity !in core) null else table to core
         }.toMap()
         val writers = effects.effects.flatMap { (atom, tables) -> tables.filterValues { it }.keys.map { it to atom } }
@@ -190,40 +191,133 @@ object EffectMoves : MoveGenerator {
         // A class leaves its module without a cycle only with a closure there (R144: an entity alone left its value types
         // behind, which refer to it): down, everything of its module it uses, so the module may go on using it from below;
         // up, everything of its module using it, so nothing left refers to it, the repositories above it with it.
-        val out = HashMap<String, MutableSet<String>>()
-        val inn = HashMap<String, MutableSet<String>>()
+        val closures = Closures(layout)
+        val closed = cores.flatMap { (table, core) ->
+            val entity = effects.entity.getValue(table)
+            listOfNotNull(closures.down(setOf(entity)), closures.up(setOf(entity))?.plus(core))
+                .filter { it.size > 1 }.map { it to listOf(table) }
+        }
+        val clusters = cores.map { (table, core) -> core to listOf(table) } + joined + closed
+        val parent = { cluster: Set<String> -> layout.parentOfGroup(layout.parentOf(cluster.first(), 0))?.takeIf(layout::isOpen) }
+        return clusters.flatMap { (cluster, tables) ->
+            val homes = cluster.map { layout.parentOf(it, 0) }.toSet()
+            val writing = tables.flatMap { writers[it].orEmpty() }.filter { it in atoms }.map { layout.parentOf(it, 0) }.toSet()
+            // A writer's module, unless the whole cluster is there already.
+            val existing = writing.filter { !(homes.size == 1 && it in homes) && layout.isOpen(it) }.map { Target.Existing(it) }
+            val new = parent(cluster)?.let { Target.New(Target.Existing(it)) }
+            // One atom alone is an atom move already, except into a new module.
+            val moves = (existing.takeIf { cluster.size > 1 }.orEmpty() + listOfNotNull(new)).map { Relocate(cluster, 0, it) }
+            val withWriters = closures.writers(effects, tables.toSet(), cluster)
+            moves + listOfNotNull(new?.takeIf { withWriters != cluster }?.let { Relocate(withWriters, 0, it) })
+        }.distinct()
+    }
+}
+
+/**
+ * ED1k: the weakly coupled clusters of a module, each leaving it into a new module above it, the module itself staying
+ * as their core. The owner (2026-12-20, Q120): the domain module may stay, slimmed of its weakly coupled clusters. A
+ * class reached from [SHARED_AREAS] packages of its module or more besides its own is the module's shared core and
+ * stays (an id generator, an enum dictionary); the rest falls into clusters: the connected components left without the
+ * shared classes, and each package's own classes. A cluster leaves with everything of its module using it (its up
+ * closure), so nothing left refers to it: the new module sits above the module, a cycle impossible. With the tables
+ * whose entities it takes, it takes their repositories, and then the classes writing only those tables (ED1l).
+ */
+object FeatureMoves : MoveGenerator {
+    /** Packages besides its own reaching a class, from which on it is its module's core (a guess: three feature areas). */
+    const val SHARED_AREAS = 3
+
+    override fun candidates(layout: Layout): List<Relocate> {
+        val closures = Closures(layout)
+        val effects = layout.problem.resourceEffects?.takeIf { it.level == 1 }
+        val atoms = layout.atoms.toSet()
+        val byGroup = layout.atoms.groupBy { layout.parentOf(it, 0) }
+        return byGroup.filterKeys(layout::isOpen).flatMap { (group, members) ->
+            val parent = layout.parentOfGroup(group)?.takeIf(layout::isOpen) ?: return@flatMap emptyList()
+            val inside = members.toSet()
+            val shared = inside.filter { atom ->
+                closures.users(atom).filter { it in inside }.map(::packageOf).toSet().minus(packageOf(atom)).size >= SHARED_AREAS
+            }.toSet()
+            val rest = inside - shared
+            val seeds = components(closures, rest) + rest.groupBy(::packageOf).values.map { it.toSet() }
+            val target = Target.New(Target.Existing(parent))
+            seeds.distinct().mapNotNull { closures.up(it) }.filter { it.size > 1 && it.none { a -> a in shared } }.distinct().flatMap { feature ->
+                val tables = effects?.entity.orEmpty().filterValues { it in feature }.keys
+                val repositories = tables.flatMap { effects!!.repositories[it].orEmpty() }
+                    .filter { it in atoms && it !in feature && layout.isMovable(it, 0) }.toSet()
+                val withWriters = if (effects == null) feature + repositories else closures.writers(effects, tables, feature + repositories)
+                listOf(feature, feature + repositories, withWriters).distinct().map { Relocate(it, 0, target) }
+            }
+        }.distinct()
+    }
+
+    /** A class's package, its atom's name before the last dot (a copy's `@module` suffix dropped). */
+    private fun packageOf(atom: String) = atom.substringBefore('@').substringBeforeLast('.', "")
+
+    private fun components(closures: Closures, atoms: Set<String>): List<Set<String>> {
+        val seen = HashSet<String>()
+        return atoms.mapNotNull { start ->
+            if (!seen.add(start)) return@mapNotNull null
+            val component = mutableSetOf(start)
+            val queue = ArrayDeque(listOf(start))
+            while (queue.isNotEmpty()) {
+                val atom = queue.removeFirst()
+                for (n in closures.uses(atom) + closures.users(atom)) if (n in atoms && seen.add(n)) {
+                    component += n
+                    queue += n
+                }
+            }
+            component
+        }
+    }
+}
+
+/** The atoms' uses and users, and closures along them inside an atom's level-1 group (ED1d, ED1k, ED1l). */
+private class Closures(private val layout: Layout) {
+    private val out = HashMap<String, MutableSet<String>>()
+    private val inn = HashMap<String, MutableSet<String>>()
+    private val atoms = layout.atoms.toSet()
+    private val sizes = layout.atoms.groupingBy { layout.parentOf(it, 0) }.eachCount()
+
+    init {
         for (edge in layout.edges) {
             out.getOrPut(edge.from.atom) { HashSet() } += edge.to.atom
             inn.getOrPut(edge.to.atom) { HashSet() } += edge.from.atom
         }
-        fun closure(start: Set<String>, next: Map<String, Set<String>>): Set<String>? {
-            val home = layout.parentOf(start.first(), 0)
-            val inside = layout.atoms.count { layout.parentOf(it, 0) == home }
-            val seen = start.toMutableSet()
-            val queue = ArrayDeque(start)
-            while (queue.isNotEmpty()) for (n in next[queue.removeFirst()].orEmpty()) {
-                if (n in seen || layout.parentOf(n, 0) != home) continue
-                seen += n
-                queue += n
-            }
-            // Half its module or more is the module itself; a pinned class holds the closure.
-            return seen.takeIf { (it - start).isNotEmpty() && it.size * 2 <= inside && it.all { a -> layout.isMovable(a, 0) } }
+    }
+
+    fun uses(atom: String): Set<String> = out[atom].orEmpty()
+    fun users(atom: String): Set<String> = inn[atom].orEmpty()
+
+    /** [start] with everything of its group it uses: the group may go on using it from below. */
+    fun down(start: Set<String>) = closure(start, out)
+
+    /** [start] with everything of its group using it: nothing left there refers to it. */
+    fun up(start: Set<String>) = closure(start, inn)
+
+    /**
+     * ED1l: [cluster] with the classes writing only [tables] (of all they write), each with what it uses in its module:
+     * the article's operations touching only the resource go with it. A writer whose closure can't move stays.
+     */
+    fun writers(effects: ResourceEffects, tables: Set<String>, cluster: Set<String>): Set<String> {
+        if (tables.isEmpty()) return cluster
+        val only = effects.effects.filter { (atom, touched) ->
+            val written = touched.filterValues { it }.keys
+            atom !in cluster && written.isNotEmpty() && tables.containsAll(written)
+        }.keys.filter { it in atoms }
+        return cluster + only.mapNotNull { down(setOf(it)) }.flatten()
+    }
+
+    /** Null when the closure is half its group or more (the group itself), or holds a class that can't move. */
+    private fun closure(start: Set<String>, next: Map<String, Set<String>>): Set<String>? {
+        val home = layout.parentOf(start.first(), 0)
+        val seen = start.toMutableSet()
+        val queue = ArrayDeque(start)
+        while (queue.isNotEmpty()) for (n in next[queue.removeFirst()].orEmpty()) {
+            if (n in seen || layout.parentOf(n, 0) != home) continue
+            seen += n
+            queue += n
         }
-        val closures = cores.flatMap { (table, core) ->
-            val entity = effects.entity.getValue(table)
-            listOfNotNull(closure(setOf(entity), out), closure(setOf(entity), inn)?.plus(core)).map { it to listOf(table) }
-        }
-        val clusters = cores.map { (table, core) -> core to listOf(table) } + joined + closures
-        return clusters.flatMap { (atoms, tables) ->
-            val homes = atoms.map { layout.parentOf(it, 0) }.toSet()
-            val writing = tables.flatMap { writers[it].orEmpty() }.filter { it in layout.atoms }.map { layout.parentOf(it, 0) }.toSet()
-            // A writer's module, unless the whole cluster is there already.
-            val existing = writing.filter { !(homes.size == 1 && it in homes) && layout.isOpen(it) }.map { Target.Existing(it) }
-            val parent = layout.parentOfGroup(layout.parentOf(atoms.first(), 0))
-            val new = if (parent != null && layout.isOpen(parent)) listOf(Target.New(Target.Existing(parent))) else emptyList()
-            // One atom alone is an atom move already, except into a new module.
-            (existing.takeIf { atoms.size > 1 }.orEmpty() + new).map { Relocate(atoms, 0, it) }
-        }.distinct()
+        return seen.takeIf { it.size * 2 <= sizes.getValue(home) && it.all { a -> layout.isMovable(a, 0) } }
     }
 }
 

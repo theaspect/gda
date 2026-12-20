@@ -23,6 +23,36 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R146–R150: a table is a database's; feature moves; the reassessment (2026-12-20)
+
+**Setup.** On R145's configuration of the Gradle target. R146: effects from the target's own modules only (D179; the
+owner: the sibling service runs its own database, its job table a drifted copy). R147: the feature moves (ED1k as the
+owner recast it, Q120: the domain module stays the core, its weakly coupled clusters leave above it) and the writers
+of only a cluster's tables moving with it (ED1l), D180. R148: the start alone with the rebuild cost on (weight 1), to
+see what slimming the domain module saves in rerun test suites. `--try generator:<Name>` (new) prices every move a
+generator offers at the start. R149, R150: the other two targets rerun on this gda.
+
+**Facts.**
+
+- R146: the job table's writers lost the sibling's two modules (five classes); the start cost fell by 3 350. A
+  hand-picked up closure of the job entity closed a cycle: it missed users in the module the generator's closure finds.
+- R147: the same 40 moves as R145, end cost 3 350 lower (278 706.7). At the start the feature moves offer 173 allowed
+  moves (12 forbidden, cycles through the sibling or a new module), the effect moves 121 (179 forbidden). The best
+  feature move costs +455; the job area's +1 022 to +3 016. A new module costs 500 and each module dependency 100
+  (4 to 13 of them); the modularity gain is tens. The job entity itself is shared (reached from three packages of its
+  module or more), so it stays.
+- R148: the rebuild term is 67 132 at weight 1; each job-area feature move saves 30 to 81 of it. The job classes'
+  users are three service modules every application depends on: a change there reruns nearly the same suites wherever
+  the class sits.
+- R149 (the Python target): the same 3 moves, all Agree from the triage. R150 (gda): no move.
+
+**Conclusions.** In the target's present graph a job module gains nothing the build terms measure: every application
+uses the jobs, so neither dragged classes nor rerun suites drop, and the split pays a module and its dependencies.
+What the owner wants from it is elsewhere: one implementation shared with the sibling service in place of its
+drifted copy (Q121), which the model prices as a consumer (D068) once the shared part is named, and ownership (the team
+term moves by -80 per job group). Unchecked assumption: the three packages that make a class shared. Agreement: no
+new moves to assess.
+
 ## R139–R145: effects on tables on the Gradle target; the reassessment of all three (2026-12-20)
 
 **Setup.** ED1a–d (D176–D178) on the Gradle target's main, a local clone (the build runs there, not in the owner's
