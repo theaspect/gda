@@ -36,7 +36,7 @@ fun interface Optimizer {
  * mutates and restores its layout); the chosen move is the same as a single thread would choose, ties included (Q40).
  */
 class GreedyOptimizer(
-    private val generators: List<MoveGenerator> = listOf(AtomMoves, GroupMoves, ClusterMoves, PackageMoves, ConsumerMoves),
+    private val generators: List<MoveGenerator> = listOf(AtomMoves, GroupMoves, ClusterMoves, PackageMoves, ConsumerMoves, EffectMoves),
     private val maxMoves: Int = 10_000,
     /** Receives a line after each move, and every [progressEvery] while a step scans its candidates. */
     private val progress: (String) -> Unit = {},

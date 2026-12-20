@@ -205,7 +205,13 @@ data class Layers(val level: Int, val groupLayer: Map<String, Int>)
  * `effectWriteWeight` per crossing write (the article: reads + 2 × writes). A table whose entity isn't an atom has no
  * home and costs nothing.
  */
-data class ResourceEffects(val level: Int, val entity: Map<String, String>, val effects: Map<String, Map<String, Boolean>>)
+data class ResourceEffects(
+    val level: Int,
+    val entity: Map<String, String>,
+    val effects: Map<String, Map<String, Boolean>>,
+    /** Each table's repository atoms: with the entity, what a move of the table takes (ED1d). */
+    val repositories: Map<String, Set<String>> = emptyMap(),
+)
 
 data class ForbiddenImports(val level: Int, val groupForbids: Map<String, Set<String>>, val atomUses: Map<String, Set<String>>) {
     fun misplaced(atom: String, group: String): Boolean {

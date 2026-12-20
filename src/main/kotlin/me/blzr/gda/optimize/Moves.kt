@@ -169,6 +169,39 @@ object ConsumerMoves : MoveGenerator {
 }
 
 /**
+ * ED1d (D178): a table's entity with its repositories, as one move, into a new module beside the entity's or into each
+ * module writing the table; and the tables written by exactly the same classes, joined. A resource moves with its
+ * access in one step, where atom moves take one class at a time, each paying the effects of the rest. Only where the
+ * level-1 groups are the effects' unit (module depth, or a one-module build's packages).
+ */
+object EffectMoves : MoveGenerator {
+    override fun candidates(layout: Layout): List<Relocate> {
+        val effects = layout.problem.resourceEffects ?: return emptyList()
+        if (effects.level != 1) return emptyList()
+        val cores = effects.entity.mapNotNull { (table, entity) ->
+            val core = (setOf(entity) + effects.repositories[table].orEmpty()).filter { it in layout.atoms && layout.isMovable(it, 0) }.toSet()
+            if (entity !in core) null else table to core
+        }.toMap()
+        val writers = effects.effects.flatMap { (atom, tables) -> tables.filterValues { it }.keys.map { it to atom } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+        // Tables written by exactly the same classes: one resource in two tables.
+        val joined = cores.keys.filter { !writers[it].isNullOrEmpty() }.groupBy { writers.getValue(it) }.values
+            .filter { it.size > 1 }.map { tables -> tables.flatMap { cores.getValue(it) }.toSet() to tables }
+        val clusters = cores.map { (table, core) -> core to listOf(table) } + joined
+        return clusters.flatMap { (atoms, tables) ->
+            val homes = atoms.map { layout.parentOf(it, 0) }.toSet()
+            val writing = tables.flatMap { writers[it].orEmpty() }.filter { it in layout.atoms }.map { layout.parentOf(it, 0) }.toSet()
+            // A writer's module, unless the whole cluster is there already.
+            val existing = writing.filter { !(homes.size == 1 && it in homes) && layout.isOpen(it) }.map { Target.Existing(it) }
+            val parent = layout.parentOfGroup(layout.parentOf(atoms.first(), 0))
+            val new = if (parent != null && layout.isOpen(parent)) listOf(Target.New(Target.Existing(parent))) else emptyList()
+            // One atom alone is an atom move already, except into a new module.
+            (existing.takeIf { atoms.size > 1 }.orEmpty() + new).map { Relocate(atoms, 0, it) }
+        }.distinct()
+    }
+}
+
+/**
  * The connected components of each level-1 group's inside edges, of two atoms or more (D032). Each goes into the
  * groups of its outside users, or a new group next to them; one that isn't the whole group may also split off into a
  * new sibling group.

@@ -180,6 +180,8 @@ object StructureAdapter {
         /** Read and write effects on tables (ED1a) and the tables they name, for the effects term (ED1c). */
         effects: List<Effects.Effect> = emptyList(),
         tables: List<TableOwnership.Table> = emptyList(),
+        /** Repositories by simple name → the table of their entity (ED1d). */
+        repositoryTables: Map<String, String> = emptyMap(),
         /**
          * Split classes whose extracted parts a pin doesn't hold (PY16c): a pin keeps the file, its name and the rest; a
          * part split off by its users or an import is a new file. R119: a settings page, pinned where the architecture puts it, holds
@@ -642,7 +644,7 @@ object StructureAdapter {
             layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
                 ?: packageLayers(layers, groups.filter { it.level == 1 && depth == Depth.PACKAGE }.map { it.id }),
             unitLevel = unitLevel,
-            resourceEffects = resourceEffects(effects, tables, bytecode, unitLevel ?: moduleLevel) { cls, project -> resolve(cls, project)?.takeIf { it in atoms } },
+            resourceEffects = resourceEffects(effects, tables, repositoryTables, bytecode, unitLevel ?: moduleLevel) { cls, project -> resolve(cls, project)?.takeIf { it in atoms } },
             forbiddenImports = if (forbid.isEmpty()) null else forbiddenImports(forbid, groups, depth, bytecode.flatMap { (project, read) ->
                 read.references.mapNotNull { r -> resolve(r.fromClass, project)?.takeIf { it in atoms }?.let { it to r.toClass } }
             }),
@@ -683,8 +685,8 @@ object StructureAdapter {
      * atom's effects (a write wins over a read). Null when no effect names a table with an entity atom.
      */
     private fun resourceEffects(
-        effects: List<Effects.Effect>, tables: List<TableOwnership.Table>, bytecode: Map<String, Bytecode>, level: Int,
-        atomOf: (String, String) -> String?,
+        effects: List<Effects.Effect>, tables: List<TableOwnership.Table>, repositoryTables: Map<String, String>,
+        bytecode: Map<String, Bytecode>, level: Int, atomOf: (String, String) -> String?,
     ): me.blzr.gda.optimize.ResourceEffects? {
         if (effects.isEmpty()) return null
         val entity = tables.mapNotNull { t ->
@@ -698,7 +700,12 @@ object StructureAdapter {
             val atom = atomOf(e.cls, e.module) ?: continue
             byAtom.getOrPut(atom) { HashMap() }.merge(e.table, e.write, Boolean::or)
         }
-        return if (byAtom.isEmpty()) null else me.blzr.gda.optimize.ResourceEffects(level, entity, byAtom)
+        val repositories = HashMap<String, MutableSet<String>>()
+        for ((project, read) in bytecode) for (cls in read.classes) {
+            val table = repositoryTables[cls.substringAfterLast('.')]?.takeIf { it in entity } ?: continue
+            atomOf(cls, project)?.let { repositories.getOrPut(table) { HashSet() } += it }
+        }
+        return if (byAtom.isEmpty()) null else me.blzr.gda.optimize.ResourceEffects(level, entity, byAtom, repositories)
     }
 
     /** The modules holding an atom (a consumer's placeholder module holds none). */
