@@ -63,4 +63,34 @@ class MetricsTest {
 
         assertEquals(true, "| moduleArcs | 5 | 4 | -1 | module dependencies the class references imply |" in table)
     }
+
+    @Test
+    fun `counts packages, their dependencies and cycles, upward references and forbidden imports (SB6)`() {
+        // One module, p1 ⇄ p2 (A ⇄ C), p3 → p1 (D → A); layers p1 < p2, p3. Up: A → C (weight 2). p2 forbids x, which C uses.
+        val packages = problem {
+            group("m1") {
+                group("p1") { atoms("A", "B") }
+                group("p2") { atoms("C") }
+                group("p3") { atoms("D") }
+            }
+            edge("A", "C", weight = 2)
+            edge("C", "A")
+            edge("D", "A")
+        }.copy(
+            layers = Layers(1, mapOf("p1" to 0, "p2" to 1, "p3" to 1)),
+            forbiddenImports = ForbiddenImports(1, mapOf("p2" to setOf("x")), mapOf("C" to setOf("x"))),
+        )
+
+        val metrics = Metrics.compute(Layout(packages, StructureCost()), moduleLevel = 2)
+
+        assertEquals(1.0, metrics["modules"])
+        assertEquals(0.0, metrics["moduleArcs"])
+        assertEquals(3.0, metrics["packages"])
+        assertEquals(3.0, metrics["packageArcs"])
+        assertEquals(2.0, metrics["packageCycleArcs"])
+        assertEquals(2.0, metrics["upwardReferences"])
+        assertEquals(1.0, metrics["forbiddenImports"])
+        // At module depth no package is read.
+        assertEquals(null, Metrics.compute(Layout(problem, StructureCost()), moduleLevel = 1)["packages"])
+    }
 }

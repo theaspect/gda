@@ -228,6 +228,15 @@ internal object Git {
         SOURCE_ROOT.find(path)?.groupValues?.get(1) ?: PYTHON_SOURCE_ROOT.find(path)?.groupValues?.get(1)
             ?: path.takeIf { it.endsWith(".py") && it.substringBefore('/') in pythonPackages }
 
+    /** Whether [dir] is inside a git work tree: a copy without `.git` has no history to read (SB7). */
+    fun isRepository(dir: File): Boolean = try {
+        val process = ProcessBuilder("git", "rev-parse", "--is-inside-work-tree").directory(dir).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        process.waitFor(1, TimeUnit.MINUTES) && process.exitValue() == 0 && output.trim() == "true"
+    } catch (_: Exception) {
+        false
+    }
+
     /**
      * The sources' fingerprint at [dir] (D139): its commit, the files changed or untracked, and the uncommitted diff,
      * hashed. Empty outside a git repository (a cache is then reused as before).

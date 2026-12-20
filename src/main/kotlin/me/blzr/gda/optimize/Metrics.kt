@@ -12,6 +12,10 @@ object Metrics {
         "modules" to "modules holding classes",
         "moduleArcs" to "module dependencies the class references imply",
         "maxDepth" to "the longest chain of module dependencies",
+        "packages" to "packages holding classes (package depth)",
+        "packageArcs" to "package dependencies the class references imply",
+        "packageCycleArcs" to "package dependencies on a cycle",
+        "upwardReferences" to "references going up the layer order (`layers`; a group in no layer counts as the top)",
         "adoptedPackages" to "packages a module holds outside its own package (Q23)",
         "adoptedClasses" to "classes in those packages",
         "repositoryArcs" to "module dependencies from one repository into another (D087)",
@@ -23,6 +27,7 @@ object Metrics {
         "vendorMisplaced" to "classes outside their vendor's modules",
         "vendorCrossings" to "references crossing a vendor bound",
         "contractsMisplaced" to "non-contracts in api modules, contracts outside them",
+        "forbiddenImports" to "files in a module or package forbidding one of their imports (M10)",
         "teamForeignShare" to "% of commits to a module by a team other than its main one",
         "coChangeSplitShare" to "% of class pairs' joint commits that span two modules (hidden coupling)",
         "subtreeTiesSplit" to "classes referring to a class of their own package or one above it in another module (Q67)",
@@ -46,6 +51,22 @@ object Metrics {
         result["modules"] = sizes.size.toDouble()
         result["moduleArcs"] = arcs.size.toDouble()
         result["maxDepth"] = maxDepth(next).toDouble()
+        // The packages under the modules, when read (SB6, R135: a one-module build's every module count was 0 before and
+        // after a refactoring that removed a package cycle and four upward references).
+        if (moduleLevel > 1) {
+            val packageOf = problem.atoms.keys.associateWith { layout.ancestorOf(it, 1) }
+            val packageArcs = problem.edges.map { packageOf.getValue(it.from.atom) to packageOf.getValue(it.to.atom) }.filter { it.first != it.second }.toSet()
+            val componentOf = HashMap<String, Int>()
+            PackageCycles.components(packageArcs.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() })
+                .forEachIndexed { i, members -> members.forEach { componentOf[it] = i } }
+            result["packages"] = packageOf.values.toSet().size.toDouble()
+            result["packageArcs"] = packageArcs.size.toDouble()
+            result["packageCycleArcs"] = packageArcs.count { (from, to) -> componentOf.getValue(from) == componentOf.getValue(to) }.toDouble()
+        }
+        problem.layers?.let { layers ->
+            fun layerOf(atom: String) = layers.groupLayer[layout.ancestorOf(atom, layers.level)] ?: Int.MAX_VALUE
+            result["upwardReferences"] = problem.edges.filter { layerOf(it.to.atom) > layerOf(it.from.atom) }.sumOf { it.weight.toLong() }.toDouble()
+        }
         // Generated (frozen) modules keep their generator's packages.
         val frozen = problem.constraints.filterIsInstance<Constraint.Frozen>().flatMap { it.groups }.toSet()
         // The target's own modules: another repository's packages are its own business.
@@ -113,7 +134,11 @@ object Metrics {
         }
 
         problem.contracts?.let { contracts ->
-            result["contractsMisplaced"] = moduleOf.count { (atom, module) -> contracts.misplaced(atom, module) }.toDouble()
+            // At the contracts' own level: packages of contracts (D175) as well as API modules.
+            result["contractsMisplaced"] = problem.atoms.keys.count { contracts.misplaced(it, layout.ancestorOf(it, contracts.level)) }.toDouble()
+        }
+        problem.forbiddenImports?.let { forbidden ->
+            result["forbiddenImports"] = problem.atoms.keys.count { forbidden.misplaced(it, layout.ancestorOf(it, forbidden.level)) }.toDouble()
         }
 
         problem.teams?.let { teams ->

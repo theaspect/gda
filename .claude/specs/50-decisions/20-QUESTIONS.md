@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) Push, then SB6 and SB7 | "push and work sb6 and 7" | Pushed f105a72..62e0a02; package metrics (SB6) and no history outside git (SB7), R138 |
 | — | (2026-12-20) Make the agreed moves in gda, then M10 | "walk over agreed and then m10" | The report package, the cycle finder to the cost model (R135: −307.3, upward and cycle to 0); SB6, SB7 queued; M10 built (D175): R137 no move left |
 | — | (2026-12-20) Fix the self-run's report bugs, then package-level knowledge | "ok go on" | SB1–SB4 fixed (R130); M12 built (D173), a file into a new package (D174), SB5; R131–R134: 0/3/17 → 3/0/4 |
 | — | (2026-12-20) Assess gda with gda | "you know what, let's assess gda itself" | R128–R129 on a snapshot clone, package depth; assessed 0/3/17; plan M12–M14, SB1–SB4; disagreements 54–58 |

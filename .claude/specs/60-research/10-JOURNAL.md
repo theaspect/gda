@@ -23,6 +23,20 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R138: package metrics and a project outside git (2026-12-20)
+
+**Setup.** R135's two configurations again with `--metrics` after SB6 (package counts when packages are read:
+packages, package dependencies, those on a cycle; upward references under `layers`; files breaking a `forbid` rule;
+misplaced contracts at their own level) and SB7 (no history read outside a git work tree). Then the refactored tree
+copied without `.git`, the case that aborted in R135.
+
+**Facts.** Before → after the agreed refactoring: packages 10 → 11, package dependencies 19 → 21, on a cycle 2 → 0,
+upward references 4 → 0; the module counts unchanged (1 module, 0 dependencies). The copy without `.git` runs through,
+the log saying no history was read.
+
+**Conclusions.** A one-module build's refactoring is measurable by plain counts now; the start cost terms (R135)
+and the metrics agree. The two package dependencies added are the new report package's own.
+
 ## R136–R137: roles as configuration on gda (2026-12-20)
 
 **Setup.** gda after the agreed moves (a snapshot at cdd5f8f), R134's configuration with the report package layered

@@ -190,10 +190,13 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 | Metric | Counts |
 | --- | --- |
 | `modules`, `moduleArcs`, `maxDepth` | modules, their dependencies, and the longest chain |
+| `packages`, `packageArcs`, `packageCycleArcs` | at package depth: packages, their dependencies, those on a cycle |
+| `upwardReferences` | references going up the `layers` order |
 | `suitesPerChange` | test suites an average change reruns, by the change history |
 | `appDragged`, `appForeignEntries`, `appArcs` | classes and entry points applications drag in; dependencies on applications |
 | `vendorMisplaced`, `vendorCrossings` | classes outside their vendor's modules; references crossing a vendor bound |
-| `contractsMisplaced` | non-contracts in API modules, contracts outside them |
+| `contractsMisplaced` | non-contracts in API modules (or packages), contracts outside them |
+| `forbiddenImports` | files in a module or package forbidding one of their imports (`forbid.*`) |
 | `teamForeignShare` | % of commits to a module by a team other than its main one |
 | `coChangeSplitShare` | % of classes' joint commits that span two modules (hidden coupling) |
 | `taskModules` | modules an average task touches |

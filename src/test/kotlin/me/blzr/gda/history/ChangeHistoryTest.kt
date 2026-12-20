@@ -1,7 +1,11 @@
 package me.blzr.gda.history
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 /** Each change metric's parser, on the git output it reads. */
 class ChangeHistoryTest {
@@ -131,5 +135,11 @@ class ChangeHistoryTest {
         val section = Authors.section(byFile) { if (it.startsWith("x/")) ":a" else ":b" }
         assertEquals(true, "| :a | 2 | 1 | 100 % | 1 |" in section)
         assertEquals(true, "| :b | 2 | 2 | 50 % | 2 |" in section)
+    }
+
+    @Test
+    fun `tells a git work tree from a copy without one (SB7)`(@TempDir copy: File) {
+        assertTrue(Git.isRepository(File(".").absoluteFile))
+        assertFalse(Git.isRepository(copy))
     }
 }

@@ -117,13 +117,18 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // The change history is read fresh each run: it is quick, and it moves on with the target.
         // A fixed window's end makes the history, and so the run, the same after new commits (D134).
         me.blzr.gda.history.Git.until = run.historyUntil.takeIf { it.isNotBlank() }?.let(java.time.OffsetDateTime::parse)
-        val history = if (run.historyDays > 0 && (run.cost.rebuildWeight != 0.0 || metrics)) {
-            me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, run.historyDays).also {
-                progress("read ${it.size} changed source files from ${run.historyDays} days of git history (${run.historyMetric})")
+        // A project outside git has no history: the run goes on without it (SB7, R135: a copy without `.git` aborted here).
+        val historyDays = if (run.historyDays > 0 && !me.blzr.gda.history.Git.isRepository(projectDir)) {
+            progress("$projectDir is not a git repository: no history read (change frequency, teams, co-change, commit messages)")
+            0
+        } else run.historyDays
+        val history = if (historyDays > 0 && (run.cost.rebuildWeight != 0.0 || metrics)) {
+            me.blzr.gda.history.ChangeMetrics.named(run.historyMetric).read(projectDir, historyDays).also {
+                progress("read ${it.size} changed source files from $historyDays days of git history (${run.historyMetric})")
             }
         } else emptyMap()
-        val ownership = if (run.teams.isNotEmpty() && (run.cost.teamWeight != 0.0 || metrics) && run.historyDays > 0) {
-            me.blzr.gda.history.TeamOwnership.read(projectDir, run.historyDays, run.teams).also {
+        val ownership = if (run.teams.isNotEmpty() && (run.cost.teamWeight != 0.0 || metrics) && historyDays > 0) {
+            me.blzr.gda.history.TeamOwnership.read(projectDir, historyDays, run.teams).also {
                 progress("read team ownership of ${it.size} source files (${run.teams.keys.joinToString()})")
             }
         } else emptyMap()
@@ -138,13 +143,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val consumers = (run.consumers.keys + copies.keys).associateWith { name ->
             run.consumers[name].orEmpty() + copies[name].orEmpty().filter { it.identical }.flatMap { classesOfSource[it.key].orEmpty() }
         }
-        val coChange = if (run.historyDays > 0 && (run.cost.coChangeWeight != 0.0 || metrics)) {
-            me.blzr.gda.history.CoChange.read(projectDir, run.historyDays, run.coChangeMaxFiles).filterValues { it >= run.coChangeMin }.also {
+        val coChange = if (historyDays > 0 && (run.cost.coChangeWeight != 0.0 || metrics)) {
+            me.blzr.gda.history.CoChange.read(projectDir, historyDays, run.coChangeMaxFiles).filterValues { it >= run.coChangeMin }.also {
                 progress("read ${it.size} pairs of source files changed together at least ${run.coChangeMin} times")
             }
         } else emptyMap()
         // Commit subjects: tasks (D073) and fixes (D074); one quick log, read whenever there is history.
-        val messages = if (run.historyDays > 0) me.blzr.gda.history.CommitMessages.read(projectDir, run.historyDays) else emptyList()
+        val messages = if (historyDays > 0) me.blzr.gda.history.CommitMessages.read(projectDir, historyDays) else emptyList()
         val tasks = if (run.cost.featureScatterWeight != 0.0 || metrics) {
             me.blzr.gda.history.CommitMessages.tasks(messages, Regex(run.taskPattern)).also {
                 progress("read ${it.size} tasks from ${messages.size} commit subjects")
@@ -345,8 +350,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             }
             val withinSection = if (python) "" else me.blzr.gda.structure.Copies.withinSection(me.blzr.gda.structure.Copies.within(projectDir), projectDir)
             val projectOfSource = bytecode.flatMap { (project, read) -> read.sources.values.map { it to project } }.toMap()
-            val knowledge = if (run.historyDays > 0) {
-                me.blzr.gda.history.Authors.section(me.blzr.gda.history.Authors.read(projectDir, run.historyDays), projectOfSource::get)
+            val knowledge = if (historyDays > 0) {
+                me.blzr.gda.history.Authors.section(me.blzr.gda.history.Authors.read(projectDir, historyDays), projectOfSource::get)
             } else ""
             val copySections = copies.map { (name, found) ->
                 me.blzr.gda.structure.Copies.section(name, found, projectOfSource::get, run.consumerModules[name].orEmpty().toSet())
