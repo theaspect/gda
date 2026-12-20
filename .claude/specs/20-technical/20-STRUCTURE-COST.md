@@ -329,9 +329,9 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `subtreeTieWeight` | each class referring to a class of its own package or one above it, the two in different modules (D132) |
   | `featureScatterWeight` | each module a task's commits touch beyond the first; `taskPattern` (D073) |
   | `newModuleWeight` | each module a move creates (D078) |
-  | `cycleWeight` | each module dependency on a cycle, counted from the edges alone (D148, D150) |
+  | `cycleWeight` | each module dependency on a cycle, counted from the edges alone (D148, D150); a one-module build's package dependencies (D173) |
   | `upwardWeight` | each unit of reference weight from a module to one of a higher layer; `layers` (D153) |
-  | `displacedWeight` | each atom outside its start module (D155) |
+  | `displacedWeight` | each atom outside its start module (D155); its start package in a one-module build (D173) |
   | `liftedWeight` | each atom in a higher listed layer than its start's (D160, D168) |
   | `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) |
   | `foreignVendorWeight` | each vendor class in another vendor's module, on top of `misplacedWeight` (D086) |

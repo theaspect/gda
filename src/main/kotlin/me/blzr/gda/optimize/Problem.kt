@@ -259,6 +259,12 @@ data class Problem(
     val splits: ClassSplits? = null,
     val subtreeTies: SubtreeTies? = null,
     val layers: Layers? = null,
+    /**
+     * The level of the unit a pull request moves files between, where the displacement and cycle terms count: null for
+     * the modules (the level under the root). A one-module build read at package depth has nothing to count at the
+     * module level, so its packages are the unit (M12, R129: no term held a package's files together).
+     */
+    val unitLevel: Int? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

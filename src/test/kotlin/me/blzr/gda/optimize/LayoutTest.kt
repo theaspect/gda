@@ -912,6 +912,39 @@ class LayoutTest {
     }
 
     @Test
+    fun `in a one-module build the packages are the unit, where displaced files and cycles count (M12)`() {
+        // One module, three packages: p1 ⇄ p2 (A ⇄ C), p3 → p1 (D → A). With the unit at packages, two of the three
+        // package dependencies are on a cycle, and a file leaving its package is displaced.
+        val problem = problem {
+            group("m1") {
+                group("p1") { atoms("A", "B") }
+                group("p2") { atoms("C") }
+                group("p3") { atoms("D") }
+            }
+            edge("A", "C")
+            edge("C", "A")
+            edge("D", "A")
+            acyclicAt("module", tolerateExisting = true)
+        }.copy(unitLevel = 1)
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            cycleWeight = 10.0, displacedWeight = 7.0))
+
+        assertEquals(20.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(20.0, layout.breakdown().getValue("cycle"))
+        // C joining A: the cycle dissolves (-20), one file displaced (+7).
+        assertEquals(-13.0, layout.delta(Relocate.atom("C", "p1")))
+        // B into p3: displaced, no cycle changes.
+        assertEquals(7.0, layout.delta(Relocate.atom("B", "p3")))
+        layout.apply(Relocate.atom("C", "p1"))
+        assertEquals(7.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // Without the unit, the module level counts: nothing is displaced and the one module has no cycle.
+        assertEquals(0.0, Layout(problem.copy(unitLevel = null), StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0,
+            modularityWeight = 0.0, cycleWeight = 10.0, displacedWeight = 7.0)).total)
+    }
+
+    @Test
     fun `charges each file in a higher listed layer than it started in (D160)`() {
         // m1 is the ground (layer 0), m2 and m3 above it (layer 1), m4 in no layer.
         val problem = problem {

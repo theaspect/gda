@@ -626,16 +626,37 @@ object StructureAdapter {
                 )
             },
             subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
-            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel),
+            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
+                ?: packageLayers(layers, groups.filter { it.level == 1 && depth == Depth.PACKAGE }.map { it.id }),
+            unitLevel = 1.takeIf { depth == Depth.PACKAGE && groups.count { it.level == moduleLevel && it.id in projectsWithAtoms(atoms) } == 1 },
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")
 
+    /** The modules holding an atom (a consumer's placeholder module holds none). */
+    private fun projectsWithAtoms(atoms: Map<String, String>): Set<String> = atoms.values.mapTo(HashSet()) { it.substringBefore('/') }
+
+    /**
+     * The layer order over packages (M12): at package depth, `layers` naming packages (`a.b.cli < a.b.core`, no colon)
+     * orders the packages of that name in every module. A package listed but absent is an error.
+     */
+    private fun packageLayers(layers: List<List<String>>, packageGroups: List<String>): me.blzr.gda.optimize.Layers? {
+        if (layers.isEmpty() || layers.flatten().any { it.startsWith(":") }) return null
+        val byName = packageGroups.groupBy { it.substringAfter('/') }
+        val unknown = layers.flatten().filter { it !in byName }
+        require(unknown.isEmpty()) { "Layered packages not in the build (packages need depth = package): $unknown" }
+        val repeated = layers.flatten().groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        require(repeated.isEmpty()) { "Packages in more than one layer: $repeated" }
+        return me.blzr.gda.optimize.Layers(1, layers.flatMapIndexed { i, layer -> layer.flatMap { name -> byName.getValue(name).map { it to i } } }.toMap())
+    }
+
     /** The layer order over the build's [modules]: a module listed but absent is an error, a typo silently unlayered. */
     private fun layerModel(layers: List<List<String>>, modules: Set<String>, level: Int): me.blzr.gda.optimize.Layers? {
         if (layers.isEmpty()) return null
+        // Packages (no colon) are ordered by packageLayers.
+        if (layers.flatten().none { it.startsWith(":") }) return null
         val unknown = layers.flatten().filter { it !in modules }
         require(unknown.isEmpty()) { "Layered modules not in the build: $unknown" }
         val repeated = layers.flatten().groupingBy { it }.eachCount().filterValues { it > 1 }.keys

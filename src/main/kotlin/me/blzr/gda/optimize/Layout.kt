@@ -146,16 +146,19 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** The weight of the references going up the layer order (DM6). */
     private var upwardRefs = 0L
 
-    /** Each atom's module at the start, for the displacement term (D155); empty when its weight is 0. */
+    /** The level of the unit files move between, the modules' unless the problem says (M12). */
+    private val unitLevel = problem.unitLevel ?: (problem.topLevel - 1)
+
+    /** Each atom's module (its unit) at the start, for the displacement term (D155); empty when its weight is 0. */
     private val startModule: Map<String, String> = if (cost.displaced() == 0.0) emptyMap() else
-        problem.atoms.mapValues { (_, group) -> startChain(group)[problem.topLevel - 2] }
+        problem.atoms.mapValues { (_, group) -> startChain(group)[unitLevel - 1] }
 
     /** The atoms outside their start module: each one a file a move's pull request touches (D155). */
     private var displacedAtoms = 0
 
     private fun isDisplaced(atom: String): Boolean {
         val start = startModule[atom] ?: return false
-        return chain(atomGroup.getValue(atom))[problem.topLevel - 2] != start
+        return chain(atomGroup.getValue(atom))[unitLevel - 1] != start
     }
 
     /** Each atom's listed layer at the start, for the lift term (D160); empty when its weight is 0. */
@@ -738,8 +741,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             groupLevel == problem.topLevel - 1 && group !in originalGroups && size.getOrDefault(group, 0) > 0
         }
 
-    /** The level the cycle term counts module dependencies at: the acyclic constraint's, else the modules'. */
-    private val cycleLevel = problem.constraints.filterIsInstance<Constraint.AcyclicAt>().firstOrNull()?.level ?: (problem.topLevel - 1)
+    /**
+     * The level the cycle term counts dependencies at: a unit the problem names (M12: packages of a one-module build,
+     * whose module level the acyclic constraint holds anyway), else the acyclic constraint's, else the modules'.
+     */
+    private val cycleLevel = problem.unitLevel
+        ?: problem.constraints.filterIsInstance<Constraint.AcyclicAt>().firstOrNull()?.level ?: unitLevel
 
     /** The cycle term (D148, PY8): its weight per module dependency on a cycle. */
     private fun cycleCost(): Double = if (cost.cycle() == 0.0) 0.0 else cost.cycle() * cyclicArcs(cycleLevel)

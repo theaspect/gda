@@ -117,6 +117,22 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `orders packages by layers at package depth, and makes them the unit of a one-module build (M12)`() {
+        val both = StructureAdapter.problem(StructureAdapter.selectProjects(build, ":app"), bytecode, Depth.PACKAGE, emptySet(),
+            layers = listOf(listOf("core"), listOf("app"))).problem
+        assertEquals(mapOf(":core/core" to 0, ":app/app" to 1), both.layers?.groupLayer)
+        assertEquals(1, both.layers?.level)
+        assertEquals(null, both.unitLevel, "two modules: the modules stay the unit")
+
+        val one = StructureAdapter.problem(StructureAdapter.selectProjects(build, ":core"), bytecode, Depth.PACKAGE, emptySet()).problem
+        assertEquals(1, one.unitLevel)
+        assertEquals(null, StructureAdapter.problem(StructureAdapter.selectProjects(build, ":core"), bytecode, Depth.MODULE, emptySet()).problem.unitLevel)
+        assertThrows<IllegalArgumentException> {
+            StructureAdapter.problem(StructureAdapter.selectProjects(build, ":app"), bytecode, Depth.MODULE, emptySet(), layers = listOf(listOf("core")))
+        }
+    }
+
+    @Test
     fun `keeps the module graph acyclic and frozen projects in place`() {
         val constraints = structure(Depth.MODULE, frozen = setOf(":core")).problem.constraints
 
