@@ -65,13 +65,17 @@ a guess the runs confirmed, not a measured optimum.
 - **Prices:** `crossingWeight` 5 and `crossingArcWeight` 0, since a price per pair rewards gathering the offenders
   (R095). Also `misplacedWeight` 300, `cycleWeight` 0 (it rewards merges, PY15) and `draggedWeight` 0 (Python loads
   what it imports and ships whole, R108).
-- **The core's layers:** `layers` from the project's own architecture, the ground first, with `cost.upwardWeight` 5.
-  A plugin, in no layer, sits above them all.
-- **Roles the architecture names:** `pin` for a file whose home it states (a schema, a page, a catalog) when the
-  change it needs is no move: a split by users, or a manifest part.
+- **The core's layers:** `layers` from the project's own architecture, the ground first, with `cost.upwardWeight` 20
+  (an import the order forbids: R119, where 5 left a lower layer's use of a page's catalog unpaid) and
+  `cost.liftedWeight` 50 (a file moved up the order was judged wrong 17 times of 21: D160). A plugin, in no layer,
+  sits above them all.
+- **Roles the architecture names:** `pin` for a file whose home it states (a schema, a page, a catalog). On a Python
+  file a pin keeps the file; a part split off by its users or an import may still move (D162).
 - **The search:** `cost.displacedWeight` 10 and `minGain` 1, so no move is recommended for less than its review.
   `splitClasses = true` with `cost.classSplitWeight` 20 and `cost.splitScopeWeight` 2 lets part of a file move
-  (D158, D159).
+  (D158, D159, D161).
+- **Asking why not:** `--try '0|<file or part>|=<module>'` prints a move's delta and terms at the start (D163), for an
+  assessment's "the right change is this one".
 - **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
   references (D157).
 
@@ -82,14 +86,14 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | Key | Default | What and why |
 | --- | --- | --- |
 | `freeze` | none | Projects nothing moves into, out of or within: generated clients, vendored SDKs, a test-support module. References to their classes still count. |
-| `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). A class named in two repositories is pinned in both. `a.b.*` pins a package and the packages under it: one its owner keeps where it is on purpose. |
+| `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). A class named in two repositories is pinned in both. `a.b.*` pins a package and the packages under it: one its owner keeps where it is on purpose. A pinned class's split parts stay with it, except a Python file's part split off by its users or an upward import (D162): the pin keeps the file. |
 | `pinEntryPoints` | true | Keep entry points (controllers, schedulers, listeners, `main`, Lambda handlers) in their modules: moving one changes what ships where (D053). |
 | `entry.annotations`, `entry.supertypes`, `entry.classes` | common framework annotations and handler interfaces | What counts as an entry point. Add your framework's annotations, and your own entry classes by name. |
 | `declaredDependencies` | false | Applications' closures follow the build files' project declarations too (`api`, `implementation`, `runtimeOnly`) that no class uses at the start: such a module stays on the classpath whatever moves, until the line is deleted (Q86). Off, the closures follow code alone and may promise library savings a stale declaration keeps. A declaration a move makes unneeded counts as deleted with the move. One used only through what its module exports by `api` holds while that use lasts (D129). |
 | `describeLibraries` | false | The *Alternative implementations* section adds a one-line summary of each conflicting library from its POM's site (D130). Off by default: it goes on the network, and the sites together see the build's libraries. Summaries are cached in `~/.gda/cache/library-summaries.tsv`. |
 | `pinUnplaceable` | true | Pin what bytecode can't place: classes holding only constants (their uses are inlined, so they look unused) and beans nothing refers to directly (injected by interface) (D060). |
 | `pinAnnotations` | none | Classes carrying one of these annotations stay put: a convention the cost can't see, such as entities and repositories living in the domain module (`io.micronaut.data.annotation.MappedEntity`). One line holds a whole kind (Q31). |
-| `splitClasses` | false | Split each class whose methods fall into groups sharing no field and calling each other not at all (the report's *Classes doing unrelated things*) into one atom per group, so a move can take part of a class: "these methods to the vendor's module" (M1, D101). Price it with `classSplitWeight`; entry points and frozen code are never split. A Python file splits the same way, its top-level functions and classes as the methods, in groups of two or more (D158); with `layers`, a function alone importing a layer up is split off with its own helpers, labelled by the plugin it reaches (D159). |
+| `splitClasses` | false | Split each class whose methods fall into groups sharing no field and calling each other not at all (the report's *Classes doing unrelated things*) into one atom per group, so a move can take part of a class: "these methods to the vendor's module" (M1, D101). Price it with `classSplitWeight`; entry points and frozen code are never split. A Python file splits the same way, its top-level functions and classes as the methods, in groups of two or more (D158); with `layers`, a function alone importing a layer up is split off with its own helpers, labelled by the plugin it reaches (D159), and the functions and names a lower layer uses, with everything of the file they use, are split off to move down to them (D161). |
 | `splitVendors` | false | Split each core class by vendor: the methods referring to one vendor's classes only (two or more) become a part labelled with that vendor, the rest stays the core, so the vendor term pulls each vendor's part to its module (M1b, D103). The owner's target: a vendor-neutral core with vendor implementations. Priced like any split (`classSplitWeight`, `splitScopeWeight`); a vendor split wins over a cohesion one for its class. |
 | `splitInterfaces` | false | Split each interface by its clients (the interface segregation principle, Q64, D104): methods one client class uses together are one role; roles no client shares become parts, each client depending on its own, so a role can move to its clients. Clients the bytecode can't see (HTTP callers, reflection) don't count: an interface with none in the build is left whole. Priced like any split. |
 | `extractContracts` | false | Give each vendor part (`splitVendors`) and each vendor class the core calls a contract part (`X^`): the core's calls go to the contract, the implementation refers to it (M2, D106). When the implementation moves to its vendor's module and the contract stays with the core, the core depends on its own contract only: no cycle. Priced as a split; its scope counts the callers that change type. |
@@ -284,6 +288,7 @@ A8 in the journal).
 | `newModuleWeight` | each module a move creates (D078) | 500: a module must earn its build file, CI and publishing |
 | `upwardWeight` | each reference from a module to one of a higher layer (`layers`; D153), by its weight: one per reference, not per pair, so gathering the offenders gains nothing (M6) | 0 (off); a guess to try: 5, what a reference into a vendor costs (`crossingWeight`), above most modularity gains of a single file |
 | `displacedWeight` | each class or file outside the module it started in (D155): the review a moved file costs; a chain of moves pays once, a move back is free | 0 (off); 10 on a Python project (R104–R111): a move must gain more than two references into a plugin, which removed every move the assessment judged noise |
+| `liftedWeight` | each file in a higher layer of `layers` than it started in (D160): the owner's order says where a file stands; a part split off by an upward import (D159) and a move into a plugin (no layer) are not lifts | 0 (off); 50 on a Python project with layers |
 | `cycleWeight` | each module dependency on a cycle: two modules reaching each other (D148, D150) | A Python project only (a Gradle build has no module cycles). 1 000: breaking one cycle dependency outweighs a few misplaced files; 0 shows the cycles in the report without steering moves |
 | `draggedBeanWeight` | each bean an application drags in but its own code never reaches, on top of `draggedWeight` (D085) | 20: a bean costs about seven plain classes |
 | `libraryMBWeight` | each megabyte (extracted) of external libraries an application's closure needs, each library once per application (L2): moving a library's only users out of a shared module saves its megabytes on every application that didn't need it | 0 (off); a guess to try: 30, so a 48 MB SDK dropped from one application weighs like about 500 dragged classes at 3 each |

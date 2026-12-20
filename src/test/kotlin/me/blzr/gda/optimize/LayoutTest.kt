@@ -912,6 +912,54 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each file in a higher listed layer than it started in (D160)`() {
+        // m1 is the ground (layer 0), m2 and m3 above it (layer 1), m4 in no layer.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") } }
+            group("m2") { group("p2") { atoms("C") } }
+            group("m3") { group("p3") { atoms("D") } }
+            group("m4") { group("p4") { atoms("E") } }
+        }.copy(layers = Layers(2, mapOf("m1" to 0, "m2" to 1, "m3" to 1)))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            liftedWeight = 50.0))
+
+        assertEquals(0.0, layout.total)
+        // Up a layer: lifted. Across a layer, down, or into a plugin (no layer): not. A file starting in no layer: never.
+        assertEquals(50.0, layout.delta(Relocate.atom("A", "p2")))
+        assertEquals(0.0, layout.delta(Relocate.atom("C", "p3")))
+        assertEquals(0.0, layout.delta(Relocate.atom("C", "p1")))
+        assertEquals(0.0, layout.delta(Relocate.atom("A", "p4")))
+        assertEquals(0.0, layout.delta(Relocate.atom("E", "p1")))
+        // Both ground files up: two lifts.
+        assertEquals(100.0, layout.delta(Relocate(setOf("p1"), 1, Target.Existing("m3"))))
+        layout.apply(Relocate.atom("A", "p2"))
+        assertEquals(50.0, layout.total)
+        assertEquals(50.0, layout.breakdown().getValue("lifted"))
+        assertEquals(layout.costFromScratch(), layout.total)
+        // Onwards into a new module, which keeps m2's layer: still lifted; back home: free.
+        assertEquals(0.0, layout.delta(Relocate(setOf("A"), 0, Target.New(Target.New(Target.Existing(ROOT))))))
+        assertEquals(-50.0, layout.delta(Relocate.atom("A", "p1")))
+        // A part split off by an upward import is extracted to go up: never lifted (D159).
+        val extracted = Layout(problem.copy(layers = problem.layers!!.copy(liftable = setOf("A"))), StructureCost(liftedWeight = 50.0, modularityWeight = 0.0, lambda = 0.0, nodeWeight = 0.0))
+        assertEquals(0.0, extracted.delta(Relocate.atom("A", "p2")))
+        assertEquals(50.0, extracted.delta(Relocate.atom("B", "p2")))
+    }
+
+    @Test
+    fun `keeps the incremental lifted files equal to the cost from scratch`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 16,
+            crossEdges = 3).problem
+        val layered = planted.copy(layers = Layers(2, mapOf("m0" to 0, "m1" to 1)))
+        val layout = Layout(layered, StructureCost(liftedWeight = 11.0))
+        val random = Random(17)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `keeps the incremental displaced files equal to the cost from scratch`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 14,
             crossEdges = 3).problem

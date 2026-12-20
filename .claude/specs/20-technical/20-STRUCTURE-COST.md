@@ -332,6 +332,7 @@ belongs elsewhere: the "forgotten" method that was never extracted (feature envy
   | `cycleWeight` | each module dependency on a cycle, counted from the edges alone (D148, D150) |
   | `upwardWeight` | each unit of reference weight from a module to one of a higher layer; `layers` (D153) |
   | `displacedWeight` | each atom outside its start module (D155) |
+  | `liftedWeight` | each atom in a higher listed layer than its start's; upward-import parts exempt (D160) |
   | `draggedBeanWeight` | each bean an application drags in, on top of `draggedWeight` (D085) |
   | `foreignVendorWeight` | each vendor class in another vendor's module, on top of `misplacedWeight` (D086) |
   | `repositoryMoveWeight` | each class in a module of another repository than its own; repositories as `repository.<name>` (D087) |

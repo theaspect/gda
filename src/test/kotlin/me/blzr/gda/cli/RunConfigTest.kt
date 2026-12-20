@@ -79,7 +79,7 @@ class RunConfigTest {
             rebuildWeight = 19.0, libraryWeight = 0.06, processorWeight = 21.0, teamWeight = 22.0, consumerApplicationWeight = 23.0,
             consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
             coChangeWeight = 26.0, featureScatterWeight = 27.0, newModuleWeight = 28.0, draggedBeanWeight = 29.0, foreignVendorWeight = 30.0, repositoryMoveWeight = 31.0, copyTieWeight = 32.0, missingLibraryWeight = 33.0, classSplitWeight = 34.0, splitScopeWeight = 35.0,
-            libraryMBWeight = 36.0, subtreeTieWeight = 37.0, cycleWeight = 38.0, upwardWeight = 39.0, displacedWeight = 40.0,
+            libraryMBWeight = 36.0, subtreeTieWeight = 37.0, cycleWeight = 38.0, upwardWeight = 39.0, displacedWeight = 40.0, liftedWeight = 41.0,
         ),
     )
 

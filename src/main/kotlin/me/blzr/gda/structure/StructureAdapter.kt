@@ -176,6 +176,14 @@ object StructureAdapter {
         typeOnlyWeight: Double = 1.0,
         /** The modules' layer order, lowest first (DM6, D153); a module in none is unconstrained. */
         layers: List<List<String>> = emptyList(),
+        /**
+         * Split classes whose extracted parts a pin doesn't hold (PY16c): a pin keeps the file, its name and the rest; a
+         * part split off by its users or an import is a new file. R119: a settings page, pinned where the architecture puts it, holds
+         * the catalog the runner uses, which should move down.
+         */
+        extractable: Set<String> = emptySet(),
+        /** Split classes whose parts the lift term leaves alone: split off by an upward import, to go up (D159, D160). */
+        liftable: Set<String> = emptySet(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -412,8 +420,10 @@ object StructureAdapter {
         // `a.b.*` pins a package and the packages under it (R085: a package its owner keeps general on purpose).
         val pinnedAtoms = pinned.flatMap { p -> if (p.endsWith(".*")) atomsByClass.filterKeys { matches(it, p) }.values.flatten() else atomsByClass[p].orEmpty() }.toSet() +
             neededByFrozen + entryPinned + unplaceable + annotated
-        // A pinned class's parts stay with it.
-        val allPinned = pinnedAtoms + pinnedAtoms.flatMap { splitParts[it].orEmpty() }
+        // A pinned class's parts stay with it, unless a part is extracted on purpose (PY16c).
+        // Only a configured pin: a class pinned for a frozen module's or an entry point's sake holds every part.
+        val heldWhole = (neededByFrozen + entryPinned + unplaceable + annotated).toSet()
+        val allPinned = pinnedAtoms + pinnedAtoms.filter { it !in extractable || it in heldWhole }.flatMap { splitParts[it].orEmpty() }
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel, tolerateCycles))
             // Freezing a module covers its packages and classes.
@@ -616,7 +626,8 @@ object StructureAdapter {
                 )
             },
             subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
-            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel),
+            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
+                ?.copy(liftable = liftable.flatMap { splitParts[it].orEmpty().drop(1) }.flatMap { part -> atoms.keys.filter { it.substringBefore('@') == part } }.toSet()),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }

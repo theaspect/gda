@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.CoreCliktCommand
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.split
 import com.github.ajalt.clikt.parameters.types.enum
@@ -41,6 +42,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         .split(",")
 
     private val maxMoves by option("--max-moves", help = "Stop after this many moves (default 50).").int()
+
+    private val tryMoves by option(
+        "--try",
+        help = "A move to price at the start, as a report's move key (`0|a.B#2|=:core`); repeatable. Prints its delta and terms.",
+    ).multiple()
 
     private val report by option(
         "--report",
@@ -175,6 +181,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             .associate { split -> split.cls to split.groups.take(4).map { it.methods.toSet() } }
             .also { progress("split ${it.size} classes into ${it.values.sumOf { groups -> groups.size }} parts (M1)") }
             .toMutableMap()
+        // PY16c: a Python file's members a lower layer uses, with what they use, a part of its own; over a cohesion split.
+        val userSplits = if (!python || !run.splitClasses) emptyMap() else me.blzr.gda.structure.UserSplits.find(bytecode, run.layers)
+            .filterKeys { file -> !guarded.of(file) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(file) == true } }
+            .also { progress("split ${it.size} files by their users in a lower layer (PY16c): ${it.keys.sorted().joinToString()}") }
+        for ((file, split) in userSplits) splits[file] = split.groups
         // PY16b: a Python file's function alone importing a layer up, a part of its own; it wins over a cohesion split.
         val importSplits = if (!python || !run.splitClasses) emptyMap() else me.blzr.gda.structure.ImportSplits.find(bytecode, run.layers)
             .filterKeys { file -> !guarded.of(file) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(file) == true } }
@@ -217,6 +228,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             deferredWeight = run.deferredImportWeight,
             typeOnlyWeight = run.typeOnlyImportWeight,
             layers = run.layers,
+            // A pin on a Python file keeps the file; the part a user or import split extracts is a new file (PY16c).
+            extractable = (userSplits.keys + importSplits.keys).filterNot { it.endsWith(".__init__") }.toSet(),
+            liftable = importSplits.keys,
         )
         if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->
@@ -259,6 +273,21 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // A Python project's packages may import each other (D148): its module cycles, which no move may add to.
         for (constraint in problem.constraints.filterIsInstance<me.blzr.gda.optimize.Constraint.AcyclicAt>().filter { it.tolerateExisting }) {
             startLayout.cyclicGroups(constraint.level).forEach { progress("a module cycle at the start: ${it.joinToString(" ⇄ ")}") }
+        }
+        // A move asked about (an assessment's "why not this one?"): its delta and terms at the start, or what forbids it.
+        for (spec in tryMoves) {
+            val move = me.blzr.gda.structure.Assessments.decode(spec)
+            val unknown = move?.takeIf { it.level == 0 }?.nodes.orEmpty().filter { it !in problem.atoms }
+            when {
+                move == null -> progress("try $spec: not a move key (level|atoms|=target)")
+                unknown.isNotEmpty() -> progress("try $spec: no such class or part: ${unknown.joinToString()}")
+                !startLayout.allows(move) -> progress("try $spec: forbidden, ${startLayout.violation(move) ?: "a constraint"}")
+                else -> progress(
+                    "try $spec: delta ${format(startLayout.delta(move))} (" + startLayout.breakdownDelta(move)
+                        .filter { (term, value) -> ' ' !in term && kotlin.math.abs(value) >= 0.05 }.entries.sortedBy { it.value }
+                        .joinToString { "${it.key} ${if (it.value > 0) "+" else ""}${format(it.value)}" } + ")",
+                )
+            }
         }
         echo(
             "${projects.size} projects, ${problem.atoms.size} classes, ${problem.edges.size} edges " +

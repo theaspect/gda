@@ -68,6 +68,7 @@ The cost model is a hypothesis tuned against expert judgment. One cycle per run,
    - Read the report: the moves table, the per-move terms, the planned consumers, copies, metrics.
    - Run two variants in sequence when a question compares options (Q50).
    - Use `--max-moves 0 --report <other file>` for a quick look at the start alone.
+   - Use `--try '<move key>'` to price the move an assessment says is the right one: its terms show what holds it back.
 3. **Assess with an agent.** Spawn a subagent with the target's context: read-only on the target, git-ignored files
    only.
    - The report's *Triage* line lists the moves still to assess; moves judged before on the same sources carry

@@ -207,13 +207,14 @@ data class RunConfig(
         add("cost.cycleWeight = ${cost.cycleWeight}")
         add("cost.upwardWeight = ${cost.upwardWeight}")
         add("cost.displacedWeight = ${cost.displacedWeight}")
+        add("cost.liftedWeight = ${cost.liftedWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
             "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "subtreeTieWeight", "featureScatterWeight", "libraryWeight",
-            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight",
+            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight", "liftedWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`, `vendor.fromContent`. */
@@ -368,6 +369,7 @@ data class RunConfig(
                     cycleWeight = number("cost.cycleWeight", defaults.cycleWeight),
                     upwardWeight = number("cost.upwardWeight", defaults.upwardWeight),
                     displacedWeight = number("cost.displacedWeight", defaults.displacedWeight),
+                    liftedWeight = number("cost.liftedWeight", defaults.liftedWeight),
                 ),
             )
         }

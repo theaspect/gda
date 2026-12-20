@@ -94,6 +94,9 @@ interface CostFunction {
     /** Per atom outside the module it started in: the price of doing a move (D155). */
     fun displaced(): Double = 0.0
 
+    /** Per atom in a higher layer than the one it started in ([Layers], D160): a file lifted up the owner's order. */
+    fun lifted(): Double = 0.0
+
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
@@ -213,6 +216,11 @@ data class StructureCost(
     val upwardWeight: Double = 0.0,
     /** Per file outside its start module (D155): a move must gain more than the review of the files it moves. */
     val displacedWeight: Double = 0.0,
+    /**
+     * Per file in a higher listed layer than it started in (D160): the owner's layer order says where a file stands;
+     * a move up it was judged wrong 17 times of 21 on R095-R117. A plugin (no layer) is not a lift.
+     */
+    val liftedWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -281,6 +289,7 @@ data class StructureCost(
     override fun cycle() = cycleWeight
     override fun upward() = upwardWeight
     override fun displaced() = displacedWeight
+    override fun lifted() = liftedWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

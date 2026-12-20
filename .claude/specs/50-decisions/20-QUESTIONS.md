@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) Write the target's remaining lean-core items as to-dos an agent can work on, then improve gda | "ok write a todo for 14-19 and let's work on improving gda", "todo into [the target's] repo", "so it's agent could work on" | The target's to-do list (its own repository); PY16c built (D161–D162), the lift price (D160), `--try` (D163); R118–R122 |
 | — | (2026-12-20) After no disagreement is left, update the documentation; analyse project-structure approaches and the proposed graph algorithms for better heuristics and recommendations; work alone; document every investigation | "after no disagreement left, update documentation, and run analysis for different project structure approaches ... also analyze proposed heuristic algorhytms. could we imrove our recommendations"; "i will step aside, work on your own"; "make sure all investigation documented" | R099–R117 to Disagree 0 (R117: 3/3/0); D153–D159; 30-APPROACHES (both analyses); plan M7–M10, PY12–PY19; RUN-CONFIGURATION's Python starting configuration |
 | — | (2026-12-20) Build PY12 and DM6, then the next run ("go on") | "go on" | D153, D154; R099–R103 |
 | — | (2026-12-20) Investigate R095's Disagree verdicts | "and investigate disagreements" | R096–R098, one change each: the package `__init__` pinned, OCR's files labelled, the per-pair price off; journal |

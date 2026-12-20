@@ -274,6 +274,19 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `a pin holds a split class's parts, except a part extracted on purpose (PY16c)`() {
+        fun ref(from: String, fromMember: String, to: String, toMember: String) = Reference(from, fromMember, to, toMember, ReferenceKind.CALL)
+        val code = mapOf(":p" to Bytecode(setOf("a.Page", "a.X"), listOf(ref("a.X", "run", "a.Page", "catalog"))))
+        fun pinned(extractable: Set<String>) = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":p", emptyList(), emptyMap())), code, Depth.MODULE, emptySet(),
+            pinned = setOf("a.Page"), splits = mapOf("a.Page" to listOf(setOf("draw"), setOf("catalog"))), extractable = extractable)
+            .problem.constraints.filterIsInstance<Constraint.Pinned>().single().atoms
+
+        assertEquals(setOf("a.Page", "a.Page#2"), pinned(emptySet()))
+        // The page stays; its catalog, split off by its users, may move to them.
+        assertEquals(setOf("a.Page"), pinned(setOf("a.Page")))
+    }
+
+    @Test
     fun `pins classes carrying a convention's annotation`() {
         val code = mapOf(":dom" to Bytecode(setOf("d.Row", "d.Helper"), emptyList(), annotations = mapOf("d.Row" to setOf("orm.Entity"))))
         val problem = StructureAdapter.problem(listOf(me.blzr.gda.model.ProjectInfo(":dom", emptyList(), emptyMap())), code, Depth.MODULE, emptySet(),

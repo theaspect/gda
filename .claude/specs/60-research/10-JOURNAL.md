@@ -23,6 +23,44 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R118–R122: a file split by its users, the lift price, `--try` (2026-12-20)
+
+**Setup.** The owner's Python project on the snapshot, R117's configuration. The aim: the change two earlier
+assessments asked for and three pins stood in for, a page's settings catalog moved to the core while the page stays
+(the owner's to-do item 17). R118: PY16c built (D161), the page unpinned. R119: `upwardWeight` 5 → 20 (5 was a guess
+equal to a reference into a plugin, never tuned). R120: the page pinned again, a pin now keeping the file and freeing
+the parts a split extracts (D162). R121: `liftedWeight` 50 (D160, a guess: more than the largest lift judged wrong,
+−27). R122: a part split off by an upward import exempt from the lift. `--try` (D163) priced the moves asked about.
+
+**Facts.**
+
+- R118: 8 files split by their users, the page among them: its part is the function changing a setting with
+  what it uses (the catalog, its check, the error type: seven members), what a lower layer (the background runner) calls.
+  No move takes it: `--try` gives +12.2 to the core (modularity −21.8, upward −10, against the split +20, its scope
+  +14, displacement +10). The split ends R111's Disagree whole-page move (−28 only as a joint move of both parts).
+- R119: the part to the core (−17.8: upward −40); then the page's rest to the steps (−11, modularity alone) and the
+  part on to join it there (−29.8: the split's price refunded). Net, the whole page in the runner's layer again.
+- R120: pinned, the page stays; the part to the core (−17.8) stays there. The data folder's summary part (D159) moves
+  to the steps beside the model catalog it reads (−29.2). But the address helper of the ground goes up to the store
+  for its one upward import (−10.5): R103's Disagree back, which upward 5 had fought (+5).
+- Measured on R095–R117's judged moves, by the direction in the owner's layer order: up 17 Disagree, 2 Partly,
+  2 Agree (both in R097, before the layers); down 7, 5, 4; into a plugin 0, 2, 3.
+- R121: the helper stays (lifted +50); so does the summary part (a lift too). Disagree dropped 36 of 36.
+- R122: the summary part moves again (−29.2), the catalog part (−17.8); 8 moves, two not judged before.
+- R122 assessed: **Agree 3, Partly 5, Disagree 0** (2 new, both Partly). The summary part removes the store's one
+  upward import, but the owner's fix splits the function: only the models list leaves, the folder's facts stay
+  (its callers read different halves of the returned dict). The catalog part goes the owner's way, but is not whole:
+  the module-level merge of the plugins' declarations into the catalog stays behind (the core's copy would refuse
+  every plugin's setting), so do two constants the catalog's literal reads, and so do the catalog's sections, which
+  the other callers read beside it. The report's test lines counted the whole file's tests, not the part's (PY19).
+
+**Conclusions.** A file split by its users is the move the assessments named; it needs an upward price that values
+the import the order forbids (20, not 5) and the page's home kept by a pin that holds the file, not its extracted part.
+The layer order is also a place: a file moved up it was nearly always wrong (D160); a part extracted to go up is the
+exception. What the search still lacks: net moves (R119's chain, M9), the cut of a single upward import as a move
+(M11), a part's closure over module-level code and the siblings its users read together (PY20), and splits below
+the function (PY21). Agreement: R117 3/3/0 → R122 3/5/0, the two new moves the right direction, each one step short.
+
 ## R116–R117: the split fixes and the last role (2026-12-20)
 
 **Setup.** R115 assessed on the snapshot: **Agree 3, Partly 4, Disagree 2** (6 new verdicts, 3 cached). Its findings:

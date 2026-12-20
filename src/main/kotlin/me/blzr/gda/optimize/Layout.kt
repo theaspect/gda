@@ -138,7 +138,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     }
     private var badWeight = 0L
 
-    private val layers = problem.layers?.takeIf { cost.upward() != 0.0 }
+    private val layers = problem.layers?.takeIf { cost.upward() != 0.0 || cost.lifted() != 0.0 }
 
     /** Layers of groups created by moves: the layer of the group their first atom left (D153). */
     private val createdLayer = HashMap<String, Int>()
@@ -156,6 +156,22 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun isDisplaced(atom: String): Boolean {
         val start = startModule[atom] ?: return false
         return chain(atomGroup.getValue(atom))[problem.topLevel - 2] != start
+    }
+
+    /** Each atom's listed layer at the start, for the lift term (D160); empty when its weight is 0. */
+    private val startLayer: Map<String, Int> = if (cost.lifted() == 0.0) emptyMap() else problem.layers?.let { l ->
+        problem.atoms.filterKeys { it !in l.liftable }
+            .mapNotNull { (atom, group) -> l.groupLayer[startChain(group)[l.level - 1]]?.let { atom to it } }.toMap()
+    }.orEmpty()
+
+    /** The atoms in a higher listed layer than their start's (D160). */
+    private var liftedAtoms = 0
+
+    private fun isLifted(atom: String): Boolean {
+        val start = startLayer[atom] ?: return false
+        val layers = layers ?: return false
+        val now = layerOf(chain(atomGroup.getValue(atom))[layers.level - 1])
+        return now != Int.MAX_VALUE && now > start
     }
 
     /** [group]'s chain in the problem as given, before any move: the layout's own chains aren't built yet here. */
@@ -454,6 +470,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["cycle"] = cycleCost()
         result["upward"] = cost.upward() * upwardRefs
         result["displaced"] = cost.displaced() * displacedAtoms
+        result["lifted"] = cost.lifted() * liftedAtoms
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -733,7 +750,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
-        cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms
+        cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms + cost.lifted() * liftedAtoms
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -851,6 +868,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "module cycles" to cycleCost(),
             "upward references" to cost.upward() * upwardRefs,
             "displaced files" to cost.displaced() * displacedAtoms,
+            "lifted files" to cost.lifted() * liftedAtoms,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -985,6 +1003,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         // The atoms outside their start module (D155).
         result += cost.displaced() * atomGroup.keys.count(::isDisplaced)
+        // The atoms lifted up the layer order (D160).
+        result += cost.lifted() * atomGroup.keys.count(::isLifted)
         // The references going up the layer order, each edge by its ends' layers (DM6).
         if (layers != null) result += cost.upward() * edges
             .filter { isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
@@ -1201,6 +1221,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach(::markDirty)
         val misplacedBefore = moved.count(::isMisplaced)
         val displacedBefore = moved.count(::isDisplaced)
+        val liftedBefore = moved.count(::isLifted)
         val foreignBefore = moved.count(::isForeignVendor)
         val repositoryBefore = moved.count(::isForeignRepository)
         val tiesBefore = moved.sumOf(::unsatisfiedTies)
@@ -1240,6 +1261,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach(::markDirty)
         misplacedAtoms += moved.count(::isMisplaced) - misplacedBefore
         displacedAtoms += moved.count(::isDisplaced) - displacedBefore
+        liftedAtoms += moved.count(::isLifted) - liftedBefore
         foreignVendorAtoms += moved.count(::isForeignVendor) - foreignBefore
         foreignRepositoryAtoms += moved.count(::isForeignRepository) - repositoryBefore
         unsatisfiedTies += moved.sumOf(::unsatisfiedTies) - tiesBefore

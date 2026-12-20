@@ -65,18 +65,19 @@ class PythonReaderTest {
     @Test
     fun `module dependencies are the imports between modules, deferred ones too`() {
         assertEquals(setOf(":shop.core", ":shop.orders", ":shop.plugins.csv"), read.dependsOn.getValue(":shop.web"))
-        assertEquals(setOf(":shop.core"), read.dependsOn.getValue(":shop.orders"))
+        // orders/receipt.py uses web/format.py's price (PY16c's fixture): a dependency up, and the cycle grows.
+        assertEquals(setOf(":shop.core", ":shop.web"), read.dependsOn.getValue(":shop.orders"))
         assertEquals(setOf(":shop.orders"), read.dependsOn.getValue(":shop.core"))
     }
 
     @Test
     fun `the module cycle at the start, each dependency's imports by kind (PY8)`() {
         val cycle = me.blzr.gda.structure.ModuleCycles.find(read.bytecode).single()
-        assertEquals(listOf(":shop.core", ":shop.orders"), cycle.modules)
+        assertEquals(listOf(":shop.core", ":shop.orders", ":shop.web"), cycle.modules)
         val back = cycle.arcs.single { it.from == ":shop.core" }
         assertEquals(mapOf(ReferenceKind.DEFERRED to 1), back.byKind)
         val section = me.blzr.gda.structure.ModuleCycles.section(listOf(cycle))
-        assertTrue("2 dependencies; 1 held by deferred or type-only imports alone." in section, section)
+        assertTrue("5 dependencies; 1 held by deferred or type-only imports alone." in section, section)
     }
 
     @Test
@@ -102,6 +103,18 @@ class PythonReaderTest {
     }
 
     @Test
+    fun `a file's members a lower layer uses are a part of their own, with what they use (PY16c)`() {
+        // web/format.py: price (with _symbol and CURRENCY) is used by orders/receipt.py, a layer below; page by no one.
+        val layers = listOf(listOf(":shop.core"), listOf(":shop.orders"), listOf(":shop.web"))
+        val split = me.blzr.gda.structure.UserSplits.find(read.bytecode, layers)["shop.web.format"]
+        assertEquals(listOf(setOf("page"), setOf("price", "_symbol", "CURRENCY")), split?.groups)
+        assertEquals(setOf(":shop.orders"), split?.users)
+        // The same layer or one above is no reason: with web below orders, nothing splits.
+        val flipped = listOf(listOf(":shop.core"), listOf(":shop.web"), listOf(":shop.orders"))
+        assertTrue("shop.web.format" !in me.blzr.gda.structure.UserSplits.find(read.bytecode, flipped))
+    }
+
+    @Test
     fun `a module named in a string where a file imports modules by name is a deferred reference (PY13)`() {
         // shop/plugins/__init__.py: NAMES = ["csv.export"], then importlib.import_module(f"{__name__}.{name}").
         val dynamic = refs("shop.plugins.__init__").single { it.toClass == "shop.plugins.csv.export" }
@@ -119,7 +132,7 @@ class PythonReaderTest {
         assertEquals(":shop.orders", ground.to)
         assertEquals(mapOf(ReferenceKind.DEFERRED to 1), ground.byKind)
         // The plugin is in no layer: above them all, so the web module's use of it goes up too.
-        assertEquals(setOf(":shop.core" to ":shop.orders", ":shop.web" to ":shop.plugins.csv"), upward.map { it.from to it.to }.toSet())
+        assertEquals(setOf(":shop.core" to ":shop.orders", ":shop.orders" to ":shop.web", ":shop.web" to ":shop.plugins.csv"), upward.map { it.from to it.to }.toSet())
         val section = me.blzr.gda.structure.Layering.section(upward, layers)
         assertTrue("| `:shop.web` (2) | `:shop.plugins.csv` (none) |" in section, section)
     }
@@ -144,7 +157,7 @@ class PythonReaderTest {
         val configured = PythonReader.read(dir, SystemPython(), modules = mapOf("money" to listOf("shop.core.money"), "shopfront" to listOf("shop.web", "shop.__main__")))
         assertEquals(listOf(":money", ":shop", ":shop.core", ":shop.orders", ":shop.plugins.csv", ":shopfront"), configured.projects.map { it.path })
         assertEquals(setOf("shop.core.money"), configured.bytecode.getValue(":money").classes)
-        assertEquals(setOf("shop.__main__", "shop.web.__init__", "shop.web.app"), configured.bytecode.getValue(":shopfront").classes)
+        assertEquals(setOf("shop.__main__", "shop.web.__init__", "shop.web.app", "shop.web.format"), configured.bytecode.getValue(":shopfront").classes)
         assertTrue(":money" in configured.dependsOn.getValue(":shopfront"))
     }
 

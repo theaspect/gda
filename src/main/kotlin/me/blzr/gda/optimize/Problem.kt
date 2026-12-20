@@ -188,8 +188,11 @@ data class Labels(
  * or down it is free. A group in no layer sits above them all (plugins, applications: nothing below may use them),
  * so moving files into one escapes nothing (R101: the whole ground moved into an unlisted module). A group a move
  * creates takes the layer of the group its first atom left, so splitting a module off doesn't escape the order.
+ *
+ * [liftable]: atoms the lift term (D160) leaves alone, the parts split off by an upward import (D159): a new file the
+ * owner never placed, extracted to go up (R121: the data folder's summary, lifted to the model catalog it reads).
  */
-data class Layers(val level: Int, val groupLayer: Map<String, Int>)
+data class Layers(val level: Int, val groupLayer: Map<String, Int>, val liftable: Set<String> = emptySet())
 
 /**
  * A structure to optimize, independent of Gradle (spec: 20-STRUCTURE-COST).
