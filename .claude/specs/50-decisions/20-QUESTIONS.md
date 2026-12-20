@@ -9,6 +9,7 @@ come last, unnumbered.
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
 | — | (2026-12-21) Assess the gathering enums and link them to moves; look the other way too: sealed types that should evolve, interfaces that should become enums; every one of the four shapes judged for a change into every other | "да сделай. имеет смысл в обратную сторону тоже смотреть сеалед классы которые возможно стоит эволюционировать, интерфейсы которые превратить в энам. т.е. все 4 вида имеет смысл оценить в трансформацию во все другие виды." | D182, F13: the *Variant shapes* section; R153 and its assessment |
+| — | (2026-12-21) Rewrite the old history too and force-push | "перепиши старую историю и сделай форс пуш" | Two lines naming the sibling by its short name (a code comment's example, a journal entry) rewritten in all 287 commits; history scans clean; force-pushed with a lease |
 | — | (2026-12-21) A pre-commit hook | "i want some kind of hook on pre-commit" | D183: `scripts/hooks/pre-commit`, the privacy scan and private short-name patterns |
 | Q124 | (2026-12-21) An unpushed commit named the Gradle target by its short name: rewrite the unpushed commits, push as is, or wait? | Rewrite, then push | The ten unpushed commits rewritten (filter-branch, the one line), pushed; D183 |
 | — | (2026-12-21) Push everything, don't build yet | "push everything but don't build yet" | Pushed after the history scan; CI1 stays planned |
