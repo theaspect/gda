@@ -17,14 +17,17 @@ object Layering {
         if (layers.isEmpty()) return emptyList()
         val layerOf = layers.flatMapIndexed { i, layer -> layer.map { it to i } }.toMap()
         val moduleOf = bytecode.flatMap { (module, read) -> read.classes.map { it to module } }.toMap()
+        // Layers naming packages (no colon, M12) order packages: a class's group is its package (R132: the section
+        // checked modules and found nothing going up while the term counted ten references).
+        val packages = layers.flatten().none { it.startsWith(":") }
+        fun groupOf(cls: String): String? = moduleOf[cls]?.let { if (packages) cls.substringBeforeLast('.', "") else it }
         val pairs = HashMap<Pair<String, String>, MutableList<Reference>>()
-        for ((module, read) in bytecode) {
-            val from = layerOf[module] ?: continue // in no layer: the top, nothing above it
-            for (reference in read.references) {
-                val to = moduleOf[reference.toClass] ?: continue
-                val toLayer = layerOf[to] ?: Int.MAX_VALUE
-                if (toLayer > from) pairs.getOrPut(module to to) { mutableListOf() } += reference
-            }
+        for ((module, read) in bytecode) for (reference in read.references) {
+            val fromGroup = (if (packages) groupOf(reference.fromClass) else module) ?: continue
+            val from = layerOf[fromGroup] ?: continue // in no layer: the top, nothing above it
+            val to = groupOf(reference.toClass) ?: continue
+            val toLayer = layerOf[to] ?: Int.MAX_VALUE
+            if (toLayer > from) pairs.getOrPut(fromGroup to to) { mutableListOf() } += reference
         }
         return pairs.map { (pair, refs) ->
             val examples = refs.groupBy { "${it.fromClass} → ${it.toClass}" }.mapValues { r -> r.value.sumOf { it.count } }
@@ -39,11 +42,11 @@ object Layering {
         appendLine("## Layers at the start")
         appendLine()
         appendLine("The configured order, lowest first (DM6, D153): ${layers.joinToString(" < ") { it.joinToString(", ") { m -> "`$m`" } }}.")
-        appendLine("A reference from a module to one of a higher layer goes up, a module in no layer (none) sitting above them all;")
+        appendLine("A reference from a module (or a package) to one of a higher layer goes up, one in no layer (none) sitting above them all;")
         appendLine("`cost.upwardWeight` prices each one.")
         appendLine()
         if (upward.isEmpty()) {
-            appendLine("No module depends on a higher layer.")
+            appendLine("Nothing depends on a higher layer.")
             appendLine()
             return@buildString
         }

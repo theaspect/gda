@@ -59,12 +59,22 @@ internal fun vendorHomes(layout: Layout, atoms: Collection<String>, current: Str
     }
 }
 
-/** Each movable atom into each other open level-1 group. */
+/**
+ * Each movable atom into each other open level-1 group, and, where level 1 is packages (a level of modules above it),
+ * into a new package beside its own (R133: the move report's right home was a package of its own, priced at -109
+ * against -52 for the commands' package the search took; a new module per class stays unoffered).
+ */
 object AtomMoves : MoveGenerator {
     override fun candidates(layout: Layout): List<Relocate> {
         val targets = layout.groupsAt(1).filter(layout::isOpen)
+        val packages = layout.topLevel >= 3
         return layout.atoms.filter { layout.isMovable(it, 0) }.flatMap { atom ->
-            targets.filter { it != layout.parentOf(atom, 0) }.map { Relocate.atom(atom, it) }
+            val current = layout.parentOf(atom, 0)
+            val existing = targets.filter { it != current }.map { Relocate.atom(atom, it) }
+            val parent = layout.parentOfGroup(current)
+            val new = if (packages && parent != null && layout.isOpen(parent) && layout.atomsIn(current, 1).size > 1)
+                listOf(Relocate(setOf(atom), 0, Target.New(Target.Existing(parent)))) else emptyList()
+            existing + new
         }
     }
 }

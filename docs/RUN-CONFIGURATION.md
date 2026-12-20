@@ -79,6 +79,19 @@ a guess the runs confirmed, not a measured optimum.
 - **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
   references (D157).
 
+### Starting a one-module build
+
+What R128–R134 learned on gda itself (one Gradle module, ten packages). Guesses one run confirmed.
+
+- **`depth = package`**: the packages are the units; displaced files and cycles count there (D173).
+- **`layers` naming packages** (no colon), from the project's own architecture, the ground first. Check the order
+  against what each package really uses: a package placed too high makes the search move files out of its way.
+- **`cost.resolution = 1`**: at 2 (the default) a large package's size decides every move (R131).
+- **Prices:** `cost.upwardWeight` 20, `cost.liftedWeight` 50, `cost.displacedWeight` 10, `cost.cycleWeight` 20 (a
+  package dependency on a cycle, R134), `minGain` 1.
+- **What stays open:** a package's role. A file whose only imports are a ground package's may move down into it
+  (a renderer into the data model); pin it, or judge the move.
+
 ## 2. What must not move
 
 The optimizer moves anything not held. These settings hold what the bytecode can't show is held.

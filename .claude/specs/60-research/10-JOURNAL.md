@@ -23,6 +23,44 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R131–R134: gda on itself with package layers (2026-12-20)
+
+**Setup.** R130's configuration (gda's snapshot at f105a72, one module, package depth) plus M12 (D173): `layers` over
+packages, from the architecture spec (the cost model and the data model at the ground; the readers; the adapter; the
+Python reader and the MCP server; the commands), and displaced files and cycles counted at packages. The layered
+Python project's starting weights: upward 20, lifted 50, displaced 10. R132: modularity's resolution at packages 1
+instead of 2. R133: the MCP server's package below the commands (R132's assessment: it starts gda by its main class's
+name and uses no command), a single file offered a new package beside its own (D174), the layers section reading
+packages (SB5). R134: `cycleWeight` 20 per package dependency on a cycle. Each run's new moves assessed by an agent
+with gda's context.
+
+**Facts.**
+
+- R131 (resolution 2): 16 moves, every one decided by modularity (a single file up to −258 against a lift's 50);
+  the cost-model package moved into a new module, eight analyses to a new package and seven of them back.
+- R132 (resolution 1): 8 moves. **Agree 1, Partly 2, Disagree 5.** Agree: `PackageCycles` into the cost-model package,
+  which breaks the one package cycle (upward −80). The MCP server moved into the Python reader to escape a wrong
+  layer; the move report into the commands' package (lifted +50, modularity −111); four files down into the two ground
+  packages, the only gda packages they import.
+- R133-try: the move report into a new package −109.4 (modularity −121.4, displaced +10, node +2), into the commands'
+  package −52.5. The search had never offered a single file a new package.
+- R133: 10 moves; the move report, then the triage file, into a new package. Over all 10: **Agree 3, Partly 1,
+  Disagree 6** (the five new: 2/1/2). Disagree: the adapter moved into a second new package, away from the reader
+  and cache it uses, while a file left behind calls it (a cycle at `cycleWeight` 0); the two new packages merged
+  (node −2, modularity −1.2): a shared caller, no shared role.
+- R134 (cycle 20): 7 moves, all judged before: **Agree 3, Partly 0, Disagree 4.** The adapter stays. Left: the renderer
+  and the extractor merged into the data model (node −2 each, −22 and −21), two analyses reading source text into
+  the cost-model package (−10, −4).
+
+**Conclusions.** At package level the module-level knowledge carries over: layers keep files out of the commands'
+package, the cycle price keeps the adapter with its reader. Resolution 2 at packages, chosen on planted partitions
+(E007) and never checked on a real package level before, made a large package's size decide every move; 1 removed
+that (a guess, confirmed on one run). The agents' recurring right answer, a package of its own, was unreachable for
+a single file. What remains is a package's role: a file moves down into a ground package because that is all it
+imports, and the cost has no notion of "plain data" or "the general model". Agreement: R129 0/3/17 → R132 1/2/5 →
+R133 3/1/6 → R134 3/0/4. The agreed change for gda: `MoveReport` and `Assessments` to a `report` package,
+`PackageCycles` to `optimize`.
+
 ## R130: the self-run's report bugs fixed (2026-12-20)
 
 **Setup.** R129's configuration after SB1–SB4: chains and the net result compare each file's own group (its package
