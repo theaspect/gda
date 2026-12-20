@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-20) Assess gda with gda | "you know what, let's assess gda itself" | R128–R129 on a snapshot clone, package depth; assessed 0/3/17; plan M12–M14, SB1–SB4; disagreements 54–58 |
 | — | (2026-12-20) Push, then work on the three open items | "push and work on three items" | Pushed bcdfbd6; M9 chain lines (D170), command lines as data (D171), Split Phase (D172); R127 |
 | — | (2026-12-20) Whether the work changes the target's code; then go on | "i don't understand do you change the [target's] code (except todos which are allowed) you work on gda analysis?" → answered: only the target's to-do list and its question row; runs read a snapshot copy; "ok, go on" | PY20, PY18, PY19 built (D164–D167); imports counted once (D169); the lift exemption removed (D168); R123–R126 |
 | — | (2026-12-20) Write the target's remaining lean-core items as to-dos an agent can work on, then improve gda | "ok write a todo for 14-19 and let's work on improving gda", "todo into [the target's] repo", "so it's agent could work on" | The target's to-do list (its own repository); PY16c built (D161–D162), the lift price (D160), `--try` (D163); R118–R122 |

@@ -23,6 +23,44 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R128–R129: gda on itself (2026-12-20)
+
+**Setup.** gda's own build, a snapshot clone at f105a72 (the run's Gradle build runs there, not in the checkout).
+One Gradle module, so `depth = package`; everything else at its default: only the node, exposure and modularity
+terms price a move. R128: the empty run (`maxMoves = 0`). R129: 20 moves, `minGain = 1`. An agent with gda's
+context assessed the 20 moves. gda is public, so names here are gda's own.
+
+**Facts.**
+
+- 73 source files (the atoms), 2 663 edges. `structure` holds 49 of them: the reader and adapter, about 35 report
+  sections, the move report. One package cycle: `optimize` ↔ `structure`, on one edge (`Layout` calling
+  `PackageCycles.components`).
+- R129 ran in 3 s, cost −5 711.5 → −6 642.0. The moves: `MoveReport` to `optimize` (−295), `StructureAdapter` to
+  `model` (−252), then with `model` into `render` and into `extractor`; eight analyses to a new package; six
+  analyses and the history weigher into `cli`; `CostFunction` out of `optimize` into `cli`; the whole `cli` package
+  twice into new packages.
+- Assessed: **Agree 0, Partly 3, Disagree 17.** Partly: the move report and the assessments file leave `structure`
+  (to a `report` package, not where they went); `PackageCycles` leaves it (to `optimize`, which breaks the cycle).
+- By kind: a file leaving the big package for any small one, tie or not (3); an analysis pulled into the command
+  calling it, the composition root (7); whole packages merged (4); a hub pulled out of its own package (1); a new
+  package of files sharing only a caller, gaining less than the alternatives the report lists for it (2).
+- Report bugs at package depth: every chain line (D170) says "nothing moves", the net compared at the module level
+  where all files are in `:`; the ties-per-module table shows only `:`.
+- The keys that would hold the moves don't reach packages: `layers`, `freeze`, `apiModules` and the cycle term are
+  per module; `displacedWeight` and `liftedWeight` count modules.
+- The start report's sections on gda: a configuration key `a.b` read in a doc comment's example; the nullability
+  annotations library counted as used by 2 770 methods; 72 of 73 classes "public, but only their module uses them",
+  meaningless in a one-module build; one test idiom listed once per rotation. Real: `DeclaredDependencies` in four
+  unrelated groups, `format` and `mb` copied three times each, eight sections taking the same three parameters.
+
+**Conclusions.** Modularity alone, at package level, is blind to what a package is for: it rewards leaving a large
+package and joining whatever a file's strongest caller holds, and a composition root calling every analysis is
+everyone's strongest caller. On the Gradle targets the module terms (dragged, applications, vendors, layers) carried
+that meaning; inside one module none applies. What gda needs for a one-module build is the module knowledge at
+package level (layers first), and references from a composition root that attract nothing. The structural
+problems the run points at are real: `structure` mixes the reader, the analyses and the report, and the cycle hangs
+on one call. Open: M12–M14, the report bugs (SB1–SB4 in the plan).
+
 ## R127: chains named per move, command lines as data, functions to split (2026-12-20)
 
 **Setup.** The owner's Python project on the snapshot, R126's configuration, with three additions to what gda reads and
