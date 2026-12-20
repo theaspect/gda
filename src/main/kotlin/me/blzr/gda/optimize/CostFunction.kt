@@ -97,6 +97,9 @@ interface CostFunction {
     /** Per atom in a higher layer than the one it started in ([Layers], D160): a file lifted up the owner's order. */
     fun lifted(): Double = 0.0
 
+    /** Per atom in a group forbidding one of its imports ([ForbiddenImports], M10): a file with no place there. */
+    fun forbiddenImport(): Double = 0.0
+
     /** Per application a planned consumer reaches, however indirectly ([Applications.consumers]). */
     fun consumerApplication(): Double = 0.0
 
@@ -221,6 +224,8 @@ data class StructureCost(
      * a move up it was judged wrong 17 times of 21 on R095-R117. A plugin (no layer) is not a lift.
      */
     val liftedWeight: Double = 0.0,
+    /** Per file in a module or package that forbids one of its imports (M10): the owner's roles, priced like a misplaced file. */
+    val forbiddenImportWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -290,6 +295,7 @@ data class StructureCost(
     override fun upward() = upwardWeight
     override fun displaced() = displacedWeight
     override fun lifted() = liftedWeight
+    override fun forbiddenImport() = forbiddenImportWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

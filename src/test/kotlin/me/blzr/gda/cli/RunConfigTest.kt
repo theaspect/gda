@@ -43,6 +43,7 @@ class RunConfigTest {
         describeLibraries = true,
         apiModules = listOf(":svc-api"),
         layers = listOf(listOf(":core"), listOf(":store", ":jobs"), listOf(":web")),
+        forbid = mapOf("core" to listOf("org.gradle", "kotlin.text.Regex")),
         historyDays = 180,
         historyUntil = "2026-12-07T11:00:00+07:00",
         historyMetric = "churn",
@@ -80,6 +81,7 @@ class RunConfigTest {
             consumerOutsideWeight = 24.0, consumerForbiddenWeight = 25.0,
             coChangeWeight = 26.0, featureScatterWeight = 27.0, newModuleWeight = 28.0, draggedBeanWeight = 29.0, foreignVendorWeight = 30.0, repositoryMoveWeight = 31.0, copyTieWeight = 32.0, missingLibraryWeight = 33.0, classSplitWeight = 34.0, splitScopeWeight = 35.0,
             libraryMBWeight = 36.0, subtreeTieWeight = 37.0, cycleWeight = 38.0, upwardWeight = 39.0, displacedWeight = 40.0, liftedWeight = 41.0,
+            forbiddenImportWeight = 42.0,
         ),
     )
 
@@ -103,7 +105,7 @@ class RunConfigTest {
             "consumer.other.copies" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
             "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web" -
             "pythonExecutable" + "python.executable" - "deferredImportWeight" + "python.deferredImportWeight" -
-            "typeOnlyImportWeight" + "python.typeOnlyImportWeight" - "pythonModules" + "python.module.plugin"
+            "typeOnlyImportWeight" + "python.typeOnlyImportWeight" - "pythonModules" + "python.module.plugin" - "forbid" + "forbid.core"
         val costKeys = fields(StructureCost::class.java).map { "cost.$it" }
         assertEquals(emptyList<String>(), (runKeys + costKeys).filter { it !in keys })
     }

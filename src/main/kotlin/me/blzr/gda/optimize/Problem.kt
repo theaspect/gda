@@ -192,6 +192,20 @@ data class Labels(
 data class Layers(val level: Int, val groupLayer: Map<String, Int>)
 
 /**
+ * Imports a group may not make (M10, DM7): [groupForbids] gives groups at [level] the rules they forbid (class-name
+ * prefixes: `org.gradle`, `kotlin.text.Regex`), [atomUses] each atom the rules its references match. An atom in a group
+ * forbidding one of its rules costs `forbiddenImportWeight`, once per atom: the file has no place there, whatever it
+ * imports otherwise (R134: a renderer moved into the data model, text parsers into the cost model, because those were
+ * all they imported of the project). A group a move creates forbids nothing.
+ */
+data class ForbiddenImports(val level: Int, val groupForbids: Map<String, Set<String>>, val atomUses: Map<String, Set<String>>) {
+    fun misplaced(atom: String, group: String): Boolean {
+        val rules = groupForbids[group] ?: return false
+        return atomUses[atom].orEmpty().any { it in rules }
+    }
+}
+
+/**
  * A structure to optimize, independent of Gradle (spec: 20-STRUCTURE-COST).
  *
  * [atoms] maps each atom to its starting group, which must be at level 1.
@@ -265,6 +279,7 @@ data class Problem(
      * module level, so its packages are the unit (M12, R129: no term held a package's files together).
      */
     val unitLevel: Int? = null,
+    val forbiddenImports: ForbiddenImports? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 

@@ -60,6 +60,11 @@ data class RunConfig(
     val apiModules: List<String> = emptyList(),
     /** The layer order of the modules (DM6, D153), lowest first, each layer its modules; empty: none. */
     val layers: List<List<String>> = emptyList(),
+    /**
+     * Imports a module or package may not make (M10): `forbid.<name> = prefix,…`, the name a module's path without its
+     * first colon (`a/b` for `:a:b`) or, at package depth, a package.
+     */
+    val forbid: Map<String, List<String>> = emptyMap(),
     /** How many days of git history weigh how often classes change (D044); 0: no history. */
     val historyDays: Int = 90,
     /** The history window's end (ISO date-time with offset), for a run reproducible after new commits (D134); empty: now. */
@@ -145,6 +150,7 @@ data class RunConfig(
         add("guarded = ${guarded.joinToString(",")}")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("layers = ${layers.joinToString(" < ") { it.joinToString(",") }}")
+        forbid.toSortedMap().forEach { (name, prefixes) -> add("forbid.$name = ${prefixes.joinToString(",")}") }
         add("historyDays = $historyDays")
         add("historyUntil = $historyUntil")
         add("historyMetric = $historyMetric")
@@ -208,13 +214,14 @@ data class RunConfig(
         add("cost.upwardWeight = ${cost.upwardWeight}")
         add("cost.displacedWeight = ${cost.displacedWeight}")
         add("cost.liftedWeight = ${cost.liftedWeight}")
+        add("cost.forbiddenImportWeight = ${cost.forbiddenImportWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
             "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "subtreeTieWeight", "featureScatterWeight", "libraryWeight",
-            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight", "liftedWeight",
+            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight", "liftedWeight", "forbiddenImportWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`, `vendor.fromContent`. */
@@ -243,7 +250,7 @@ data class RunConfig(
                 "project", "include", "freeze", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
-            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") }.toSet() - known
+            val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") || it.startsWith("forbid.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
 
             fun text(key: String) = properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
@@ -289,6 +296,8 @@ data class RunConfig(
                 guarded = list(text("guarded")),
                 apiModules = list(text("apiModules")),
                 layers = text("layers")?.split("<")?.map(::list)?.filter { it.isNotEmpty() }.orEmpty(),
+                forbid = properties.stringPropertyNames().filter { it.startsWith("forbid.") }
+                    .associate { it.removePrefix("forbid.") to list(properties.getProperty(it)) },
                 historyDays = text("historyDays")?.toInt() ?: 90,
                 historyUntil = text("historyUntil").orEmpty(),
                 historyMetric = (text("historyMetric") ?: "commits").also { me.blzr.gda.history.ChangeMetrics.named(it) },
@@ -370,6 +379,7 @@ data class RunConfig(
                     upwardWeight = number("cost.upwardWeight", defaults.upwardWeight),
                     displacedWeight = number("cost.displacedWeight", defaults.displacedWeight),
                     liftedWeight = number("cost.liftedWeight", defaults.liftedWeight),
+                    forbiddenImportWeight = number("cost.forbiddenImportWeight", defaults.forbiddenImportWeight),
                 ),
             )
         }

@@ -473,6 +473,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["upward"] = cost.upward() * upwardRefs
         result["displaced"] = cost.displaced() * displacedAtoms
         result["lifted"] = cost.lifted() * liftedAtoms
+        result["forbiddenImport"] = cost.forbiddenImport() * forbiddenAtoms
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -668,6 +669,16 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         return cost.team() * (teamSum.values.sumOf { sums -> sums.values.sum() - (sums.values.maxOrNull() ?: 0.0) } + misplacedTeamCommits)
     }
 
+    private val forbiddenImports = problem.forbiddenImports?.takeIf { cost.forbiddenImport() != 0.0 }
+
+    /** The atoms in a group forbidding one of their imports (M10). */
+    private var forbiddenAtoms = 0
+
+    private fun isForbiddenImport(atom: String): Boolean {
+        val forbidden = forbiddenImports ?: return false
+        return forbidden.misplaced(atom, chain(atomGroup.getValue(atom))[forbidden.level - 1])
+    }
+
     private val contracts = problem.contracts?.takeIf { cost.contract() != 0.0 }
     private var misplacedContracts = 0
 
@@ -756,7 +767,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         dependencyCost() + labelCost() + applicationCost() + cost.contract() * misplacedContracts + rebuildCost() + teamCost() +
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
-        cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms + cost.lifted() * liftedAtoms
+        cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms + cost.lifted() * liftedAtoms +
+        cost.forbiddenImport() * forbiddenAtoms
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -793,6 +805,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         foreignRepositoryAtoms = atomGroup.keys.count(::isForeignRepository)
         unsatisfiedTies = tiesOf.keys.filter { it in atomGroup }.sumOf(::unsatisfiedTies)
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
+        forbiddenAtoms = atomGroup.keys.count(::isForbiddenImport)
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
         atomGroup.keys.forEach { countFeatures(it, +1) }
@@ -875,6 +888,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "upward references" to cost.upward() * upwardRefs,
             "displaced files" to cost.displaced() * displacedAtoms,
             "lifted files" to cost.lifted() * liftedAtoms,
+            "forbidden imports" to cost.forbiddenImport() * forbiddenAtoms,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -1011,6 +1025,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result += cost.displaced() * atomGroup.keys.count(::isDisplaced)
         // The atoms lifted up the layer order (D160).
         result += cost.lifted() * atomGroup.keys.count(::isLifted)
+        // The atoms in a group forbidding one of their imports (M10).
+        result += cost.forbiddenImport() * atomGroup.keys.count(::isForbiddenImport)
         // The references going up the layer order, each edge by its ends' layers (DM6).
         if (layers != null) result += cost.upward() * edges
             .filter { isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
@@ -1232,6 +1248,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val repositoryBefore = moved.count(::isForeignRepository)
         val tiesBefore = moved.sumOf(::unsatisfiedTies)
         val contractsBefore = moved.count(::isMisplacedContract)
+        val forbiddenBefore = moved.count(::isForbiddenImport)
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
         moved.forEach { countFeatures(it, -1) }
@@ -1272,6 +1289,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         foreignRepositoryAtoms += moved.count(::isForeignRepository) - repositoryBefore
         unsatisfiedTies += moved.sumOf(::unsatisfiedTies) - tiesBefore
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
+        forbiddenAtoms += moved.count(::isForbiddenImport) - forbiddenBefore
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
         moved.forEach { countFeatures(it, +1) }

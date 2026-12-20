@@ -133,6 +133,22 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `reads imports a package may not make and packages of contracts (M10)`() {
+        val projects = StructureAdapter.selectProjects(build, ":app")
+        val problem = StructureAdapter.problem(projects, bytecode, Depth.PACKAGE, emptySet(), apiModules = setOf("core"),
+            forbid = mapOf("app" to listOf("java.lang.Runnable"))).problem
+
+        val forbidden = problem.forbiddenImports!!
+        assertEquals(mapOf(":app/app" to setOf("java.lang.Runnable")), forbidden.groupForbids)
+        assertEquals(setOf("java.lang.Runnable"), forbidden.atomUses["app.Main"])
+        assertEquals(1, problem.contracts?.level)
+        assertEquals(setOf(":core/core"), problem.contracts?.apiGroups)
+        assertThrows<IllegalArgumentException> {
+            StructureAdapter.problem(projects, bytecode, Depth.PACKAGE, emptySet(), forbid = mapOf("nowhere" to listOf("x")))
+        }
+    }
+
+    @Test
     fun `keeps the module graph acyclic and frozen projects in place`() {
         val constraints = structure(Depth.MODULE, frozen = setOf(":core")).problem.constraints
 

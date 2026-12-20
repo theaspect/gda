@@ -975,6 +975,46 @@ class LayoutTest {
     }
 
     @Test
+    fun `charges each file in a group forbidding one of its imports, once per file (M10)`() {
+        // p2 forbids org.gradle: C there uses it (one file, however many uses); A uses it too but sits in p1.
+        val problem = problem {
+            group("m1") { group("p1") { atoms("A", "B") }; group("p2") { atoms("C") } }
+        }.copy(forbiddenImports = ForbiddenImports(1, mapOf("p2" to setOf("org.gradle")),
+            mapOf("A" to setOf("org.gradle"), "C" to setOf("org.gradle", "kotlin.text.Regex"))))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0,
+            forbiddenImportWeight = 7.0))
+
+        assertEquals(7.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(7.0, layout.breakdown().getValue("forbiddenImport"))
+        // A into p2: a second file there; B (no such import) into p2: free; C out: free of it.
+        assertEquals(7.0, layout.delta(Relocate.atom("A", "p2")))
+        assertEquals(0.0, layout.delta(Relocate.atom("B", "p2")))
+        assertEquals(-7.0, layout.delta(Relocate.atom("C", "p1")))
+        layout.apply(Relocate.atom("A", "p2"))
+        assertEquals(14.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        // A new package forbids nothing.
+        assertEquals(-7.0, layout.delta(Relocate(setOf("A"), 0, Target.New(Target.Existing("m1")))))
+    }
+
+    @Test
+    fun `keeps the incremental forbidden imports equal to the cost from scratch`() {
+        val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 18,
+            crossEdges = 3).problem
+        val packages = planted.groups.filter { it.level == 1 }.map { it.id }
+        val forbidden = planted.copy(forbiddenImports = ForbiddenImports(1, packages.take(4).associateWith { setOf("x") },
+            planted.atoms.keys.filterIndexed { i, _ -> i % 3 == 0 }.associateWith { setOf("x") }))
+        val layout = Layout(forbidden, StructureCost(forbiddenImportWeight = 13.0))
+        val random = Random(19)
+
+        repeat(300) {
+            layout.apply(randomMove(layout, random) ?: return@repeat)
+            assertEquals(layout.costFromScratch(), layout.total, 1e-9 * abs(layout.total))
+        }
+    }
+
+    @Test
     fun `keeps the incremental lifted files equal to the cost from scratch`() {
         val planted = PlantedPartition(modules = 3, packagesPerModule = 3, atomsPerPackage = 4, scrambled = 6, seed = 16,
             crossEdges = 3).problem

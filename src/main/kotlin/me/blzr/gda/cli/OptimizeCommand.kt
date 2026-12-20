@@ -231,6 +231,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             deferredWeight = run.deferredImportWeight,
             typeOnlyWeight = run.typeOnlyImportWeight,
             layers = run.layers,
+            forbid = run.forbid,
             // A pin on a Python file keeps the file; the part a user or import split extracts is a new file (PY16c).
             extractable = (userSplits.keys + importSplits.keys).filterNot { it.endsWith(".__init__") }.toSet(),
         )

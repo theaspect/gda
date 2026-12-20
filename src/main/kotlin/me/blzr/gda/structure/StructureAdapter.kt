@@ -176,6 +176,7 @@ object StructureAdapter {
         typeOnlyWeight: Double = 1.0,
         /** The modules' layer order, lowest first (DM6, D153); a module in none is unconstrained. */
         layers: List<List<String>> = emptyList(),
+        forbid: Map<String, List<String>> = emptyMap(),
         /**
          * Split classes whose extracted parts a pin doesn't hold (PY16c): a pin keeps the file, its name and the rest; a
          * part split off by its users or an import is a new file. R119: a settings page, pinned where the architecture puts it, holds
@@ -551,7 +552,15 @@ object StructureAdapter {
         // A contract is shaped like one (an interface, an enum, a data class, a declarative client or DTO annotation);
         // it must stay in its API module if it started there, and nothing else belongs in one.
         // The `-api` default is the target's naming: another repository's `-api` modules are its applications (R043).
-        val apiGroups = (apiModules ?: projects.map { it.path }.filter { it.endsWith("-api") && it !in repositoryOf }.toSet())
+        // At package depth, names without a colon are packages of contracts only (M10: a data model, R134).
+        val packageApi = depth == Depth.PACKAGE && !apiModules.isNullOrEmpty() && apiModules.none { it.startsWith(":") }
+        val contractLevel = if (packageApi) 1 else moduleLevel
+        val apiGroups = if (packageApi) {
+            val found = groups.filter { it.level == 1 && it.id.substringAfter('/') in apiModules.orEmpty() }
+            val missing = apiModules.orEmpty() - found.map { it.id.substringAfter('/') }.toSet()
+            require(missing.isEmpty()) { "API packages not in the build: $missing" }
+            found.map { it.id }.toSet()
+        } else (apiModules ?: projects.map { it.path }.filter { it.endsWith("-api") && it !in repositoryOf }.toSet())
             .filter { api -> groups.any { it.id == api } }.toSet()
         val shaped = bytecode.flatMap { (project, read) ->
             val byShape = read.shapes.filterValues { it.any { kind -> kind in CONTRACT_SHAPES } }.keys
@@ -560,10 +569,10 @@ object StructureAdapter {
         }.filter { it in atoms }.toSet()
         val moduleOfAtom = { atom: String ->
             generateSequence(atoms.getValue(atom)) { id -> groups.first { it.id == id }.parent }
-                .first { id -> groups.first { it.id == id }.level == moduleLevel }
+                .first { id -> groups.first { it.id == id }.level == contractLevel }
         }
         val contractModel = if (apiGroups.isEmpty()) null else Contracts(
-            level = moduleLevel,
+            level = contractLevel,
             apiGroups = apiGroups,
             contracts = shaped.filter { moduleOfAtom(it) in apiGroups }.toSet(),
             shaped = shaped,
@@ -629,11 +638,40 @@ object StructureAdapter {
             layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
                 ?: packageLayers(layers, groups.filter { it.level == 1 && depth == Depth.PACKAGE }.map { it.id }),
             unitLevel = 1.takeIf { depth == Depth.PACKAGE && groups.count { it.level == moduleLevel && it.id in projectsWithAtoms(atoms) } == 1 },
+            forbiddenImports = if (forbid.isEmpty()) null else forbiddenImports(forbid, groups, depth, bytecode.flatMap { (project, read) ->
+                read.references.mapNotNull { r -> resolve(r.fromClass, project)?.takeIf { it in atoms }?.let { it to r.toClass } }
+            }),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")
+
+    /**
+     * The imports groups may not make (M10): each `forbid` name is a level-1 group, a module at module depth; at package
+     * depth a package of that name, or every package of the module so named. [uses]: (atom, referred class) pairs.
+     * A name matching no group is an error, a typo silently unforbidden.
+     */
+    private fun forbiddenImports(
+        forbid: Map<String, List<String>>, groups: List<Group>, depth: Depth, uses: List<Pair<String, String>>,
+    ): me.blzr.gda.optimize.ForbiddenImports {
+        val level1 = groups.filter { it.level == 1 }
+        val groupForbids = HashMap<String, MutableSet<String>>()
+        for ((name, prefixes) in forbid) {
+            val module = ":" + name.replace('/', ':')
+            val targets = if (depth == Depth.PACKAGE) level1.filter { it.id.substringAfter('/') == name || it.parent == module }
+            else level1.filter { it.id == module }
+            require(targets.isNotEmpty()) { "forbid.$name names no ${if (depth == Depth.PACKAGE) "package or " else ""}module of the build" }
+            targets.forEach { groupForbids.getOrPut(it.id) { HashSet() } += prefixes }
+        }
+        val rules = groupForbids.values.flatten().toSet()
+        val atomUses = HashMap<String, MutableSet<String>>()
+        for ((atom, cls) in uses) {
+            val hit = rules.filter { cls == it || cls.startsWith("$it.") || cls.startsWith("$it$") }
+            if (hit.isNotEmpty()) atomUses.getOrPut(atom) { HashSet() } += hit
+        }
+        return me.blzr.gda.optimize.ForbiddenImports(1, groupForbids, atomUses)
+    }
 
     /** The modules holding an atom (a consumer's placeholder module holds none). */
     private fun projectsWithAtoms(atoms: Map<String, String>): Set<String> = atoms.values.mapTo(HashSet()) { it.substringBefore('/') }
