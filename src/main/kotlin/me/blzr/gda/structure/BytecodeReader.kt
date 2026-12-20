@@ -19,7 +19,8 @@ import java.io.File
  * function (the usual way around a circular import), or under `if TYPE_CHECKING:`; their weights are settings
  * (`python.deferredImportWeight`, `python.typeOnlyImportWeight`). The other kinds weigh the same.
  */
-enum class ReferenceKind { CALL, INHERIT, INSTANTIATE, DEFERRED, TYPE_ONLY }
+/** COMMAND: a command line kept as data, run as a process later (PY22): seen in the report, no edge of the cost. */
+enum class ReferenceKind { CALL, INHERIT, INSTANTIATE, DEFERRED, TYPE_ONLY, COMMAND }
 
 /**
  * [fromClass]'s member [fromMember] uses [toClass]'s member [toMember]. Class names are dotted and top-level: a nested

@@ -110,6 +110,19 @@ object PythonReader {
             return (pkg.dropLast(imp.level - 1) + listOfNotNull(imp.module)).joinToString(".").ifEmpty { null }
         }
 
+        /** PY21: each name [file]'s imports bind, local ones too, to the project's file it reaches. */
+        fun boundFiles(file: PyFile): Map<String, String> = buildMap {
+            for (imp in file.imports) when (imp.kind) {
+                "import" -> imp.module?.let { module ->
+                    val atom = generateSequence(module) { it.substringBeforeLast('.', "").ifEmpty { null } }.firstNotNullOfOrNull(::atomOf)
+                    if (atom != null) put(imp.alias ?: module.substringBefore('.'), atom)
+                }
+                "from" -> base(file, imp)?.let { base ->
+                    for ((name, alias) in imp.names) (atomOf("$base.$name") ?: atomOf(base))?.let { put(alias ?: name, it) }
+                }
+            }
+        }
+
         /** What each package's `__init__` binds by `from … import`: name → (atom, member), for re-exports. */
         val reexports: Map<String, Map<String, Pair<String, String>>> = sources.filter { it.isPackage }.associate { init ->
             init.module to init.imports.filter { it.kind == "from" }.flatMap { imp ->
@@ -234,13 +247,31 @@ object PythonReader {
             // Module-level code ("") counts too: a table of the file's functions filled at import (R115: a command table
             // made its functions look unused once the file split).
             for ((def, uses) in file.defUses) {
+                if (def.startsWith("@")) continue
                 for ((name, n) in uses) if (name in own && name != def) out += Reference(file.module, def, file.module, name, ReferenceKind.CALL, count = n)
             }
             return out
         }
 
+        /**
+         * PY21: top-level names many files bind (a logger, `log`: 40 of 135 files in R127), a convention rather than a
+         * file's own data: no reason to keep a statement with the file.
+         */
+        val conventional: Set<String> = sources.flatMap { it.names.distinct() }.groupingBy { it }.eachCount()
+            .filterValues { it >= 5 && it * 10 >= sources.size }.keys
+
         fun read(): StructureCache.Read {
-            val references = sources.filter { it.error == null }.associate { it.module to references(it) + ownReferences(it) }
+            val read = sources.filter { it.error == null }.associate { it.module to references(it) + ownReferences(it) }
+            // PY22: a command line kept as data (`("orders", "export")` in a job list) reaches what the command table's entry
+            // at those keys reaches in other files (a function looked up by name): a command reference, run as a process.
+            val entries = read.values.flatten().filter { it.fromMember.startsWith("@") }.groupBy { it.fromMember.drop(1) }
+            val sourceOf = sources.associateBy { it.module }
+            val references = read.mapValues { (module, refs) ->
+                refs.filterNot { it.fromMember.startsWith("@") } + sourceOf.getValue(module).stringPaths.flatMap { (def, paths) ->
+                    paths.flatMap { path -> entries[path].orEmpty().filter { it.toClass != module } }
+                        .map { Reference(module, def, it.toClass, it.toMember, ReferenceKind.COMMAND, count = 1) }.distinct()
+                }
+            }
             val byProject = atoms.groupBy(::projectOf)
             val projects = byProject.keys.sorted().map { ProjectInfo(path = it, configurations = emptyList(), failures = emptyMap()) }
             val bytecode = byProject.mapValues { (_, members) ->
@@ -261,7 +292,7 @@ object PythonReader {
             val testUses = HashMap<String, MutableMap<String, Int>>()
             val testReferences = HashMap<String, MutableList<SplitScope.TestReference>>()
             for (test in tests.filter { it.error == null }) {
-                val refs = references(test)
+                val refs = references(test).filterNot { it.fromMember.startsWith("@") }
                 if (refs.isEmpty()) continue
                 val counts = refs.groupingBy { it.toClass }.fold(0) { sum, r -> sum + r.count }
                 val own = ownAtom(test, counts)
@@ -279,6 +310,15 @@ object PythonReader {
                 testUses = testUses.filterValues { it.isNotEmpty() },
                 testProjects = testReferences.keys.toSet(),
                 testReferences = testReferences,
+                statements = sources.filter { it.error == null && it.defStatements.isNotEmpty() }.associate { file ->
+                    val bound = boundFiles(file)
+                    val own = (file.functions.map { it.name } + file.classes.map { it.name } + file.names).toSet() - conventional
+                    file.module to file.defStatements.mapValues { (_, rows) ->
+                        rows.map { (line, end, names) ->
+                            me.blzr.gda.structure.SplitPhase.Statement(line, end, names.mapNotNull { bound[it] }.toSet() - file.module, names.filter { it in own }.toSet())
+                        }
+                    }
+                },
             )
         }
     }

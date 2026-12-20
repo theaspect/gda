@@ -56,6 +56,8 @@ object StructureCache {
         val testIdioms: Map<String, List<CallIdioms.Idioms>> = emptyMap(),
         /** Per project: which of its test classes are test fixtures (`testFixtures`), shared with other projects' tests (Q4). */
         val testFixtures: Map<String, Set<String>> = emptyMap(),
+        /** Python only, never cached (a Python project is read each run): file → function → its statements (PY21). */
+        val statements: Map<String, Map<String, List<SplitPhase.Statement>>> = emptyMap(),
     ) {
         /** The projects outside [include] and what it depends on; empty without an [include]. */
         fun outOfScope(include: String?): Set<String> {

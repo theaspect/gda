@@ -45,8 +45,12 @@ data class PyFile(
     val chains: Map<String, Int> = emptyMap(),
     /** Per top-level function or class (`""`: module-level code), its [uses] (PY16: a file split into parts). */
     val defUses: Map<String, Map<String, Int>> = emptyMap(),
-    /** Per top-level function or class, its [chains]. */
+    /** Per top-level function or class, its [chains]. `"@a/b"`: a module-level dict's entry at keys a, b (PY22). */
     val defChains: Map<String, Map<String, Int>> = emptyMap(),
+    /** Per top-level function or name, its tuples of two strings or more as `a/b`: a command line kept as data (PY22). */
+    val stringPaths: Map<String, List<String>> = emptyMap(),
+    /** Per top-level function, its body statements: first and last line, the names each loads or imports (PY21). */
+    val defStatements: Map<String, List<Triple<Int, Int, List<String>>>> = emptyMap(),
 )
 
 /** The files under one root directory, [module] names relative to it. */
@@ -127,6 +131,10 @@ object PythonJson {
         chains = counts(f["chains"]),
         defUses = map(f["defUses"]).mapValues { counts(it.value) },
         defChains = map(f["defChains"]).mapValues { counts(it.value) },
+        stringPaths = map(f["stringPaths"]).mapValues { strings(it.value) },
+        defStatements = map(f["defStatements"]).mapValues { (_, rows) ->
+            list(rows).map { row -> list(row).let { Triple((it[0] as Number).toInt(), (it[1] as Number).toInt(), strings(it[2])) } }
+        },
     )
 
     @Suppress("UNCHECKED_CAST")

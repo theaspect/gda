@@ -47,6 +47,8 @@ object MoveReport {
         testsOf: (Collection<String>, String) -> String? = { _, _ -> null },
         /** Module packages and their renames (Q23), a JVM convention: off for a Python project, whose package is its path. */
         packageRenames: Boolean = true,
+        /** A split part's function to split by its statements (PY21): a line per move, null when none. */
+        phaseOf: (Collection<String>) -> String? = { null },
     ): String = buildString {
         appendLine("# $title")
         appendLine()
@@ -81,6 +83,7 @@ object MoveReport {
         val classesBefore = startModules.entries.groupBy({ it.value }, { it.key }).filterKeys { it !in frozenModules && it !in otherRepositories }
         val ownPackages = ModulePackages.own(classesBefore, modulePackages, packageDepth)
         val adoptedSection = if (!packageRenames) "" else ModulePackages.section(ownPackages, ModulePackages.adopted(classesBefore, ownPackages, vendorWords))
+        val chains = chainLines(problem, cost, result.moves, startModules, moduleLevel)
         for ((i, move) in result.moves.withIndex()) {
             val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }.toSet()
             val before = layout.terms()
@@ -128,7 +131,7 @@ object MoveReport {
                 churn(atoms, problem.changes) +
                 (testsOf(atoms, target(move))?.let { listOf("", it) } ?: emptyList())
             val triage = Assessments.lines(key, sources, known, Assessments.encode(move.move).orEmpty())
-            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + triage + risk + splitLines + packageLines + alternatives)
+            sections += section(i + 1, move, atoms, before, after, ties, partners, arcsBefore, arcsAfter, breakdownLine + chains[i].orEmpty() + triage + risk + splitLines + (phaseOf(atoms)?.let { listOf("", it) } ?: emptyList()) + packageLines + alternatives)
         }
         appendLine()
         appendLine(
@@ -427,6 +430,40 @@ object MoveReport {
      * Where classes end against where they started (A4), by (from module, to module): a chain of moves through a
      * temporary module collapses into its net result (R029), which is what a pull request does.
      */
+    /**
+     * M9: per move (by index), the lines naming the other moves of the same files (a split file's parts counting as one
+     * file) and the net result: a greedy step judged alone may be half of a change (R115: three moves for two
+     * destinations; R119: a part out, the rest after it, the part back to it). Replays [moves] on a layout of its own.
+     */
+    fun chainLines(
+        problem: Problem, cost: CostFunction, moves: List<ScoredMove>, startModules: Map<String, String>, moduleLevel: Int,
+    ): Map<Int, List<String>> {
+        val replay = Layout(problem, cost)
+        val moved = moves.map { move -> move.nodes.flatMap { replay.atomsIn(it, move.level) }.toSet().also { replay.apply(move.move) } }
+        val end = problem.atoms.keys.associateWith { replay.ancestorOf(it, moduleLevel) }
+        fun file(atom: String) = StructureAdapter.classOf(atom)
+        val files = moved.map { atoms -> atoms.mapTo(HashSet(), ::file) }
+        val result = HashMap<Int, List<String>>()
+        for (i in moves.indices) {
+            val chain = moves.indices.filter { j -> j != i && files[j].any { it in files[i] } }
+            if (chain.isEmpty()) continue
+            val all = (chain + i).sorted()
+            val atoms = all.flatMap { moved[it] }.toSet()
+            val net = atoms.filter { end[it] != startModules[it] }.groupBy { startModules.getValue(it) to end.getValue(it) }
+                .entries.sortedBy { it.key.first }.joinToString("; ") { (pair, list) ->
+                    "${list.map { "`${it.substringBefore('@').substringAfterLast('.')}`" }.sorted().joinToString()} ${pair.first} → ${pair.second}"
+                }.ifEmpty { "nothing moves: the files end where they started" }
+            val later = chain.filter { it > i }.map { it + 1 }
+            val earlier = chain.filter { it < i }.map { it + 1 }
+            val how = listOfNotNull(
+                earlier.takeIf { it.isNotEmpty() }?.let { "continues move${if (it.size > 1) "s" else ""} ${it.joinToString()}" },
+                later.takeIf { it.isNotEmpty() }?.let { "move${if (it.size > 1) "s" else ""} ${it.joinToString()} move${if (it.size > 1) "" else "s"} the same files on" },
+            ).joinToString("; ")
+            result[i] = listOf("", "Chain (M9): $how. Net, moves ${all.joinToString { (it + 1).toString() }} together: $net. Judge the net change.")
+        }
+        return result
+    }
+
     fun netMoves(start: Map<String, String>, end: Map<String, String>): List<Triple<String, String, List<String>>> =
         start.filter { (atom, from) -> end[atom] != null && end[atom] != from }.entries
             .groupBy({ it.value to end.getValue(it.key) }, { it.key })

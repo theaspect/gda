@@ -191,6 +191,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             .filterKeys { file -> !guarded.of(file) && run.freeze.none { frozen -> bytecode[frozen]?.classes?.contains(file) == true } }
             .also { progress("split ${it.size} files by an upward import (PY16b)") }
         for ((file, split) in importSplits) splits[file] = split.groups
+        // PY21: a part's function whose statements divide between its upward import and the file's own members.
+        val moduleOfFile = bytecode.flatMap { (module, read) -> read.classes.map { it to module } }.toMap()
+        val phases = me.blzr.gda.structure.SplitPhase.find(importSplits, read.statements, moduleOfFile::get)
         // M1b (D103): core classes split by vendor; such a split wins over a cohesion one for its class.
         // Classes of API (contract) modules aside: their methods are a contract.
         val apiModules = run.apiModules.toSet().ifEmpty { projects.map { it.path }.filter { it.endsWith("-api") }.toSet() }
@@ -470,11 +473,12 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.structure.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                     me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures, splits)::line,
                     packageRenames = !python,
+                    phaseOf = { atoms -> me.blzr.gda.structure.SplitPhase.line(phases, atoms) },
                 ),
             )
             echo("Report: $reportFile")

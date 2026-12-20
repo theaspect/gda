@@ -338,6 +338,8 @@ object StructureAdapter {
             val factor = when (reference.kind) {
                 ReferenceKind.DEFERRED -> deferredWeight
                 ReferenceKind.TYPE_ONLY -> typeOnlyWeight
+                // PY22: a process started by its command line depends on the command, but imports nothing.
+                ReferenceKind.COMMAND -> 0.0
                 else -> 1.0
             }
             val weight = if (factor == 1.0) reference.count else kotlin.math.ceil(reference.count * factor).toInt()

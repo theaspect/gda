@@ -101,6 +101,14 @@ class PythonReaderTest {
         assertEquals(listOf(":shop.orders"), splits["shop.core.ids"]?.to)
         // Without a layer order nothing goes up.
         assertTrue(me.blzr.gda.structure.ImportSplits.find(read.bytecode, emptyList()).isEmpty())
+        // PY21: of last_order_id's statements, the import (line 12) and the return (15) reach orders; line 14 reads the
+        // file's PREFIX, which stays: a split of the function, not a move of it whole.
+        val moduleOf = read.bytecode.flatMap { (module, b) -> b.classes.map { it to module } }.toMap()
+        val phase = me.blzr.gda.structure.SplitPhase.find(splits, read.statements, moduleOf::get).single()
+        assertEquals(listOf(12..12, 15..15), phase.upLines)
+        assertEquals(listOf(14..14), phase.otherLines)
+        assertEquals(setOf("PREFIX"), phase.stays)
+        assertTrue("| `shop.core.ids` | `last_order_id` | :shop.orders | 12, 15 | 14 | `PREFIX` |" in me.blzr.gda.structure.SplitPhase.section(listOf(phase)))
     }
 
     @Test
@@ -125,10 +133,21 @@ class PythonReaderTest {
     }
 
     @Test
+    fun `a command line kept as data reaches what the command table's entry reaches (PY22)`() {
+        // orders/jobs.py names ("report", "total"); web/commands.py's GROUPS["report"]["total"] looks up report.total.
+        val job = refs("shop.orders.jobs").single { it.toClass == "shop.orders.report" }
+        assertEquals("JOBS" to "total", job.fromMember to job.toMember)
+        assertEquals(ReferenceKind.COMMAND, job.kind)
+        // The table's own wiring (its helper) is not copied, and no entry shows as a member of its own.
+        assertTrue(refs("shop.orders.jobs").none { it.toClass == "shop.web.commands" })
+        assertTrue(read.bytecode.values.flatMap { it.references }.none { it.fromMember.startsWith("@") })
+    }
+
+    @Test
     fun `a function looked up by name is a reference to it (PY18)`() {
         // web/commands.py: _run(name) does getattr(report, name); the table calls _run("total").
         val byName = refs("shop.web.commands").filter { it.toClass == "shop.orders.report" && it.toMember == "total" }
-        assertEquals(setOf("COMMANDS"), byName.map { it.fromMember }.toSet())
+        assertEquals(setOf("COMMANDS", "GROUPS"), byName.map { it.fromMember }.toSet())
     }
 
     @Test

@@ -23,6 +23,31 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R127: chains named per move, command lines as data, functions to split (2026-12-20)
+
+**Setup.** The owner's Python project on the snapshot, R126's configuration, with three additions to what gda reads and
+reports: each move names the chain it belongs to and its net change (M9, D170); a tuple of strings naming a command
+table's key path refers to what that entry reaches (PY22, D171); a part split off by an upward import whose function's
+statements divide between the import and the file's own members is listed as a Split Phase (PY21, D172).
+
+**Facts.**
+
+- The job list's five command lines into the command table are seen: the runner now reaches the command files.
+  Counted first as deferred imports, they made the command functions used from a lower layer, and one file's part was
+  split off to move down to the jobs (−12.7); as a kind of their own that adds no edge to the cost, that move is gone.
+- Split Phase, first: three functions, one only because its other lines used the file's logger (a name 40 of 135
+  files bind). The data folder's summary appeared only once a dict returned whole counted by its entries (its folder
+  facts and its models list are entries of one dict). With a top-level name many files bind left out: two functions.
+- Both judged **Agree**: the summary's lines (32 and the models entry, 38–39) are the owner's own to-do item; the
+  installer's wait splits into the core's process wait and the secret store's agent wait, the second called by the
+  one caller already at the top (the owner's item 19 names that import). Gaps: a local variable crossing the split
+  (the wait's deadline) is not listed as a parameter; which callers read which entries of a returned dict is not seen.
+- The moves: 3, each judged Agree before: **Agree 3, Partly 0, Disagree 0**; no chain among them.
+
+**Conclusions.** Some changes the owner wants are no move of a file: a function split by statements is one, and the
+report can name it with its lines. A command line is a dependency to show, not an import to price. Agreement holds at
+3/0/0 for the moves, with two Agree recommendations beside them.
+
 ## R123–R126: a part's closure, lookups by name, imports counted once (2026-12-20)
 
 **Setup.** The owner's Python project on the snapshot, R122's configuration. R122's assessment: the catalog part (a

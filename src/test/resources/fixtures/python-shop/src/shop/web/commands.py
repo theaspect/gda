@@ -9,3 +9,6 @@ def _run(name):
 
 
 COMMANDS = {"total": _run("total")}
+
+# A command table by group and name; a job list elsewhere names its commands by their command line (PY22).
+GROUPS = {"report": ("reports", {"total": _run("total")})}

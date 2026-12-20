@@ -46,11 +46,11 @@ object ModuleCycles {
             appendLine("| From | To | Load | Deferred | Type | Heaviest |")
             appendLine("| --- | --- | --- | --- | --- | --- |")
             for (arc in cycle.arcs) {
-                val load = arc.byKind.filterKeys { it != ReferenceKind.DEFERRED && it != ReferenceKind.TYPE_ONLY }.values.sum()
-                appendLine("| `${arc.from}` | `${arc.to}` | $load | ${arc.byKind[ReferenceKind.DEFERRED] ?: 0} | " +
+                val load = arc.byKind.filterKeys { it != ReferenceKind.DEFERRED && it != ReferenceKind.TYPE_ONLY && it != ReferenceKind.COMMAND }.values.sum()
+                appendLine("| `${arc.from}` | `${arc.to}` | $load | ${(arc.byKind[ReferenceKind.DEFERRED] ?: 0) + (arc.byKind[ReferenceKind.COMMAND] ?: 0)} | " +
                     "${arc.byKind[ReferenceKind.TYPE_ONLY] ?: 0} | ${arc.examples.joinToString("; ") { "`$it`" }} |")
             }
-            val deferredOnly = cycle.arcs.count { arc -> arc.byKind.keys.all { it == ReferenceKind.DEFERRED || it == ReferenceKind.TYPE_ONLY } }
+            val deferredOnly = cycle.arcs.count { arc -> arc.byKind.keys.all { it == ReferenceKind.DEFERRED || it == ReferenceKind.COMMAND || it == ReferenceKind.TYPE_ONLY } }
             appendLine()
             appendLine("${cycle.arcs.size} dependencies; $deferredOnly held by deferred or type-only imports alone.")
         }

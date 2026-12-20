@@ -50,8 +50,8 @@ object Layering {
         appendLine("| From | To | Load | Deferred | Type | Heaviest |")
         appendLine("| --- | --- | --- | --- | --- | --- |")
         for (u in upward) {
-            val load = u.byKind.filterKeys { it != ReferenceKind.DEFERRED && it != ReferenceKind.TYPE_ONLY }.values.sum()
-            appendLine("| `${u.from}` (${u.fromLayer}) | `${u.to}` (${if (u.toLayer == Int.MAX_VALUE) "none" else u.toLayer}) | $load | ${u.byKind[ReferenceKind.DEFERRED] ?: 0} | " +
+            val load = u.byKind.filterKeys { it != ReferenceKind.DEFERRED && it != ReferenceKind.TYPE_ONLY && it != ReferenceKind.COMMAND }.values.sum()
+            appendLine("| `${u.from}` (${u.fromLayer}) | `${u.to}` (${if (u.toLayer == Int.MAX_VALUE) "none" else u.toLayer}) | $load | ${(u.byKind[ReferenceKind.DEFERRED] ?: 0) + (u.byKind[ReferenceKind.COMMAND] ?: 0)} | " +
                 "${u.byKind[ReferenceKind.TYPE_ONLY] ?: 0} | ${u.examples.joinToString("; ") { "`$it`" }} |")
         }
         appendLine()

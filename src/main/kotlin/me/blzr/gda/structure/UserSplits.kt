@@ -25,7 +25,8 @@ object UserSplits {
         val layerOf = layers.flatMapIndexed { i, layer -> layer.map { it to i } }.toMap()
         val moduleOf = bytecode.flatMap { (module, read) -> read.classes.map { it to module } }.toMap()
         val references = bytecode.values.flatMap { it.references }
-        val outside = references.filter { it.fromClass != it.toClass && it.toMember.isNotEmpty() }
+        // A command line kept as data (PY22) starts a process: no reason to move a command down to it.
+        val outside = references.filter { it.fromClass != it.toClass && it.toMember.isNotEmpty() && it.kind != ReferenceKind.COMMAND }
         // Who outside the file uses each of its members: member -> the modules using it.
         val usedBy = outside.groupBy({ it.toClass to it.toMember }, { moduleOf[it.fromClass] })
         // What each outside function reads of a file: file -> the member sets read together.

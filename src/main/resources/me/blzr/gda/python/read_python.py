@@ -24,6 +24,10 @@ Output: {"roots": [{"root": ..., "files": [file...]}]}, one file:
     defChains  per top-level function or class: its dotted attribute chains (PY16)
     chains     {dotted attribute chain: occurrences}, e.g. "store.blocks.Block"; a lookup by name counts as the chain it
                names (PY18): `getattr(steps, "ocr")`, or a call `run("ocr")` of a function doing `getattr(steps, param)`
+    stringPaths per top-level function or name: its tuples and lists of two strings or more, as "a/b" (PY22)
+    defStatements per top-level function: its body's statements as [line, end line, [names it loads or imports]] (PY21);
+               a dict returned or assigned whole, by its entries
+    (in defUses and defChains, a key "@a/b" holds what a module-level dict's entry at keys a, b uses: a command table)
 """
 import ast
 import json
@@ -73,6 +77,8 @@ class Reader(ast.NodeVisitor):
         self.depth = 0  # inside a function or class body: imports there are local
         self.dynamic = None  # the line of a call importing a module by name (importlib.import_module, __import__)
         self.dispatch = {}  # PY18: function name -> (its parameter's index, the dotted object it looks the parameter up on)
+        self.shadow = False  # PY22: reading a table's entry again under its key path: per entry only, not file-wide
+        self.string_paths = {}  # PY22: top-level function or name -> the string tuples it holds
 
     def visit_If(self, node):
         if is_main_guard(node.test):
@@ -160,10 +166,40 @@ class Reader(ast.NodeVisitor):
 
     def visit_Assign(self, node):
         self._names(node.targets)
+        if self.depth == 0 and self.top == "":
+            self._entries(node.value, [])
         self._owned(node, [n for t in node.targets for n in self._bound(t)])
+
+    def _entries(self, node, path):
+        """PY22: a module-level dict's entries by key path (nested dicts, through tuples and lists), each read again
+        under "@a/b" so a string tuple naming the path elsewhere reaches what the entry uses."""
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
+                    continue
+                inner = path + [key.value]
+                if len(inner) >= 2:
+                    top, self.top, self.shadow = self.top, "@" + "/".join(inner), True
+                    self.visit(value)
+                    self.top, self.shadow = top, False
+                self._entries(value, inner)
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            for element in node.elts:
+                self._entries(element, path)
+
+    def _strings(self, node):
+        values = [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+        if not self.shadow and len(values) >= 2 and len(values) == len(node.elts):
+            self.string_paths.setdefault(self.top, set()).add("/".join(values))
+        self.generic_visit(node)
+
+    visit_Tuple = _strings
+    visit_List = _strings
 
     def visit_AnnAssign(self, node):
         self._names([node.target])
+        if self.depth == 0 and self.top == "" and node.value is not None:
+            self._entries(node.value, [])
         self._owned(node, self._bound(node.target))
 
     def visit_AugAssign(self, node):
@@ -189,20 +225,23 @@ class Reader(ast.NodeVisitor):
         self.generic_visit(node)
 
     def _chain(self, chain):
-        self.chains[chain] = self.chains.get(chain, 0) + 1
+        if not self.shadow:
+            self.chains[chain] = self.chains.get(chain, 0) + 1
         own = self.def_chains.setdefault(self.top, {})
         own[chain] = own.get(chain, 0) + 1
 
     def visit_Name(self, node):
         if isinstance(node.ctx, ast.Load):
-            self.uses[node.id] = self.uses.get(node.id, 0) + 1
+            if not self.shadow:
+                self.uses[node.id] = self.uses.get(node.id, 0) + 1
             own = self.def_uses.setdefault(self.top, {})
             own[node.id] = own.get(node.id, 0) + 1
 
     def visit_Attribute(self, node):
         chain = dotted(node)
         if chain and isinstance(node.ctx, ast.Load):
-            self.chains[chain] = self.chains.get(chain, 0) + 1
+            if not self.shadow:
+                self.chains[chain] = self.chains.get(chain, 0) + 1
             own = self.def_chains.setdefault(self.top, {})
             own[chain] = own.get(chain, 0) + 1
         # The chain's inner parts are not chains of their own: only the root name counts as a use.
@@ -210,6 +249,32 @@ class Reader(ast.NodeVisitor):
         while isinstance(inner, ast.Attribute):
             inner = inner.value
         self.visit(inner)
+
+
+def statements(tree):
+    """PY21: each top-level function's body statements, with the names each loads or binds by an import."""
+    found = {}
+    for function in tree.body:
+        if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        rows = []
+        for statement in function.body:
+            # A dict returned or assigned whole counts by its entries: its keys may serve different callers (R122).
+            value = statement.value if isinstance(statement, (ast.Return, ast.Assign, ast.AnnAssign)) else None
+            if isinstance(value, ast.Dict) and value.keys and all(k is not None for k in value.keys):
+                parts = [(k, v) for k, v in zip(value.keys, value.values)]
+            else:
+                parts = [(statement, statement)]
+            for first, last in parts:
+                names = set()
+                for node in ast.walk(first) if first is last else list(ast.walk(first)) + list(ast.walk(last)):
+                    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                        names.add(node.id)
+                    elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                        names.update((a.asname or a.name).split(".")[0] for a in node.names)
+                rows.append([first.lineno, getattr(last, "end_lineno", last.lineno), sorted(names)])
+        found[function.name] = rows
+    return found
 
 
 def literal(node):
@@ -274,7 +339,8 @@ def read_file(root, path):
                                    "line": reader.dynamic, "typeOnly": False, "local": True})
     entry.update(imports=reader.imports, classes=reader.classes, functions=reader.functions, names=reader.names,
                  main=reader.main, uses=reader.uses, chains=reader.chains, defUses=reader.def_uses,
-                 defChains=reader.def_chains)
+                 defChains=reader.def_chains, stringPaths={k: sorted(v) for k, v in reader.string_paths.items()},
+                 defStatements=statements(tree))
     return entry
 
 
