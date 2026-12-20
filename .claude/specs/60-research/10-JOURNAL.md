@@ -23,6 +23,25 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R151: the shared job core as a planned consumer (2026-12-20)
+
+**Setup.** R147's configuration of the Gradle target plus a planned consumer: the 15 classes of the job core the owner
+named (Q122: the entity, its state and parameters, the repository, the launcher, the base controller; the jobs stay
+implementations, the job type enum stays each service's own, Q123), with the sibling service's published modules and
+its forbidden framework (another major version, checked in both build files). The start alone.
+
+**Facts.** The core needs 462 classes transitively, 108 of them unloadable in the sibling; the most from a DSL module
+(195) and the domain module (126). It reaches an application (its base controller lives in one): the consumer cost
+1 000 000 by D067's weight; 2 161 classes outside the published modules (43 220 at 20 each) counted over every class
+the consumer's closure brings. The consumer moves offer two moves, both closing a cycle. The job type enum has 40
+constants and only metadata; 188 files refer to it, three enumerate it and one switches on it.
+
+**Conclusions.** The shared implementation is far from a module move: the core reaches the DSL and the domain module
+and lives partly in an application, on a framework version the sibling can't load. What the model shows is the size
+of the precondition, not a move. A closed enum of job kinds in the core is knowledge coupling, not a code cycle: an
+interface the core knows plus a registry is the usual way out, and it is the target's design, recorded in a private
+finding. Open: which core class pulls in the DSL.
+
 ## R146–R150: a table is a database's; feature moves; the reassessment (2026-12-20)
 
 **Setup.** On R145's configuration of the Gradle target. R146: effects from the target's own modules only (D179; the
