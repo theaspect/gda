@@ -18,7 +18,7 @@ import java.io.File
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 26
+    const val VERSION = 27
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 

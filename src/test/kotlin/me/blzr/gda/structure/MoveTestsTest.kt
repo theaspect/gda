@@ -33,4 +33,17 @@ class MoveTestsTest {
         // Moving into :app, its own tests there need nothing.
         assertEquals(true, tests.line(listOf("a.Service"), ":app")!!.contains("1 other test class uses them: :lib 1 (each module's tests need :app)"))
     }
+
+    @Test
+    fun `a split part's tests are those touching its members (PY19)`() {
+        val refs = mapOf(":app" to listOf(
+            SplitScope.TestReference("t.PageTest", "a.Page", "draw"), SplitScope.TestReference("t.CatalogTest", "a.Page", "change"),
+        ))
+        val tests = MoveTests(refs, emptyMap(), splits = mapOf("a.Page" to listOf(setOf("draw"), setOf("change"))))
+        assertEquals("Tests (Q4): 1 other test class uses them: :app 1 (each module's tests need :core).", tests.line(listOf("a.Page#2"), ":core"))
+        // The rest keeps its own test (named after it) and no other.
+        assertEquals("Tests (Q4): 1 own test class moves with them (`PageTest`).", tests.line(listOf("a.Page"), ":core"))
+        // Unsplit, the file's every test.
+        assertEquals(true, MoveTests(refs, emptyMap()).line(listOf("a.Page"), ":core")!!.contains("1 other test class uses them: :app 1"))
+    }
 }

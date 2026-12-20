@@ -24,8 +24,12 @@ object Cohesion {
         return byClass.mapNotNull { (cls, references) ->
             if (cls in exclude) return@mapNotNull null
             // A method has a body: references to members. A field's declaration only names types (no member).
+            // A Python file declares its functions and classes (a reference to itself); its top-level names are its
+            // fields, their module-level statements no methods: a table of the file's functions joins no halves (PY20).
+            val declared = references.filter { it.fromMember == it.toMember && it.toClass == cls }.map { it.fromMember }.toSet()
             val methods = references.filter { it.toMember.isNotEmpty() }.map { it.fromMember }
-                .filter { !BOILERPLATE.matches(it.substringAfterLast('.')) && !isCompanionPlumbing(it) }.toSet()
+                .filter { !BOILERPLATE.matches(it.substringAfterLast('.')) && !isCompanionPlumbing(it) }
+                .filter { declared.isEmpty() || it in declared }.toSet()
             if (methods.size < minGroups * minMethods) return@mapNotNull null
             val parent = methods.associateWith { it }.toMutableMap()
             fun root(m: String): String { var r = m; while (parent[r] != r) r = parent.getValue(r); return r }

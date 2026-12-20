@@ -18,9 +18,12 @@ Output: {"roots": [{"root": ..., "files": [file...]}]}, one file:
     names      top-level names bound by assignments
     main       whether it has `if __name__ == "__main__":`
     uses       {name: loads of that name}
-    defUses    per top-level function or class ("" for module-level code): its loads of each name (PY16)
+    defUses    per top-level function or class ("" for module-level code): its loads of each name (PY16); a
+               module-level statement binding or changing a top-level name (`X = ...`, `X[k] = ...`, `X += ...`,
+               `X.update(...)`) counts under that name, and the other names of a tuple target use the first (PY20)
     defChains  per top-level function or class: its dotted attribute chains (PY16)
-    chains     {dotted attribute chain: occurrences}, e.g. "store.blocks.Block"
+    chains     {dotted attribute chain: occurrences}, e.g. "store.blocks.Block"; a lookup by name counts as the chain it
+               names (PY18): `getattr(steps, "ocr")`, or a call `run("ocr")` of a function doing `getattr(steps, param)`
 """
 import ast
 import json
@@ -69,6 +72,7 @@ class Reader(ast.NodeVisitor):
         self.type_only = 0
         self.depth = 0  # inside a function or class body: imports there are local
         self.dynamic = None  # the line of a call importing a module by name (importlib.import_module, __import__)
+        self.dispatch = {}  # PY18: function name -> (its parameter's index, the dotted object it looks the parameter up on)
 
     def visit_If(self, node):
         if is_main_guard(node.test):
@@ -123,23 +127,71 @@ class Reader(ast.NodeVisitor):
     visit_FunctionDef = _function
     visit_AsyncFunctionDef = _function
 
-    def visit_Assign(self, node):
-        if self.depth == 0:
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    self.names.append(target.id)
+    def _bound(self, target):
+        """The top-level names a module-level target binds: `X`, `X, Y`, or `X[k]`/`X.a` of a name bound before."""
+        if isinstance(target, ast.Name):
+            return [target.id]
+        if isinstance(target, (ast.Tuple, ast.List)):
+            return [n for e in target.elts for n in self._bound(e)]
+        if isinstance(target, ast.Starred):
+            return self._bound(target.value)
+        root = dotted(target.value) if isinstance(target, (ast.Subscript, ast.Attribute)) else None
+        root = root.split(".")[0] if root else None
+        return [root] if root in self.names else []
+
+    def _owned(self, node, owners):
+        """PY20: a module-level statement building top-level names counts under the first; the others use it."""
+        if self.depth > 0 or self.top != "" or not owners:
+            return self.generic_visit(node)
+        self.top = owners[0]
         self.generic_visit(node)
+        self.top = ""
+        for other in owners[1:]:
+            if other != owners[0]:
+                own = self.def_uses.setdefault(other, {})
+                own[owners[0]] = own.get(owners[0], 0) + 1
+
+    def _names(self, targets):
+        if self.depth == 0:
+            for target in targets:
+                for name in (self._bound(target) if isinstance(target, (ast.Name, ast.Tuple, ast.List)) else []):
+                    if name not in self.names:
+                        self.names.append(name)
+
+    def visit_Assign(self, node):
+        self._names(node.targets)
+        self._owned(node, [n for t in node.targets for n in self._bound(t)])
 
     def visit_AnnAssign(self, node):
-        if self.depth == 0 and isinstance(node.target, ast.Name):
-            self.names.append(node.target.id)
-        self.generic_visit(node)
+        self._names([node.target])
+        self._owned(node, self._bound(node.target))
+
+    def visit_AugAssign(self, node):
+        self._owned(node, self._bound(node.target))
+
+    def visit_Expr(self, node):
+        call = node.value if isinstance(node.value, ast.Call) else None
+        name = dotted(call.func) if call is not None and isinstance(call.func, ast.Attribute) else None
+        root = name.split(".")[0] if name else None
+        self._owned(node, [root] if root in self.names else [])
 
     def visit_Call(self, node):
         name = dotted(node.func)
         if self.dynamic is None and name and (name == "__import__" or name.split(".")[-1] == "import_module"):
             self.dynamic = node.lineno
+        # PY18: a lookup by a literal name is the chain it names.
+        if name == "getattr" and len(node.args) >= 2 and dotted(node.args[0]) and literal(node.args[1]):
+            self._chain(dotted(node.args[0]) + "." + literal(node.args[1]))
+        elif name in self.dispatch:
+            index, target = self.dispatch[name]
+            if index < len(node.args) and literal(node.args[index]):
+                self._chain(target + "." + literal(node.args[index]))
         self.generic_visit(node)
+
+    def _chain(self, chain):
+        self.chains[chain] = self.chains.get(chain, 0) + 1
+        own = self.def_chains.setdefault(self.top, {})
+        own[chain] = own.get(chain, 0) + 1
 
     def visit_Name(self, node):
         if isinstance(node.ctx, ast.Load):
@@ -158,6 +210,29 @@ class Reader(ast.NodeVisitor):
         while isinstance(inner, ast.Attribute):
             inner = inner.value
         self.visit(inner)
+
+
+def literal(node):
+    """The text of a string constant that is an identifier, else None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier():
+        return node.value
+    return None
+
+
+def dispatchers(tree):
+    """PY18: top-level functions looking one of their parameters up by name, `getattr(obj, param)` anywhere in their
+    body (a closure's too): name -> (the parameter's index, the dotted object)."""
+    found = {}
+    for statement in tree.body:
+        if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        params = [a.arg for a in statement.args.posonlyargs + statement.args.args]
+        for node in ast.walk(statement):
+            if (isinstance(node, ast.Call) and dotted(node.func) == "getattr" and len(node.args) >= 2
+                    and isinstance(node.args[1], ast.Name) and node.args[1].id in params and dotted(node.args[0])):
+                found[statement.name] = (params.index(node.args[1].id), dotted(node.args[0]))
+                break
+    return found
 
 
 MODULE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
@@ -188,6 +263,7 @@ def read_file(root, path):
         entry["error"] = f"{type(e).__name__}: {e}"
         return entry
     reader = Reader()
+    reader.dispatch = dispatchers(tree)
     reader.visit(tree)
     if reader.dynamic is not None:
         # PY13: a file importing modules by name; its module-level strings that look like module names are the

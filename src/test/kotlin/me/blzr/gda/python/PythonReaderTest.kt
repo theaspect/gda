@@ -87,8 +87,9 @@ class PythonReaderTest {
         assertEquals("total", money.fromMember)
         val split = me.blzr.gda.structure.Cohesion.find(read.bytecode, minMethods = 2).single { it.cls == "shop.orders.report" }
         assertEquals(setOf(setOf("_upper", "label"), setOf("doubled", "total")), split.groups.map { it.methods.toSet() }.toSet())
-        // Module-level code ("") using the file's functions references them, so neither half looks unused.
-        assertEquals(setOf("label", "total"), refs("shop.orders.report").filter { it.fromMember == "" && it.toClass == "shop.orders.report" }.map { it.toMember }.toSet())
+        // A module-level table of the file's functions references them from its own name (PY20), so neither half looks
+        // unused, and the table joins no halves.
+        assertEquals(setOf("label", "total"), refs("shop.orders.report").filter { it.fromMember == "ACTIONS" && it.toClass == "shop.orders.report" }.map { it.toMember }.toSet())
     }
 
     @Test
@@ -104,14 +105,30 @@ class PythonReaderTest {
 
     @Test
     fun `a file's members a lower layer uses are a part of their own, with what they use (PY16c)`() {
-        // web/format.py: price (with _symbol and CURRENCY) is used by orders/receipt.py, a layer below; page by no one.
+        // web/format.py: price (with _symbol and its table) is used by orders/receipt.py, a layer below; page by no one.
         val layers = listOf(listOf(":shop.core"), listOf(":shop.orders"), listOf(":shop.web"))
         val split = me.blzr.gda.structure.UserSplits.find(read.bytecode, layers)["shop.web.format"]
-        assertEquals(listOf(setOf("page"), setOf("price", "_symbol", "CURRENCY")), split?.groups)
+        // The table the price reads goes with the module-level code building it: the merge and the function it calls (PY20).
+        assertEquals(listOf(setOf("page"), setOf("price", "_symbol", "SYMBOLS", "CURRENCY", "_extra", "_loaded")), split?.groups?.map { g -> g - setOf("NAMES", "LABELS") })
+        // A name left behind reading the part's private merge joins it; so does one the receipt reads with the price.
+        assertEquals(setOf("NAMES", "LABELS"), split!!.groups[1].intersect(setOf("NAMES", "LABELS")))
         assertEquals(setOf(":shop.orders"), split?.users)
         // The same layer or one above is no reason: with web below orders, nothing splits.
         val flipped = listOf(listOf(":shop.core"), listOf(":shop.web"), listOf(":shop.orders"))
         assertTrue("shop.web.format" !in me.blzr.gda.structure.UserSplits.find(read.bytecode, flipped))
+    }
+
+    @Test
+    fun `an import repeated in two functions counts each use once`() {
+        val format = refs("shop.web.admin").filter { it.toClass == "shop.web.format" }
+        assertEquals(mapOf("page" to 1, "price" to 1), format.associate { it.toMember to it.count })
+    }
+
+    @Test
+    fun `a function looked up by name is a reference to it (PY18)`() {
+        // web/commands.py: _run(name) does getattr(report, name); the table calls _run("total").
+        val byName = refs("shop.web.commands").filter { it.toClass == "shop.orders.report" && it.toMember == "total" }
+        assertEquals(setOf("COMMANDS"), byName.map { it.fromMember }.toSet())
     }
 
     @Test
@@ -157,7 +174,7 @@ class PythonReaderTest {
         val configured = PythonReader.read(dir, SystemPython(), modules = mapOf("money" to listOf("shop.core.money"), "shopfront" to listOf("shop.web", "shop.__main__")))
         assertEquals(listOf(":money", ":shop", ":shop.core", ":shop.orders", ":shop.plugins.csv", ":shopfront"), configured.projects.map { it.path })
         assertEquals(setOf("shop.core.money"), configured.bytecode.getValue(":money").classes)
-        assertEquals(setOf("shop.__main__", "shop.web.__init__", "shop.web.app", "shop.web.format"), configured.bytecode.getValue(":shopfront").classes)
+        assertEquals(setOf("shop.__main__", "shop.web.__init__", "shop.web.admin", "shop.web.app", "shop.web.commands", "shop.web.format"), configured.bytecode.getValue(":shopfront").classes)
         assertTrue(":money" in configured.dependsOn.getValue(":shopfront"))
     }
 

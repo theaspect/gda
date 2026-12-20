@@ -182,8 +182,6 @@ object StructureAdapter {
          * the catalog the runner uses, which should move down.
          */
         extractable: Set<String> = emptySet(),
-        /** Split classes whose parts the lift term leaves alone: split off by an upward import, to go up (D159, D160). */
-        liftable: Set<String> = emptySet(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -626,8 +624,7 @@ object StructureAdapter {
                 )
             },
             subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
-            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
-                ?.copy(liftable = liftable.flatMap { splitParts[it].orEmpty().drop(1) }.flatMap { part -> atoms.keys.filter { it.substringBefore('@') == part } }.toSet()),
+            layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }

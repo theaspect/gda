@@ -23,6 +23,49 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R123–R126: a part's closure, lookups by name, imports counted once (2026-12-20)
+
+**Setup.** The owner's Python project on the snapshot, R122's configuration. R122's assessment: the catalog part (a
+settings page's catalog, moving to the core) left behind the module-level merge building it at import, its builder
+and two constants; the summary part moved whole where only its models list should. R123: module-level statements
+counted under the name they build (D164). R124: lookups by name as references (D166), and the part closed over
+private reads and the tables read with it (D165). The report's tests line counts a part's own tests, and a part's
+members enter its verdict's hash (D167). R125: an import repeated in several functions counted once (D169). R126:
+R125 without R122's lift exemption for parts split off by an upward import (D168).
+
+**Facts.**
+
+- R123: the catalog part takes the merge, its builder and the two constants (12 members); the moves as R122's. The
+  triage first gave the grown part R122's verdict (a key names the part, not its members): fixed (D167), the four
+  part moves re-assessed. **Agree 3, Partly 5, Disagree 0**: the three unchanged parts' verdicts held; the catalog
+  part now self-contained (it can live in the core alone), but a section table rebuilt from its private merge stayed
+  in the page, and so did the tables a command reads with the catalog.
+- R124, first try: the tables-read-together rule counting functions too took nearly the whole page into the part
+  (the page's handlers read the catalog with the drawing functions), which then moved to the steps. Names only
+  (D165): the part takes the section and when-applies tables (14 members) and moves to the core (−28.3).
+- R124: the two command parts no longer move (−549, −722 in R123): the core's table reaching them through `getattr`
+  is now a reference, and moved, they would add dependencies on a cycle (19 → 21).
+- R124 assessed: the catalog part **Agree** (item 17's catalog, layering and validation, self-contained; every caller
+  served from the core; the page keeps the drawing): **Agree 4, Partly 2, Disagree 0**. It also found the report's
+  count of a command file's references to the part wrong: 56 for 8, the file importing the page in seven functions,
+  each import counting every use in the file.
+- R125: imports counted once, the references fall from 3 171 to 2 411 (a quarter were such copies), and the moves
+  change: the catalog part's modularity falls from −32.3 to −6.5 (−2.5 in all), and the runner's part calling it,
+  split off by its upward import and exempt from the lift price, moves up into the viewer instead (−3.6) for the same
+  upward reference. The secret store's commands no longer move (+2.6).
+- R126: without the exemption, 3 moves, each judged Agree before: **Agree 3, Partly 0, Disagree 0**. The data folder's
+  summary part (Partly in R122, the owner preferring a split of the function) no longer moves.
+
+**Conclusions.** A part is a file of its own only if it carries what builds it at import; the reader now attributes
+module-level code to the names it builds, which also keeps a table of a file's functions from gluing its halves.
+Reading together is evidence for tables, not for functions. A lookup by a literal name is a reference like any other:
+seen, the move it hid closes a cycle, which is what the assessments said in words (publish the command, then move
+it). An upward reference is fixed by moving the callee down or the caller up; with the
+caller's part exempt from the lift, the search took the wrong one as soon as the counts were honest, so the exemption
+(added in R122 on no verdict) is gone. Earlier runs' modularity was inflated where files repeat local imports: R095–R124's
+numbers stand as measured, with that bias. Agreement: R122 3/5/0 → R124 4/2/0 → R126 3/0/0. Open: splits below the
+function (PY21), command lines kept as data, net moves (M9).
+
 ## R118–R122: a file split by its users, the lift price, `--try` (2026-12-20)
 
 **Setup.** The owner's Python project on the snapshot, R117's configuration. The aim: the change two earlier

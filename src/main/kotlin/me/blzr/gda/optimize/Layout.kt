@@ -160,8 +160,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** Each atom's listed layer at the start, for the lift term (D160); empty when its weight is 0. */
     private val startLayer: Map<String, Int> = if (cost.lifted() == 0.0) emptyMap() else problem.layers?.let { l ->
-        problem.atoms.filterKeys { it !in l.liftable }
-            .mapNotNull { (atom, group) -> l.groupLayer[startChain(group)[l.level - 1]]?.let { atom to it } }.toMap()
+        problem.atoms.mapNotNull { (atom, group) -> l.groupLayer[startChain(group)[l.level - 1]]?.let { atom to it } }.toMap()
     }.orEmpty()
 
     /** The atoms in a higher listed layer than their start's (D160). */

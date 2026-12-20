@@ -170,7 +170,9 @@ object PythonReader {
                     }
                 }
             }
-            for (imp in file.imports) {
+            // The same import repeated (a local import in each of seven functions) binds the same name once: each copy
+            // would count every use in the file again (R124: 8 references counted 56).
+            for (imp in file.imports.distinctBy { it.copy(line = 0) }) {
                 current = imp
                 when (imp.kind) {
                     "import" -> {

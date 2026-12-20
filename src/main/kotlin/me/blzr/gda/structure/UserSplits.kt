@@ -10,6 +10,11 @@ package me.blzr.gda.structure
  * Reads the references per top-level function (`fromMember`) and each function's declaration (a reference to itself).
  * A module in no layer is the top: its use is never from below. A file used from below as a whole is no split: the
  * whole file moves.
+ *
+ * PY20: the part is closed over the module-level statements building its names (the reader counts them under the name
+ * they bind), and two more rules (R123's assessment): a member left behind that reads a private (`_`) member of the
+ * part joins it (a table rebuilt from a private merge), and the names (tables, not functions) an outside function
+ * reads together with the part join it (a command reading the catalog, its sections and when a change applies).
  */
 object UserSplits {
     /** The file's members in two groups, the rest first; [users] the lower modules using the part. */
@@ -20,9 +25,12 @@ object UserSplits {
         val layerOf = layers.flatMapIndexed { i, layer -> layer.map { it to i } }.toMap()
         val moduleOf = bytecode.flatMap { (module, read) -> read.classes.map { it to module } }.toMap()
         val references = bytecode.values.flatMap { it.references }
+        val outside = references.filter { it.fromClass != it.toClass && it.toMember.isNotEmpty() }
         // Who outside the file uses each of its members: member -> the modules using it.
-        val usedBy = references.filter { it.fromClass != it.toClass && it.toMember.isNotEmpty() }
-            .groupBy({ it.toClass to it.toMember }, { moduleOf[it.fromClass] })
+        val usedBy = outside.groupBy({ it.toClass to it.toMember }, { moduleOf[it.fromClass] })
+        // What each outside function reads of a file: file -> the member sets read together.
+        val readTogether = outside.groupBy({ it.toClass }, { (it.fromClass to it.fromMember) to it.toMember })
+            .mapValues { (_, pairs) -> pairs.groupBy({ it.first }, { it.second }).values.map { it.toSet() } }
         val result = HashMap<String, Split>()
         for ((module, read) in bytecode) {
             val own = layerOf[module] ?: continue
@@ -31,7 +39,9 @@ object UserSplits {
                 val defs = inner.filter { it.fromMember.isNotEmpty() && it.fromMember == it.toMember }.map { it.fromMember }.toSet()
                 if (defs.size < 2) continue
                 val uses = inner.filter { it.fromMember != it.toMember }.groupBy({ it.fromMember }, { it.toMember })
-                val members = defs + inner.map { it.toMember }
+                // Its functions, classes and names: those declared, used inside, building something, or used from outside.
+                val members = defs + inner.map { it.toMember } + inner.map { it.fromMember }.filter { it.isNotEmpty() } +
+                    readTogether[file].orEmpty().flatten()
                 val lower = HashSet<String>()
                 val down = members.filter { member ->
                     val below = usedBy[file to member].orEmpty().filterNotNull().filter { it != module && (layerOf[it] ?: Int.MAX_VALUE) < own }
@@ -39,7 +49,14 @@ object UserSplits {
                     below.isNotEmpty()
                 }
                 if (down.isEmpty()) continue
-                val part = closure(down, uses)
+                val part = closure(down, uses).toMutableSet()
+                do {
+                    val readers = (members - part).filter { m -> uses[m].orEmpty().any { it in part && it.startsWith("_") } }
+                    // Only tables (names, no functions): R124 took the page's drawing functions its handlers read with the catalog.
+                    val together = readTogether[file].orEmpty().filter { read -> read.any { it in part } }.flatten().filter { it !in defs }
+                    val more = (readers + together).filter { it !in part && it in members }
+                    part += closure(more, uses)
+                } while (more.isNotEmpty())
                 val rest = defs - part
                 if (rest.isEmpty()) continue
                 result[file] = Split(listOf(rest, part), lower)

@@ -230,7 +230,6 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             layers = run.layers,
             // A pin on a Python file keeps the file; the part a user or import split extracts is a new file (PY16c).
             extractable = (userSplits.keys + importSplits.keys).filterNot { it.endsWith(".__init__") }.toSet(),
-            liftable = importSplits.keys,
         )
         if (run.vendors.fromContent) progress("vendor labels from content: ${structure.relabelled.size} classes relabelled")
         val problem = structure.problem.let { p ->
@@ -474,7 +473,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                     title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection,
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
-                    me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures)::line,
+                    me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures, splits)::line,
                     packageRenames = !python,
                 ),
             )

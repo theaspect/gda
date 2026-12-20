@@ -11,15 +11,28 @@ package me.blzr.gda.structure
 class MoveTests(
     testReferences: Map<String, List<SplitScope.TestReference>>,
     fixtures: Map<String, Set<String>>,
+    /**
+     * Split classes' member groups, the rest first (M1, D101): a part's tests are those touching its members (PY19, R122:
+     * a part was said to need two test classes the whole file's other half had).
+     */
+    private val splits: Map<String, List<Set<String>>> = emptyMap(),
 ) {
     /** A spec file's facade (`XSpecKt`, its file-level functions) is part of the spec class `XSpec` (R085). */
     private val testClasses = testReferences.values.flatten().mapTo(HashSet()) { it.testClass }
     private fun spec(test: String) = test.removeSuffix("Kt").takeIf { test.endsWith("Kt") && it in testClasses } ?: test
 
-    /** Build class → the (project, test class) pairs referring to it. */
-    private val usersOf: Map<String, Set<Pair<String, String>>> = testReferences.flatMap { (project, refs) ->
-        refs.map { it.toClass to (project to spec(it.testClass)) }
-    }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+    /** Build class → its users: (project, test class, the member referred to). */
+    private val usersOf: Map<String, List<Triple<String, String, String>>> = testReferences.flatMap { (project, refs) ->
+        refs.map { it.toClass to Triple(project, spec(it.testClass), it.toMember) }
+    }.groupBy({ it.first }, { it.second })
+
+    /** Whether [member] of the class belongs to [atom]: a part (`X#2`) its group's, the rest anything else. */
+    private fun ofAtom(atom: String, cls: String, member: String): Boolean {
+        val groups = splits[cls] ?: return true
+        val index = atom.substringBefore('@').substringAfter('#', "1").removeSuffix("^").toIntOrNull()?.minus(1) ?: 0
+        if (index > 0) return member in groups.getOrElse(index) { emptySet() }
+        return groups.drop(1).none { member in it }
+    }
 
     /** Test class → the build class it is the own test of, if any. */
     private val ownOf: Map<String, String?> = testReferences.values.flatten().groupBy { spec(it.testClass) }
@@ -30,7 +43,10 @@ class MoveTests(
     /** The line for a move of [atoms] to [target], or null when no test uses them. */
     fun line(atoms: Collection<String>, target: String): String? {
         val classes = atoms.map { it.substringBefore('@').substringBefore('#').removeSuffix("^") }.toSet()
-        val users = classes.flatMap { usersOf[it].orEmpty() }.toSet()
+        val users = atoms.flatMap { atom ->
+            val cls = atom.substringBefore('@').substringBefore('#').removeSuffix("^")
+            usersOf[cls].orEmpty().filter { ofAtom(atom, cls, it.third) }.map { it.first to it.second }
+        }.toSet()
         if (users.isEmpty()) return null
         val own = users.filter { (_, test) -> ownOf[test] in classes && test !in fixtureClasses }
         val fixtureUsers = users.filter { (_, test) -> test in fixtureClasses }

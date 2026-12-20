@@ -939,10 +939,6 @@ class LayoutTest {
         // Onwards into a new module, which keeps m2's layer: still lifted; back home: free.
         assertEquals(0.0, layout.delta(Relocate(setOf("A"), 0, Target.New(Target.New(Target.Existing(ROOT))))))
         assertEquals(-50.0, layout.delta(Relocate.atom("A", "p1")))
-        // A part split off by an upward import is extracted to go up: never lifted (D159).
-        val extracted = Layout(problem.copy(layers = problem.layers!!.copy(liftable = setOf("A"))), StructureCost(liftedWeight = 50.0, modularityWeight = 0.0, lambda = 0.0, nodeWeight = 0.0))
-        assertEquals(0.0, extracted.delta(Relocate.atom("A", "p2")))
-        assertEquals(50.0, extracted.delta(Relocate.atom("B", "p2")))
     }
 
     @Test

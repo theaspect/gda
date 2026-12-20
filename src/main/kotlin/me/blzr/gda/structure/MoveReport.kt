@@ -113,7 +113,11 @@ object MoveReport {
 
             appendLine("| ${i + 1} | ${what(move, atoms)} | ${source(move)} | ${target(move)} | ${number(move.delta)} |")
             val key = Assessments.key(atoms, move.from.values, if (move.created.isEmpty()) move.to else "new")
-            val sources = Assessments.sourcesHash(atoms.sorted().map(sourceOf))
+            // A split part's members are part of what was judged: a part that took more (R123: the module-level code
+            // building its catalog) is re-checked, not judged by its earlier verdict.
+            val sources = Assessments.sourcesHash(atoms.sorted().map { atom ->
+                sourceOf(atom) + problem.splits?.members?.get(atom)?.let { "\u0000members " + it.sorted().joinToString(",") }.orEmpty()
+            })
             val known = assessments[key]
             currentKeys += key
             if (known == null || known.sources != sources) toAssess += i + 1
