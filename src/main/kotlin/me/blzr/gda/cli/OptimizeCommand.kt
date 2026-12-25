@@ -243,6 +243,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             layers = run.layers,
             forbid = run.forbid,
             effects = effects,
+            closed = run.closed.toSet(),
             tables = tables,
             repositoryTables = me.blzr.gda.structure.Effects.repositories(tableSources).mapNotNull { (repository, entity) ->
                 tables.firstOrNull { it.entity == entity }?.let { repository to it.name }

@@ -175,6 +175,19 @@ class StructureAdapterTest {
     }
 
     @Test
+    fun `keeps a closed module's classes in place without pinning what it uses, unlike a frozen one (D184)`() {
+        val projects = StructureAdapter.selectProjects(build, ":app")
+        fun pins(problem: me.blzr.gda.optimize.Problem) = problem.constraints.filterIsInstance<Constraint.Pinned>().flatMap { it.atoms }.toSet()
+        val plain = StructureAdapter.problem(projects, bytecode, Depth.MODULE, emptySet()).problem
+        val frozen = StructureAdapter.problem(projects, bytecode, Depth.MODULE, setOf(":app")).problem
+        val closed = StructureAdapter.problem(projects, bytecode, Depth.MODULE, emptySet(), closed = setOf(":app")).problem
+
+        assertTrue(pins(frozen).size > pins(plain).size, "a frozen module pins the classes it uses")
+        assertEquals(pins(plain), pins(closed), "a closed one pins nothing")
+        assertTrue(closed.constraints.filterIsInstance<Constraint.Frozen>().single().groups.contains(":app"))
+    }
+
+    @Test
     fun `models a planned consumer as a frozen application module using the classes it takes`() {
         val projects = StructureAdapter.selectProjects(build, ":app")
         val problem = StructureAdapter.problem(projects, bytecode, Depth.MODULE, emptySet(), consumers = mapOf("other" to listOf("core.*"))).problem

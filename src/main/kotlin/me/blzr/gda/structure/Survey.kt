@@ -45,8 +45,9 @@ object Survey {
     private val IMPORT_LINE = Regex("""^\s*import\s+(?:static\s+)?([\w.]+)""", RegexOption.MULTILINE)
     private val PACKAGE_LINE = Regex("""^\s*package\s+([\w.]+)""", RegexOption.MULTILINE)
 
-    // `include(":a", ":b")` over several lines, or Groovy's `include ':a', ':b'`; not `includeGroupByRegex(...)` (R045).
-    private val INCLUDE = Regex("""\binclude\b\s*\(([^)]*)\)|\binclude\b[ \t]+((?:["'][^"']+["'][ \t]*,?[ \t]*)+)""")
+    // `include(":a", ":b")` over several lines, or Groovy's `include ':a', ':b'`, continued on the next line after a
+    // comma (R155); not `includeGroupByRegex(...)` (R045).
+    private val INCLUDE = Regex("""\binclude\b\s*\(([^)]*)\)|\binclude\b[ \t]+((?:["'][^"']+["']\s*,\s*)*["'][^"']+["'])""")
     private val QUOTED = Regex("""["']([^"']+)["']""")
     // The plugin (`application` alone on a line of `plugins { }`, `id("…")`, `apply plugin:`) or an `application { }`
     // block; not the word anywhere (R045: a library mentioning "application" was taken for one).

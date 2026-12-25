@@ -101,6 +101,7 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | Key | Default | What and why |
 | --- | --- | --- |
 | `freeze` | none | Projects nothing moves into, out of or within: generated clients, vendored SDKs, a test-support module. References to their classes still count. |
+| `closed` | none | Projects nothing moves into or out of whose uses, unlike `freeze`'s, pin nothing: a library's examples, benchmarks, fuzzers and integration tests, whose build files can follow a moved class. Without it a library's public classes move into the examples, their only user inside the build (D184). |
 | `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). A class named in two repositories is pinned in both. `a.b.*` pins a package and the packages under it: one its owner keeps where it is on purpose. A pinned class's split parts stay with it, except a Python file's part split off by its users or an upward import (D162): the pin keeps the file. |
 | `pinEntryPoints` | true | Keep entry points (controllers, schedulers, listeners, `main`, Lambda handlers) in their modules: moving one changes what ships where (D053). |
 | `entry.annotations`, `entry.supertypes`, `entry.classes` | common framework annotations and handler interfaces | What counts as an entry point. Add your framework's annotations, and your own entry classes by name. |

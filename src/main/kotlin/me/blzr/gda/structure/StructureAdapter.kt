@@ -183,6 +183,11 @@ object StructureAdapter {
         /** Repositories by simple name → the table of their entity (ED1d). */
         repositoryTables: Map<String, String> = emptyMap(),
         /**
+         * Modules nothing moves into or out of whose uses, unlike [frozen]'s, pin nothing: a library's examples,
+         * benchmarks and fuzzers, whose build files can follow a moved class (D184).
+         */
+        closed: Set<String> = emptySet(),
+        /**
          * Split classes whose extracted parts a pin doesn't hold (PY16c): a pin keeps the file, its name and the rest; a
          * part split off by its users or an import is a new file. R119: a settings page, pinned where the architecture puts it, holds
          * the catalog the runner uses, which should move down.
@@ -433,7 +438,7 @@ object StructureAdapter {
         val constraints = buildList {
             add(Constraint.AcyclicAt(moduleLevel, tolerateCycles))
             // Freezing a module covers its packages and classes.
-            if (frozen.isNotEmpty() || consumerGroups.isNotEmpty()) add(Constraint.Frozen(frozen + consumerGroups.values))
+            if (frozen.isNotEmpty() || consumerGroups.isNotEmpty() || closed.isNotEmpty()) add(Constraint.Frozen(frozen + consumerGroups.values + closed))
             if (allPinned.isNotEmpty()) add(Constraint.Pinned(allPinned))
         }
         // Vendor rules are the target's: another repository's classes and modules carry no labels (R043: the sibling has

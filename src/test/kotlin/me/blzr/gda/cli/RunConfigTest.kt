@@ -20,6 +20,7 @@ class RunConfigTest {
     private val everything = RunConfig(
         include = ":svc",
         freeze = listOf(":sdk", ":generated"),
+        closed = listOf(":examples"),
         pin = listOf("com.example.A", "com.example.B"),
         depth = Depth.PACKAGE,
         maxMoves = 7,

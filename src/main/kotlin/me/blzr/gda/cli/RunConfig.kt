@@ -16,6 +16,8 @@ data class RunConfig(
     val project: File? = null,
     val include: String? = null,
     val freeze: List<String> = emptyList(),
+    /** Modules nothing moves into or out of, whose uses pin nothing (a library's examples, benchmarks, fuzzers; D184). */
+    val closed: List<String> = emptyList(),
     /** Classes that stay where they are, such as the API another project takes as an artifact. */
     val pin: List<String> = emptyList(),
     val depth: Depth = Depth.MODULE,
@@ -121,6 +123,7 @@ data class RunConfig(
         project?.let { add("project = ${it.path.replace(File.separatorChar, '/')}") }
         include?.let { add("include = $it") }
         add("freeze = ${freeze.joinToString(",")}")
+        add("closed = ${closed.joinToString(",")}")
         add("pin = ${pin.joinToString(",")}")
         add("depth = ${depth.name.lowercase()}")
         add("maxMoves = $maxMoves")
@@ -249,7 +252,7 @@ data class RunConfig(
         fun load(file: File): RunConfig {
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
-                "project", "include", "freeze", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
+                "project", "include", "freeze", "closed", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") || it.startsWith("forbid.") }.toSet() - known
@@ -278,6 +281,7 @@ data class RunConfig(
                 project = text("project")?.let { path -> File(path).takeIf { it.isAbsolute } ?: File(file.absoluteFile.parentFile, path) }?.normalize(),
                 include = text("include"),
                 freeze = list(text("freeze")),
+                closed = list(text("closed")),
                 pin = list(text("pin")),
                 depth = text("depth")?.let { Depth.valueOf(it.uppercase()) } ?: Depth.MODULE,
                 maxMoves = text("maxMoves")?.toInt() ?: 50,

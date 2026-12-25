@@ -29,6 +29,13 @@ class SurveyTest {
     private fun kotlin(pkg: String, cls: String) = "package $pkg\nclass $cls\n"
 
     @Test
+    fun `reads a Groovy include continued on the next line after a comma (R155)`() {
+        write("settings.gradle", "rootProject.name = 'x'\ninclude 'alpha', 'beta',\n        'gamma', 'delta'\ninclude 'omega'\n")
+
+        assertEquals(listOf(":alpha", ":beta", ":gamma", ":delta", ":omega"), Survey.projects(dir))
+    }
+
+    @Test
     fun `proposes committers, teams, layers, vendors and generated code from sources and history`() {
         write(
             "settings.gradle.kts",

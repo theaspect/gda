@@ -170,7 +170,9 @@ commit. Never bypass it (`--no-verify`) without the user's yes. Test fixtures an
 **Analyzing a project runs its build scripts** in a Gradle daemon. Run gda only against projects you trust: this
 repository, its fixtures, a private project the user approved for structure runs (2026-12-06), and its sibling,
 approved too (Q53, 2026-12-06): fetch it and build its main (or master) in a detached worktree, never the user's
-checkout. Other sibling projects are read as source only.
+checkout. A large open-source library is approved too (2026-12-26), in the user's own fork of it, which exists for
+this work (update its trunk from upstream, check out a release tag detached; leave the user's branches alone). Other
+sibling projects are read as source only. A new JDK, if a build needs one, only from Amazon Corretto (the user).
 
 ## Dependencies
 
