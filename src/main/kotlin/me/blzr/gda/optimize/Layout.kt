@@ -476,6 +476,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         result["forbiddenImport"] = cost.forbiddenImport() * forbiddenAtoms
         result["effectRead"] = cost.effectRead() * crossingReads
         result["effectWrite"] = cost.effectWrite() * crossingWrites
+        result["splitPackage"] = cost.splitPackage() * splitPackages
         for ((app, r) in byApp.toSortedMap()) {
             result["foreignEntry $app"] = cost.foreignEntry() * r.foreign
             result["dragged $app"] = cost.dragged() * r.dragged
@@ -700,6 +701,25 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         for ((atom, table, write) in effects) if (crosses(atom, table)) if (write) crossingWrites += sign else crossingReads += sign
     }
 
+    private val splitModel = problem.splitPackages?.takeIf { cost.splitPackage() != 0.0 }
+
+    /** Per package, the atoms it has in each group at the split model's level (D185). */
+    private val packageGroups = HashMap<String, HashMap<String, Int>>()
+
+    /** Modules beyond the first holding a package's atoms, summed over the packages. */
+    private var splitPackages = 0
+
+    private fun countPackage(atom: String, sign: Int) {
+        val model = splitModel ?: return
+        val pkg = model.packageOf[atom] ?: return
+        val groups = packageGroups.getOrPut(pkg) { HashMap() }
+        val before = maxOf(groups.size - 1, 0)
+        val group = chain(atomGroup.getValue(atom))[model.level - 1]
+        val n = (groups[group] ?: 0) + sign
+        if (n == 0) groups.remove(group) else groups[group] = n
+        splitPackages += maxOf(groups.size - 1, 0) - before
+    }
+
     private val forbiddenImports = problem.forbiddenImports?.takeIf { cost.forbiddenImport() != 0.0 }
 
     /** The atoms in a group forbidding one of their imports (M10). */
@@ -799,7 +819,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         cost.coChange() * coChangeSplit + cost.subtreeTie() * subtreeSplit + cost.featureScatter() * scatter + cost.newModule() * newModules() +
         cost.repositoryMove() * foreignRepositoryAtoms + cost.copyTie() * unsatisfiedTies + cost.classSplit() * splitScatter + cost.splitScope() * splitScopeSum +
         cycleCost() + cost.upward() * upwardRefs + cost.displaced() * displacedAtoms + cost.lifted() * liftedAtoms +
-        cost.forbiddenImport() * forbiddenAtoms + cost.effectRead() * crossingReads + cost.effectWrite() * crossingWrites
+        cost.forbiddenImport() * forbiddenAtoms + cost.effectRead() * crossingReads + cost.effectWrite() * crossingWrites +
+        cost.splitPackage() * splitPackages
 
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
@@ -838,6 +859,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedContracts = atomGroup.keys.count(::isMisplacedContract)
         forbiddenAtoms = atomGroup.keys.count(::isForbiddenImport)
         countEffects(effectsTouching(atomGroup.keys), +1)
+        atomGroup.keys.forEach { countPackage(it, +1) }
         atomGroup.keys.forEach { countChanges(it, +1) }
         atomGroup.keys.forEach { countTeams(it, +1) }
         atomGroup.keys.forEach { countFeatures(it, +1) }
@@ -922,6 +944,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             "lifted files" to cost.lifted() * liftedAtoms,
             "forbidden imports" to cost.forbiddenImport() * forbiddenAtoms,
             "table effects" to cost.effectRead() * crossingReads + cost.effectWrite() * crossingWrites,
+            "split packages" to cost.splitPackage() * splitPackages,
         )
         return Terms(node, exposure, modularity, edge, parts.values.sum(), labelCost() + cost.contract() * misplacedContracts, library, parts)
     }
@@ -1063,6 +1086,12 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         // The table effects crossing their entity's group (ED1c).
         resourceEffects?.effects?.forEach { (atom, tables) ->
             if (atom in atomGroup) for ((table, write) in tables) if (crosses(atom, table)) result += if (write) cost.effectWrite() else cost.effectRead()
+        }
+        // The packages split over modules (D185).
+        splitModel?.let { model ->
+            result += cost.splitPackage() * atomGroup.keys.filter { it in model.packageOf }
+                .groupBy({ model.packageOf.getValue(it) }, { chain(atomGroup.getValue(it))[model.level - 1] })
+                .values.sumOf { groups -> groups.toSet().size - 1 }
         }
         // The references going up the layer order, each edge by its ends' layers (DM6).
         if (layers != null) result += cost.upward() * edges
@@ -1288,6 +1317,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         val forbiddenBefore = moved.count(::isForbiddenImport)
         val touchedEffects = effectsTouching(moved)
         countEffects(touchedEffects, -1)
+        moved.forEach { countPackage(it, -1) }
         moved.forEach { countChanges(it, -1) }
         moved.forEach { countTeams(it, -1) }
         moved.forEach { countFeatures(it, -1) }
@@ -1330,6 +1360,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         misplacedContracts += moved.count(::isMisplacedContract) - contractsBefore
         forbiddenAtoms += moved.count(::isForbiddenImport) - forbiddenBefore
         countEffects(touchedEffects, +1)
+        moved.forEach { countPackage(it, +1) }
         moved.forEach { countChanges(it, +1) }
         moved.forEach { countTeams(it, +1) }
         moved.forEach { countFeatures(it, +1) }

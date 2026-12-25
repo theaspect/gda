@@ -653,6 +653,12 @@ object StructureAdapter {
             forbiddenImports = if (forbid.isEmpty()) null else forbiddenImports(forbid, groups, depth, bytecode.flatMap { (project, read) ->
                 read.references.mapNotNull { r -> resolve(r.fromClass, project)?.takeIf { it in atoms }?.let { it to r.toClass } }
             }),
+            // Each atom's package, its main class's (a copy's `@module`, a part's `#n` and a split's `^` dropped; D185).
+            splitPackages = me.blzr.gda.optimize.SplitPackages(
+                moduleLevel,
+                atoms.keys.associateWith { it.substringBefore('@').substringBefore('#').removeSuffix("^").substringBeforeLast('.', "") }
+                    .filterValues { it.isNotEmpty() },
+            ),
         )
         return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
     }

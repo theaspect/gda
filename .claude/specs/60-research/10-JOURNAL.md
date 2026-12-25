@@ -23,6 +23,45 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R155–R161: a large open-source library and its split (2026-12-26)
+
+**Setup.** A large open-source document library (Java, Gradle, twelve projects, every jar a named module), its latest
+release, in the owner's own fork. The question: is there a better split than its core, OOXML, scratchpad and two
+schema modules? R155: the start alone (the generated schema modules frozen). R156: six users as planned consumers
+(the spreadsheet, word and slide formats, OOXML and binary). R157: 40 moves. R158: the tool modules closed (D184).
+R159: the binary formats' users added. An agent with the library's context assessed R159. R160: the split-package
+term (D185). R161: users as public packages, a new external library priced. Measured outside the search: shortest
+reference paths between formats and each user's closure with named references cut.
+
+**Facts.**
+
+- R155: one package cycle of 55 packages in the core module, 38 in the OOXML module; bus factor 1 everywhere (84–92 %
+  of a module's commits by one person). The survey saw 4 of 12 projects: a Groovy include continued after a comma
+  (fixed).
+- R156: an OOXML user of any of the three formats needs ~3 300 classes (the same set within 17); the binary spreadsheet
+  user 1 001 of the core's 1 223. Paths: the OOXML parts' common base imports three formats' classes; the shared
+  spreadsheet layer reads ranges from the binary format's record stream; the shared colour code uses the binary
+  palette.
+- Closures with the bridges cut: ten references from nine shared or OOXML classes to nine binary-spreadsheet classes
+  hold 443 of the core's classes in an OOXML spreadsheet user's closure (1 009 → 566, 44 %); the parts' base, 68 of the
+  OOXML module's for that user.
+- R157: the shared slideshow API (121 classes) into the OOXML module; library classes into the examples; benchmark
+  builders into the core. R158 (tools closed): the slideshow move stayed, the binary-format module came to depend on
+  the OOXML module (951 references). R159 (binary users modelled): that move gone; a module for the metafile formats proposed.
+- R159's assessment: Agree 0 / Partly 1 / Disagree 39 (counted from the verdict lines). Every class move split a
+  package across named modules; enums moved to their one in-build user; generated types without a banner; references
+  the class files lack (a SOURCE annotation, inlined interface constants); service providers reached only through
+  the module path; a class extending an optional library's class; dead classes drifting into a new module. The
+  findings: the parts' base (Agree); the ten bridges, the binary split and the metafile module (Partly: a palette the
+  shared enum lacks, public exception names, forwarders that keep the reference, the provider registrations).
+- R160: 3 moves, whole packages (the metafile module, a 2-class helper package, a 4-class drawing package). R161: 2.
+
+**Conclusions.** For a library the users are outside the build: modelled as packages they program against, with
+tool modules closed and split packages priced, the search proposes little, and what it can't propose (the binary
+format out of the core) is held by a handful of references the closures measure exactly. The better split exists
+but starts with source changes, not moves: the ten bridges, then the binary spreadsheet code as a module of its own.
+Unchecked assumptions: the weights (a carried class 3, a new module 500, a split package 5000).
+
 ## R153–R154: variant shapes, both ways, assessed (2026-12-21)
 
 **Setup.** The *Variant shapes* section (F13, D182): enums, sealed types, open interfaces and enums sharing an

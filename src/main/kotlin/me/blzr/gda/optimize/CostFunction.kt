@@ -100,6 +100,9 @@ interface CostFunction {
     /** Per atom in a group forbidding one of its imports ([ForbiddenImports], M10): a file with no place there. */
     fun forbiddenImport(): Double = 0.0
 
+    /** Per module beyond the first holding a package's classes ([SplitPackages], D185): JPMS refuses split packages. */
+    fun splitPackage(): Double = 0.0
+
     /** Per class reading a table whose entity is in another module ([ResourceEffects], ED1c). */
     fun effectRead(): Double = 0.0
 
@@ -236,6 +239,8 @@ data class StructureCost(
     val effectReadWeight: Double = 0.0,
     /** Per class writing a table from outside its entity's module (ED1c, D177): the article weighs a write twice a read. */
     val effectWriteWeight: Double = 0.0,
+    /** Per module beyond the first holding one package's classes (D185): named modules (JPMS) refuse a split package. */
+    val splitPackageWeight: Double = 0.0,
 ) : CostFunction {
     override fun edge(level: Int, size: Int): Double {
         if (level == 0 || edgeWeight == 0.0) return 0.0
@@ -308,6 +313,7 @@ data class StructureCost(
     override fun forbiddenImport() = forbiddenImportWeight
     override fun effectRead() = effectReadWeight
     override fun effectWrite() = effectWriteWeight
+    override fun splitPackage() = splitPackageWeight
 
     override fun exposure(level: Int, exposed: Int) = lambda * levelBase.pow(level) * exposed
 

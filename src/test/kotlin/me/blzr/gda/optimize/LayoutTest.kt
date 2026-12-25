@@ -1313,4 +1313,23 @@ class LayoutTest {
             else -> Relocate(setOf(packages.random(random)), 1, Target.New(Target.Existing(ROOT)))
         }
     }
+
+    @Test
+    fun `prices a package split over modules, and keeps the counter equal to the cost from scratch (D185)`() {
+        // Package p: A and B in :one, D in :two (split once); q: C and E in :one.
+        val problem = problem(levels = listOf("class", "module", "project")) {
+            group("one") { atoms("A", "B", "C", "E") }
+            group("two") { atoms("D") }
+        }.copy(splitPackages = SplitPackages(1, mapOf("A" to "p", "B" to "p", "C" to "q", "E" to "q", "D" to "p")))
+        val layout = Layout(problem, StructureCost(levelBase = 10.0, lambda = 0.0, nodeWeight = 0.0, modularityWeight = 0.0, splitPackageWeight = 10.0))
+
+        assertEquals(10.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+        assertEquals(0.0, layout.delta(Relocate.atom("A", "two")), "p stays split")
+        assertEquals(10.0, layout.delta(Relocate.atom("C", "two")), "q splits too")
+        assertEquals(-10.0, layout.delta(Relocate.atom("D", "one")), "p whole again")
+        layout.apply(Relocate.atom("D", "one"))
+        assertEquals(0.0, layout.total)
+        assertEquals(layout.costFromScratch(), layout.total)
+    }
 }

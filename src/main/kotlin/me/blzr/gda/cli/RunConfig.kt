@@ -220,13 +220,14 @@ data class RunConfig(
         add("cost.forbiddenImportWeight = ${cost.forbiddenImportWeight}")
         add("cost.effectReadWeight = ${cost.effectReadWeight}")
         add("cost.effectWriteWeight = ${cost.effectWriteWeight}")
+        add("cost.splitPackageWeight = ${cost.splitPackageWeight}")
     }
 
     companion object {
         private val COST_KEYS = listOf(
             "levelBase", "sizeBase", "lambda", "nodeWeight", "sizeMeasure", "edgeWeight", "modularityWeight",
             "modularityBase", "resolution", "resolutionBase", "dependencyWeight", "misplacedWeight", "crossingWeight", "crossingArcWeight", "applicationArcWeight", "foreignEntryWeight", "draggedWeight", "newModuleWeight", "draggedBeanWeight", "libraryMBWeight", "foreignVendorWeight", "repositoryMoveWeight", "copyTieWeight", "missingLibraryWeight", "classSplitWeight", "splitScopeWeight", "consumerApplicationWeight", "consumerOutsideWeight", "consumerForbiddenWeight", "contractWeight", "rebuildWeight", "teamWeight", "coChangeWeight", "subtreeTieWeight", "featureScatterWeight", "libraryWeight",
-            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight", "liftedWeight", "forbiddenImportWeight", "effectReadWeight", "effectWriteWeight",
+            "processorWeight", "cycleWeight", "upwardWeight", "displacedWeight", "liftedWeight", "forbiddenImportWeight", "effectReadWeight", "effectWriteWeight", "splitPackageWeight",
         ).map { "cost.$it" }
 
         /** `vendor.<name> = keywords`, `vendor.allow = a>b,...`, `vendor.class.<class> = names` or `core`, `vendor.fromContent`. */
@@ -388,6 +389,7 @@ data class RunConfig(
                     forbiddenImportWeight = number("cost.forbiddenImportWeight", defaults.forbiddenImportWeight),
                     effectReadWeight = number("cost.effectReadWeight", defaults.effectReadWeight),
                     effectWriteWeight = number("cost.effectWriteWeight", defaults.effectWriteWeight),
+                    splitPackageWeight = number("cost.splitPackageWeight", defaults.splitPackageWeight),
                 ),
             )
         }

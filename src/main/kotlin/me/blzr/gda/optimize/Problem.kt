@@ -213,6 +213,13 @@ data class ResourceEffects(
     val repositories: Map<String, Set<String>> = emptyMap(),
 )
 
+/**
+ * Each atom's package (D185): in a build of named modules (JPMS, a `module-info` per jar) a package may live in one
+ * module only, so a class moving without the rest of its package splits it and the module path refuses the two jars.
+ * Counted at [level] (the modules): each module beyond the first holding a package's atoms costs `splitPackageWeight`.
+ */
+data class SplitPackages(val level: Int, val packageOf: Map<String, String>)
+
 data class ForbiddenImports(val level: Int, val groupForbids: Map<String, Set<String>>, val atomUses: Map<String, Set<String>>) {
     fun misplaced(atom: String, group: String): Boolean {
         val rules = groupForbids[group] ?: return false
@@ -296,6 +303,7 @@ data class Problem(
     val unitLevel: Int? = null,
     val forbiddenImports: ForbiddenImports? = null,
     val resourceEffects: ResourceEffects? = null,
+    val splitPackages: SplitPackages? = null,
 ) {
     val topLevel: Int get() = levels.lastIndex
 
