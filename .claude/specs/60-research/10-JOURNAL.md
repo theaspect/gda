@@ -23,6 +23,18 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R166: R165 on another JDK (2026-12-26)
+
+**Setup.** R165's configuration and gda (2dfdcd7, Gradle 9.9.4) after the machine moved from Temurin to Amazon Corretto
+(21.0.13.1.2 for gda, 17.0.21.1.2 for POI's toolchain; Gradle sees no other JDK). `--refresh` (the build read again)
+and `--expect` on R165's fingerprint.
+
+**Facts.** "Reproduced: the fingerprint matches": cost 283 462.2 → 281 705.1, the same two moves. The compile step took
+14 s for POI's 12 projects.
+
+**Conclusions.** gda's own JDK doesn't change the result. Whether POI's classes were compiled again by Corretto 17 or
+reused from the earlier build is not known (14 s suggests reuse): the bytecode across JDKs stays unchecked (RS2).
+
 ## R165: Apache POI's run pinned and reproduced (RS2, D187; 2026-12-26)
 
 **Setup.** R164's configuration with the target named (`target.repository`, `target.commit` = the 6.0.1 release's
