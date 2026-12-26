@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-26) The aim of sharing a study | "я пока не знаю какой формат будет удобнее. идея что человек должен иметь возможность быстро воспроизвести исследование локально и получить те же самые рекомендации" | Plan RS2: the target and its commit in the configuration, the history window pinned, gda's version and a result fingerprint in the report, `--expect` to compare; determinism checked on R164 (two runs identical) |
 | Q133 | (2026-12-26) What to share of a public target's runs: configurations, findings, patches and the last report per question, or every report? | "132 и 133 пока отложим ... но запомним на будущее" | Deferred; kept in plan RS1 |
 | Q132 | (2026-12-26) Strip committers' names from reports shared outside (public in the target's git, private by Q125's rule), or keep them? | Deferred, with Q133 | Plan RS1; until decided, shared documents are summaries without names |
 | Q131 | (2026-12-26) Share configurations and findings without bloating gda: a separate public repository of runs? | "пока не уверен. может гит гист с конфигом и маркдаун документом который я могу поправить" | For now a gist per target: the configuration (no local path) and an editable markdown summary, drafted for POI; the separate repository stays an option (plan RS1) |
