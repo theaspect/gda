@@ -22,7 +22,8 @@ curl -fsSL --retry 5 --retry-all-errors -o "$dir/$file" "https://corretto.aws/do
 echo "$sum  $dir/$file" | sha256sum -c -
 case "$file" in
     *.tar.gz) tar -xzf "$dir/$file" -C "$dir" ;;
-    *.zip) unzip -q "$dir/$file" -d "$dir" ;;
+    # Git Bash on a Windows runner has no unzip; Windows' own tar (bsdtar) reads a zip.
+    *.zip) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$dir/$file")" -C "$(cygpath -w "$dir")" ;;
 esac
 home=$(find "$dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 "$home/bin/java" -version
