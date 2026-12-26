@@ -231,6 +231,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val tables = me.blzr.gda.structure.TableOwnership.find(tableSources)
         // Another repository's database is its own: a table of the same name there is another table (D179).
         val effects = me.blzr.gda.structure.Effects.find(bytecode, tableSources, tables, repositoryOf.keys)
+        // SL1: the providers registered for ServiceLoader, which no class refers to (D186).
+        val services = if (run.services && !python) me.blzr.gda.structure.Services.read(projects, projectDir) else emptyList()
+        if (services.isNotEmpty()) progress("service providers: ${services.size} in ${services.map { it.project }.distinct().size} module(s)")
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, pinned, run.vendors, merged.dependsOn,
             merged.libraries, run.entry.takeIf { run.pinEntryPoints }, run.applications.toSet().takeIf { it.isNotEmpty() },
@@ -244,6 +247,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             forbid = run.forbid,
             effects = effects,
             closed = run.closed.toSet(),
+            services = services,
             tables = tables,
             repositoryTables = me.blzr.gda.structure.Effects.repositories(tableSources).mapNotNull { (repository, entity) ->
                 tables.firstOrNull { it.entity == entity }?.let { repository to it.name }
@@ -346,7 +350,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val title = "Structure report: ${config?.nameWithoutExtension ?: projectDir.name}"
             val start = me.blzr.gda.optimize.Layout(problem, run.cost)
             val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
-            val dead = DeadCode.find(problem, bytecode, run.entry, pinned, read.testUses.values.flatMapTo(HashSet()) { it.keys })
+            val dead = DeadCode.find(problem, bytecode, run.entry, pinned, read.testUses.values.flatMapTo(HashSet()) { it.keys },
+                providers = services.map { it.provider }.toSet())
+            val serviceSection = me.blzr.gda.structure.Services.section(services,
+                me.blzr.gda.structure.Services.loaders(bytecode, services.map { it.service }.toSet()), structure.serviceProviders)
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
             val injectionSection = MoveReport.injectionSection(problem, moduleOf)
             val cycleSection = me.blzr.gda.structure.ModuleCycles.section(me.blzr.gda.structure.ModuleCycles.find(bytecode)) +
@@ -504,7 +511,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.report.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + serviceSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                     me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures, splits)::line,

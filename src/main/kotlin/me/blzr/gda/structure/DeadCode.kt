@@ -62,7 +62,7 @@ object DeadCode {
     )
 
     /** The classes among [atoms] called from outside, each with why. */
-    fun roots(atoms: Set<String>, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>): Map<String, String> {
+    fun roots(atoms: Set<String>, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>, providers: Set<String> = emptySet()): Map<String, String> {
         val roots = mutableMapOf<String, String>()
         // A class name in two projects is an atom per project (`name@:project`): look for both spellings.
         fun atomOf(cls: String, project: String) = when {
@@ -82,14 +82,19 @@ object DeadCode {
             }
         }
         for (cls in entry.classes) if (cls in atoms) roots.putIfAbsent(cls, "listed")
+        // Found by ServiceLoader through its registration (SL1, D186).
+        for (cls in providers) if (cls in atoms) roots.putIfAbsent(cls, "a service provider")
         // A Python package's __init__ runs on every import of the package (D154).
         for (cls in pinned) if (cls in atoms) roots.putIfAbsent(cls, if (cls.endsWith(".__init__")) "a package's __init__, run on its import" else "used by another project")
         return roots
     }
 
-    fun find(problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>, testUsed: Set<String> = emptySet()): Findings {
+    fun find(
+        problem: Problem, bytecode: Map<String, Bytecode>, entry: EntryPoints, pinned: Set<String>, testUsed: Set<String> = emptySet(),
+        providers: Set<String> = emptySet(),
+    ): Findings {
         val atoms = problem.atoms.keys
-        val roots = roots(atoms, bytecode, entry, pinned)
+        val roots = roots(atoms, bytecode, entry, pinned, providers)
 
         val next = mutableMapOf<String, MutableSet<String>>()
         for (edge in problem.edges) next.getOrPut(edge.from.atom) { mutableSetOf() } += edge.to.atom

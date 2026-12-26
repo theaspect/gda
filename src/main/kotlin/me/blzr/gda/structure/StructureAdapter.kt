@@ -32,6 +32,8 @@ data class Structure(
     val references: Int,
     /** Classes whose vendor label content set against their names (Q71, D135), with the label: for the report. */
     val relabelled: Map<String, Set<String>> = emptyMap(),
+    /** Per planned consumer, the service providers it takes through a loader it reaches (SL1, D186): for the report. */
+    val serviceProviders: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -193,6 +195,11 @@ object StructureAdapter {
          * the catalog the runner uses, which should move down.
          */
         extractable: Set<String> = emptySet(),
+        /**
+         * Service registrations (SL1, D186): a planned consumer reaching a class that loads a service takes its
+         * providers, which no reference shows.
+         */
+        services: List<Services.Provider> = emptyList(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -537,15 +544,42 @@ object StructureAdapter {
             }.toMap(),
             libraryBytes = libraryBytes(projects, libraries),
         )
+        val consumerSeeds = consumers.mapValues { (name, patterns) ->
+            atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
+                .also { require(it.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" } }
+        }
+        // SL1: a consumer reaching a loader of a service takes its providers (and what they reach, which may load more).
+        val providersOf = services.mapNotNull { p -> resolve(p.provider, p.project)?.takeIf { it in atoms }?.let { p.service to it } }
+            .groupBy({ it.first }, { it.second })
+        val loading = HashMap<String, MutableSet<String>>()
+        if (providersOf.isNotEmpty()) for ((project, classes) in Services.loaders(bytecode, providersOf.keys)) for ((cls, loaded) in classes) {
+            resolve(cls, project)?.takeIf { it in atoms }?.let { loading.getOrPut(it) { HashSet() } += loaded }
+        }
+        val serviceProviders = if (loading.isEmpty()) emptyMap() else {
+            val next = weights.keys.groupBy({ it.first.atom }, { it.second.atom })
+            consumerSeeds.mapValues { (_, seeds) ->
+                val seen = seeds.toHashSet()
+                val queue = ArrayDeque(seeds)
+                val taken = HashSet<String>()
+                fun visit(atom: String) { if (seen.add(atom)) queue += atom }
+                while (queue.isNotEmpty()) {
+                    val atom = queue.removeFirst()
+                    next[atom]?.forEach(::visit)
+                    for (service in loading[atom].orEmpty()) for (provider in providersOf[service].orEmpty()) {
+                        if (provider !in seeds) taken += provider
+                        visit(provider)
+                    }
+                }
+                taken
+            }.filterValues { it.isNotEmpty() }
+        }
         // Tests never move; their uses tie a class to the module whose tests use it (a dependency if it leaves).
         val externalUses = testUses.flatMap { (project, uses) ->
             if (groups.none { it.id == project }) return@flatMap emptyList()
             uses.mapNotNull { (cls, count) -> resolve(cls, project)?.takeIf { it in atoms }?.let { ExternalUse(project, it, count, test = true) } }
-        } + consumers.flatMap { (name, patterns) ->
-            val seeds = atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
-            require(seeds.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" }
-            seeds.map { ExternalUse(consumerGroups.getValue(name), it) }
-        } + injected.map { (module, implementation) -> ExternalUse(module, implementation) }
+        } + consumerSeeds.flatMap { (name, seeds) -> seeds.map { ExternalUse(consumerGroups.getValue(name), it) } } +
+            serviceProviders.flatMap { (name, providers) -> providers.map { ExternalUse(consumerGroups.getValue(name), it) } } +
+            injected.map { (module, implementation) -> ExternalUse(module, implementation) }
         // An identical copy should be deleted and the original taken from a published module (D093): a tie, priced per
         // copy until the original sits in a module the repository imports.
         val copyTies = copyUses.mapNotNull { (module, cls) ->
@@ -660,7 +694,8 @@ object StructureAdapter {
                     .filterValues { it.isNotEmpty() },
             ),
         )
-        return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled)
+        return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled,
+            serviceProviders.mapKeys { consumerGroups.getValue(it.key) })
     }
 
     private val CONTRACT_SHAPES = setOf("interface", "enum", "data")

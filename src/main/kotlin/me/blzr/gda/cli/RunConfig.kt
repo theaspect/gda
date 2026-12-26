@@ -56,6 +56,8 @@ data class RunConfig(
     val splitInterfaces: Boolean = false,
     /** Extract contracts so a vendor part or class can leave the core with the dependency inverted (M2, D106). */
     val extractContracts: Boolean = false,
+    /** Service registrations as runtime ties: a planned consumer reaching a loader takes the providers (SL1, D186). */
+    val services: Boolean = false,
     /** Types split apart for security, such as a writing API beside its read API (D107): never split; holders reported. */
     val guarded: List<String> = emptyList(),
     /** API modules (Q43); empty: those whose path ends with `-api`. */
@@ -150,6 +152,7 @@ data class RunConfig(
         add("splitVendors = $splitVendors")
         add("splitInterfaces = $splitInterfaces")
         add("extractContracts = $extractContracts")
+        add("services = $services")
         add("guarded = ${guarded.joinToString(",")}")
         add("apiModules = ${apiModules.joinToString(",")}")
         add("layers = ${layers.joinToString(" < ") { it.joinToString(",") }}")
@@ -254,7 +257,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "closed", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "services", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") || it.startsWith("forbid.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -300,6 +303,7 @@ data class RunConfig(
                 splitVendors = text("splitVendors")?.toBooleanStrict() ?: false,
                 splitInterfaces = text("splitInterfaces")?.toBooleanStrict() ?: false,
                 extractContracts = text("extractContracts")?.toBooleanStrict() ?: false,
+                services = text("services")?.toBooleanStrict() ?: false,
                 guarded = list(text("guarded")),
                 apiModules = list(text("apiModules")),
                 layers = text("layers")?.split("<")?.map(::list)?.filter { it.isNotEmpty() }.orEmpty(),
