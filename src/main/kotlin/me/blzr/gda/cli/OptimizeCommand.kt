@@ -369,8 +369,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // RS2: the result's fingerprint, compared with the one to reproduce.
         val fingerprint = me.blzr.gda.report.Reproduction.fingerprint(result)
         val expected = expect?.let { it.path to me.blzr.gda.report.Reproduction.read(it) }
+        // A run that doesn't reproduce its fingerprint exits with 1 once the report is written: CI and scripts read the code.
+        var notReproduced = false
         if (expected != null) {
             val differences = me.blzr.gda.report.Reproduction.compare(expected.second, fingerprint)
+            notReproduced = differences.isNotEmpty()
             if (differences.isEmpty()) echo("Reproduced: the fingerprint matches ${expected.first}")
             else { echo("Not reproduced: ${differences.size} line(s) differ from ${expected.first}"); differences.forEach { echo("  $it") } }
         }
@@ -560,6 +563,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             java.io.File(reportFile.path.removeSuffix(".report.md").removeSuffix(".md") + ".fingerprint").writeText(fingerprint.joinToString("\n", postfix = "\n"))
             echo("Report: $reportFile")
         }
+        if (notReproduced) throw com.github.ajalt.clikt.core.ProgramResult(1)
     }
 
     /**

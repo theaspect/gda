@@ -98,6 +98,14 @@ class RunConfigTest {
     }
 
     @Test
+    fun `documents every setting it writes in docs RUN-CONFIGURATION, which a report quotes (D188)`() {
+        val rows = me.blzr.gda.report.SettingDocs.rows(File("docs/RUN-CONFIGURATION.md").readText())
+        val undocumented = everything.describe().map { it.substringBefore(" =").trim() }.filter { key -> rows.none { it.first.matches(key) } }
+
+        assertEquals(emptyList<String>(), undocumented)
+    }
+
+    @Test
     fun `writes every setting, so a saved run shows them all`() {
         val keys = everything.describe().map { it.substringBefore(" =") }.toSet()
 

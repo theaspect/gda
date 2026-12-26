@@ -40,9 +40,12 @@ class AnalyzeCommand : CoreCliktCommand(name = "analyze") {
 
     override fun help(context: Context) = "Analyze a Gradle project."
 
+    override val invokeWithoutSubcommand = true
+
     override fun run() {
         val dir = projectDir ?: File(".")
         currentContext.findOrSetObject { AnalyzeOptions(dir.absoluteFile.normalize(), configurations, projectDir != null) }
+        helpWithoutCommand()
     }
 }
 
