@@ -62,7 +62,9 @@ python scripts/privacy_scan.py scan --terms $P/<target>.terms.tsv --decisions $P
 
 - `--staged`: only the lines the staged diff adds. Before every commit after a run on a private target; the
   pre-commit hook (`scripts/hooks/pre-commit`) runs it for every `*.terms.tsv` in the private folder, plus the short
-  names (under three letters, which term lists skip) in its `hook.patterns`, one extended regex per line.
+  names (under three letters, which term lists skip) in its `hook.patterns`, one extended regex per line. Before
+  both, every hook checks the shared list of private words and the commit's addresses (`privacy_scan.py words`,
+  D192); `commit-msg` and `pre-push` check the message and every commit the remote lacks.
 - default: every tracked file and path in the working tree.
 - `--history`: every version of every file on every ref, every path ever, every commit message, every author and
   committer. Before the first push or publish, and after any history rewrite.

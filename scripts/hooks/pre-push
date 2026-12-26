@@ -1,0 +1,14 @@
+#!/bin/sh
+# Checks every commit the remote lacks against the shared list of private words, their addresses included: a rebase or a
+# commit made with --no-verify skipped the other hooks (.claude/CLAUDE.md, Public Repository).
+
+# Python 3.11 or newer (tomllib) for the shared list. On Windows python3 can be a stub that only opens the store, so try
+# before choosing.
+PY=
+for candidate in python3 python; do
+    if "$candidate" -c "import tomllib" 2>/dev/null; then PY=$candidate; break; fi
+done
+if [ -z "$PY" ]; then echo "Stopped: the privacy check needs Python 3.11 or newer" >&2; exit 1; fi
+SCAN="$(dirname "$0")/../privacy_scan.py"
+
+exec "$PY" -I "$SCAN" words pre-push "$1"

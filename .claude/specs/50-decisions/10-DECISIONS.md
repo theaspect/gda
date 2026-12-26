@@ -7,6 +7,19 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D192 — Three privacy hooks and one shared list of private words (2026-12-26)
+
+`scripts/hooks/pre-commit`, `commit-msg` and `pre-push`, turned on with `git config core.hooksPath scripts/hooks`.
+Each first runs `privacy_scan.py words`: the file names, the added lines, the message and the author's and committer's
+address (GitHub's noreply one only) against `~/.config/private-words.toml`, a list outside every repository with
+verdicts per repository or path; without it the hooks stop. `pre-push` checks every commit the remote lacks.
+`pre-commit` then runs the term lists of each target and the short names, as before. `PrivacyHooksTest` runs the hooks
+with a real git on made-up words.
+*Why:* the pre-commit hook alone let a message, an address, a rebased commit or one made with `--no-verify` through,
+and a new clone takes the global address, which may be a private one; one list for every repository settles a harmless
+match once. A path of this machine had reached the history unnoticed (rewritten, Q156). Rejected: a hook installed by
+a shim in `.git/hooks`, which a new clone doesn't have and which covers one hook only.
+
 ## D191 — CI on every push and pull request, with no third-party action (2026-12-26)
 
 `.github/workflows/ci.yml` builds and tests on Linux and Windows for every push to master and every pull request, then

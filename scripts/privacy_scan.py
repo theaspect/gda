@@ -18,6 +18,22 @@ Python 3.8+, standard library only. Run it from the repository to scan (default:
 
 Keep the terms, the decisions and the reports in a git-ignored folder (in gda: .claude/specs/60-research/runs/
 privacy/): they name the target. The skill .claude/skills/privacy-scan/SKILL.md says how to judge the hits.
+
+The git hooks also check every commit and push against one shared list of private words (Python 3.11+ for it):
+
+    python scripts/privacy_scan.py words pre-commit | commit-msg <file> | pre-push <remote> | history
+
+The list lives outside every repository, in ~/.config/private-words.toml (or the file PRIVATE_WORDS names):
+
+    words = ['\\bmy-secret-project\\b', '@my-company\\.com']    # regular expressions, in any case
+
+    [[allowed]]                         # a hit judged to be harmless
+    match = "secret-project"            # the text that was found
+    repository = "my-tool"              # only there, by the name on GitHub; without it everywhere
+    path = "docs/history.md"            # the same for a file
+    reason = "a public project of that name"
+
+Turn the hooks on once per clone: git config core.hooksPath scripts/hooks
 """
 import argparse
 import collections
@@ -398,6 +414,121 @@ def cmd_decide(a):
     print(f"recorded {a.verdict} for {len(a.term)} term(s) at {a.where} in {a.file}")
 
 
+# --- The shared list of private words (the git hooks) ---------------------------------------------------------------
+
+WORDS = os.environ.get("PRIVATE_WORDS") or os.path.join(os.path.expanduser("~"), ".config", "private-words.toml")
+NOREPLY = "@users.noreply.github.com"
+NL = "\n"
+
+
+def run_git(*args):
+    return subprocess.run(["git", "-c", "core.quotePath=off", *args], capture_output=True, check=True).stdout.decode(
+        "utf-8", errors="replace")
+
+
+def added_lines(diff):
+    """The names of the changed files, and the lines added to them, as (where, text)."""
+    path, in_header = "", False
+    for line in diff.split(NL):
+        if line.startswith("diff --git "):
+            path, in_header = "", True
+        elif in_header and line.startswith("+++ ") and line != "+++ /dev/null":
+            path = line[4:].rstrip("\t")
+            yield path, path
+        elif in_header and line.startswith("rename to "):
+            yield line[10:], line[10:]
+        elif in_header and line.startswith("Binary files "):
+            print(f"Not checked, it is binary: {line}", file=sys.stderr)
+            yield "a binary file", line
+        elif line.startswith("@@ "):
+            in_header = False
+        elif not in_header and line.startswith("+"):
+            yield path, line[1:]
+
+
+def checked_address(email):
+    if not email.endswith(NOREPLY) and email != "noreply@github.com":  # the latter: made on GitHub's pages
+        sys.exit(f"Stopped: the commit would publish {email}. Set git config user.email to your GitHub {NOREPLY} address")
+    return "the address", email
+
+
+def staged_lines():
+    for who in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        yield checked_address(run_git("var", who).split("<")[1].split(">")[0])
+    yield from added_lines(run_git("diff", "--cached", "--no-color", "--no-ext-diff", "--no-prefix", "--unified=0"))
+
+
+def message_lines(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f.read().split(NL):
+            if line.startswith("# ------------------------ >8"):  # git commit -v: what follows is the diff
+                return
+            if not line.startswith("#"):
+                yield "the message", line
+
+
+def commit_lines(*which):
+    for commit in run_git("rev-list", *which).split():
+        for email in run_git("show", "--no-patch", "--format=%ae%n%ce", commit).split():
+            yield checked_address(email)
+        for line in run_git("show", "--no-patch", "--format=%an%n%cn%n%B", commit).split(NL):
+            yield f"the message of {commit[:8]}", line
+        yield from added_lines(run_git("show", "--format=", "--no-color", "--no-ext-diff", "--no-prefix", "--unified=0",
+                                       "-m", commit))
+
+
+def pushed_lines(remote):
+    """Every commit the remote lacks: a rebase or --no-verify skipped the other hooks for some of them."""
+    for update in sys.stdin.read().splitlines():
+        name, ours = update.split()[2], update.split()[1]
+        yield "the branch or tag", name
+        if set(ours) == {"0"}:  # it is being deleted
+            continue
+        yield from commit_lines(ours, "--not", f"--remotes={remote}")
+
+
+def repository_name():
+    try:
+        address = run_git("remote", "get-url", "origin").strip()
+    except subprocess.CalledProcessError:
+        address = run_git("rev-parse", "--show-toplevel").strip()
+    return address.rstrip("/").removesuffix(".git").split("/")[-1]
+
+
+def word_hits(lines, known):
+    words = [re.compile(word, re.IGNORECASE) for word in known["words"]]
+    allowed = known.get("allowed", [])
+    if any(not each.get("reason") for each in allowed):
+        sys.exit(f"Stopped: something allowed in {WORDS} has no reason")
+    ours = repository_name()
+    judged = {(each["match"].lower(), each.get("path")) for each in allowed if each.get("repository", ours) == ours}
+    return [f"{where}: {found[0]!r} in: {text.strip()[:120]}" for where, text in lines for word in words
+            for found in word.finditer(text) if not {(found[0].lower(), None), (found[0].lower(), where)} & judged]
+
+
+def cmd_words(a):
+    try:
+        import tomllib
+        with open(WORDS, encoding="utf-8") as f:
+            known = tomllib.loads(f.read())
+    except (OSError, ValueError, ImportError) as error:  # whoever turned the hooks on wants them to check
+        sys.exit(f"Stopped: no list of private words ({error}). See scripts/privacy_scan.py for its format")
+    if not known.get("words"):
+        sys.exit(f"Stopped: {WORDS} has no words")
+    if a.hook == "commit-msg":
+        lines = message_lines(a.args[0])
+    elif a.hook == "pre-push":
+        lines = pushed_lines(a.args[0])
+    elif a.hook == "pre-commit":
+        lines = staged_lines()
+    else:
+        lines = commit_lines("--all")
+    found = word_hits(lines, known)
+    if found:
+        sys.exit(NL.join(["Stopped, this looks private:", *("  " + f for f in found), f"Fix it, or judge it harmless in {WORDS}"]))
+    return 0
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -421,8 +552,13 @@ def main():
     d.add_argument("--verdict", required=True, choices=["Agree", "Partly", "Disagree"])
     d.add_argument("--reason", required=True)
     d.add_argument("--where", default="*", help="a path glob the verdict covers (default: everywhere)")
+    w = sub.add_parser("words", help="check against the shared list of private words (the git hooks)")
+    w.add_argument("hook", choices=["pre-commit", "commit-msg", "pre-push", "history"])
+    w.add_argument("args", nargs="*")
     a = p.parse_args()
-    return {"terms": cmd_terms, "scan": cmd_scan, "decide": cmd_decide}[a.cmd](a) or 0
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
+    return {"terms": cmd_terms, "scan": cmd_scan, "decide": cmd_decide, "words": cmd_words}[a.cmd](a) or 0
 
 
 if __name__ == "__main__":

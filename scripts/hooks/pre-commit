@@ -1,27 +1,41 @@
 #!/bin/sh
-# Blocks a commit whose staged changes name a project gda analyzed (.claude/CLAUDE.md, Public Repository).
+# Blocks a commit whose staged changes say something private (.claude/CLAUDE.md, Public Repository).
 #
+# 0. The shared list of private words (~/.config/private-words.toml, never committed) over the file names and the added
+#    lines, and the author's and committer's address, which must be GitHub's noreply one: `privacy_scan.py words
+#    pre-commit`. Without the list the commit stops.
 # 1. The privacy scan (scripts/privacy_scan.py, the privacy-scan skill) on the staged diff, once per private term
 #    list: a term not yet judged, or one judged a leak and still there, stops the commit.
 # 2. Short names the scan skips (under three letters): extended regexes, one per line, in a private file, so the
 #    names themselves never enter the repository. Matched against the added lines only.
 #
-# The term lists live in the git-ignored runs folder: a clone without them commits unchecked, and says so. Lists of
-# targets the owner allows naming (CLAUDE.md, Named targets) sit in its public/ subfolder, which this glob skips.
-# Install once per clone: printf '#!/bin/sh\nexec scripts/hooks/pre-commit "$@"\n' > .git/hooks/pre-commit
+# The term lists live in the git-ignored runs folder: a clone without them is checked against the shared list alone,
+# and says so. Lists of targets the owner allows naming (CLAUDE.md, Named targets) sit in its public/ subfolder, which
+# this glob skips. Turned on once per clone, with commit-msg and pre-push: git config core.hooksPath scripts/hooks
+
+# Python 3.11 or newer (tomllib) for the shared list. On Windows python3 can be a stub that only opens the store, so try
+# before choosing.
+PY=
+for candidate in python3 python; do
+    if "$candidate" -c "import tomllib" 2>/dev/null; then PY=$candidate; break; fi
+done
+if [ -z "$PY" ]; then echo "Stopped: the privacy check needs Python 3.11 or newer" >&2; exit 1; fi
+SCAN="$(dirname "$0")/../privacy_scan.py"
+
+"$PY" -I "$SCAN" words pre-commit || exit 1
+
 P=.claude/specs/60-research/runs/privacy
 if [ ! -d "$P" ]; then
-    echo "pre-commit: no private term lists in $P; privacy scan skipped" >&2
+    echo "pre-commit: no private term lists in $P; the target terms are not checked" >&2
     exit 0
 fi
-PY=$(command -v python3 || command -v python)
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 status=0
 
 for terms in "$P"/*.terms.tsv; do
     [ -f "$terms" ] || continue
-    if ! "$PY" -I scripts/privacy_scan.py scan --terms "$terms" --decisions "$P/decisions.tsv" --staged > "$OUT" 2>&1; then
+    if ! "$PY" -I "$SCAN" scan --terms "$terms" --decisions "$P/decisions.tsv" --staged > "$OUT" 2>&1; then
         echo "pre-commit: the privacy scan found terms of $(basename "$terms" .terms.tsv) in the staged changes:" >&2
         sed -n '3,40p' "$OUT" | cut -c1-240 >&2
         status=1

@@ -31,11 +31,14 @@ sit in `runs/privacy/public/`, outside the hook's glob. The private project and 
 
 **Before every commit**, scan the staged diff for the target's terms: project, module and package names, class
 names from the run, people, vendors (`scripts/privacy_scan.py scan --staged`, the
-[privacy-scan skill](skills/privacy-scan/SKILL.md)); before a push or publish, `--history` too. The pre-commit hook
-(`scripts/hooks/pre-commit`, installed per clone as its header says) runs that scan for every private term list and
-greps the added lines for the short names the scan skips (`runs/privacy/hook.patterns`, private): a leak stops the
-commit. Never bypass it (`--no-verify`) without the user's yes. Test fixtures and examples use neutral names (`other`, `alpha`,
-`com.example`), even in a test about a feature the target inspired.
+[privacy-scan skill](skills/privacy-scan/SKILL.md)); before a push or publish, `--history` too. **The hooks**
+(`scripts/hooks/`, turned on once per clone: `git config core.hooksPath scripts/hooks`; D192): `pre-commit` checks the
+file names, the added lines and the author's and committer's address (GitHub's noreply one only) against the shared
+list of private words (`~/.config/private-words.toml`, never committed; without it they stop), then runs the scan for
+every private term list and greps for the short names it skips (`runs/privacy/hook.patterns`); `commit-msg` checks
+the message, `pre-push` every commit the remote lacks. After a new word in the list: `privacy_scan.py words history`.
+Never bypass them (`--no-verify`) without the user's yes. Test fixtures and examples use neutral names (`other`,
+`alpha`, `com.example`), even in a test about a feature the target inspired.
 
 ## Layout
 

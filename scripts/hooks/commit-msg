@@ -1,0 +1,25 @@
+#!/bin/sh
+# Blocks a commit whose message says something private (.claude/CLAUDE.md, Public Repository): the shared list of
+# private words, then the short names of the private patterns file (pre-commit explains both).
+
+# Python 3.11 or newer (tomllib) for the shared list. On Windows python3 can be a stub that only opens the store, so try
+# before choosing.
+PY=
+for candidate in python3 python; do
+    if "$candidate" -c "import tomllib" 2>/dev/null; then PY=$candidate; break; fi
+done
+if [ -z "$PY" ]; then echo "Stopped: the privacy check needs Python 3.11 or newer" >&2; exit 1; fi
+SCAN="$(dirname "$0")/../privacy_scan.py"
+
+"$PY" -I "$SCAN" words commit-msg "$1" || exit 1
+
+P=.claude/specs/60-research/runs/privacy
+if [ -f "$P/hook.patterns" ]; then
+    hits=$(grep -v '^#' "$1" | grep -nE -f "$P/hook.patterns")
+    if [ -n "$hits" ]; then
+        echo "commit-msg: private short names in the message ($P/hook.patterns):" >&2
+        echo "$hits" | cut -c1-200 >&2
+        exit 1
+    fi
+fi
+exit 0
