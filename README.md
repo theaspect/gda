@@ -305,6 +305,7 @@ JDK 21. The build downloads Gradle 9.9.4 through the wrapper, checked against it
 ## Documentation
 
 Requirements, architecture, decisions, questions and the research journal: [.claude/specs](.claude/specs/CONTENTS.md).
+The rules for working on gda itself (what a change brings along, what must never happen): [.claude/CLAUDE.md](.claude/CLAUDE.md).
 
 ## License
 

@@ -7,6 +7,13 @@ build/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
 
+# Python helpers (the privacy scan, depbook)
+__pycache__/
+
+# Claude Code: this machine's settings and work in progress
+.claude/settings.local.json
+.claude/tasks/
+
 # IDE
 .idea/
 .vscode/

@@ -32,3 +32,16 @@ Clikt 5's API differs from older docs (extension functions, no `Context.obj`). R
 J=$(find ~/.gradle/caches/modules-2/files-2.1/com.github.ajalt.clikt/clikt-core-jvm -name '*.jar' | grep -v sources | head -1)
 javap -cp "$J" com.github.ajalt.clikt.core.Context
 ```
+
+## Windows and Git Bash
+
+- **Multi-line edits.** Write a Python script to the scratchpad with the Write tool and run it with `python -I`.
+  Python inside a bash heredoc turns `\n` and `\t` into real newlines and tabs, and `perl -pi` mangles `\u`.
+  Check escapes afterwards (`od -c`), or make small fixes with the Edit tool.
+- **`installDist` while a run is going.** Windows locks the jars of a running run: wait for it to end.
+- **Stopping a run.** Stop its Java process, not only the shell: a stray JVM keeps writing into the same log and
+  report, and two runs mix (R043). Read the start-cost breakdown in the log before investigating a cost jump.
+- **Git output formats.** `git log --format=@` is invalid; use `--format=tformat:…`. An email holds `@`, so mark
+  commits with `%x01`. msys rewrites `refs/...:path` arguments; use a hash.
+- **Test results.** Read `build/test-results/test/*.xml` for counts and failure messages; `./gradlew test -q` prints
+  little.
