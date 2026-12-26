@@ -7,6 +7,19 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D199 — A class used brings its supertypes onto its user's compile classpath (2026-12-27)
+
+`StructureAdapter.compileSupertypes`: per user, an edge of weight 1 and no pull to each ancestor (transitively, within
+the build) of a class it refers to, unless it refers to that ancestor already. Module dependencies, layers, cycles,
+frozen pins and closures see it; the modularity term, the package ties and the vendor relabelling don't.
+*Why:* Kotlin and Java resolve a member through the class's supertypes, so their modules must be on the user's compile
+classpath; a move taking a class away from its supertype promised the users a module dependency fewer that the
+supertype, left behind, still needs (R180, disagreement 83: a dependency term of -200 for nothing). No pull, so base
+classes draw no one toward them; and no weight anywhere a reference's weight counts (`Edge.compileOnly`): counted in the
+vendor crossings too, they priced the Gradle target's agreed base move of a vendor's files at +472 and blocked six moves
+after it (R185's first run). Rejected: counting a dependency reached through another module's `api` as free, the
+other half of 83: the arc's code use is real, and with the compile edges the false gain is gone without it.
+
 ## D198 — Typealiases read from the sources, like inlined constants; wildcard imports seen (2026-12-26)
 
 A Kotlin file importing a public or `internal` `typealias`, or naming it in the alias's package or under a wildcard

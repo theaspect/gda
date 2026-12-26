@@ -23,6 +23,27 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R182–R185: compile edges to supertypes (D199; 2026-12-27)
+
+**Setup.** Disagreement 83's half that the dependency term follows direct references only: per user, an edge to each
+ancestor of a class it uses, weight 1, no pull. The four targets on that build (POI R182, gda R183, kept R184, the Gradle
+target R185); R185 twice.
+
+**Facts.**
+- First R185: the Gradle target's move 33 fell from -230.7 to -30, but six agreed moves of a vendor's file sheets were
+  blocked by a cycle: their base move (the vendor's file package) now cost +472, the vendor crossing term +1 125 from
+  the new edges, which repeat a reference already crossing.
+- The new edges then marked compile-only: they make a dependency exist and count in no weighted term (crossings,
+  upward references, the interface, the edge term, the reports' reference counts, the vendor relabelling).
+- Second R185: all 40 moves judged before; Agree kept 30 (as R180), Disagree dropped 31 of 34; move 33 at -31, past the
+  budget (its remaining gain a consumer carrying seven small classes fewer). POI, gda, kept: the same moves and costs as
+  R178, R179, R181.
+
+**Conclusions.** A compiler's need is a dependency, not a reference: counting it as one more reference doubled every
+boundary term it touched. As an arc alone it removes the false gain of a class leaving its supertype and costs
+nothing elsewhere. The other half of 83 (a dependency reached through another module's `api` priced as a build-file
+line) is left: no move turned on it once the compile need was seen. Agreement: no new move on any target.
+
 ## R178–R181: typealiases read; the four targets again (D198; 2026-12-26)
 
 **Setup.** R174's move 40 (Disagree: a shared module's interfaces moved without the typealiases they use) priced with

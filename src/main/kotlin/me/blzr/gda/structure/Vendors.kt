@@ -126,6 +126,7 @@ object VendorReport {
         val cross = mutableMapOf<Pair<String, String>, Int>()
         val coreToVendor = mutableMapOf<Pair<String, String>, Int>()
         for (edge in problem.edges) {
+            if (edge.compileOnly) continue
             val from = tags.getValue(edge.from.atom)
             val to = tags.getValue(edge.to.atom)
             if (to.isEmpty() || vendors.mayDepend(from, to)) continue

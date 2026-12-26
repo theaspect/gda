@@ -257,6 +257,7 @@ object MoveReport {
         val out = mutableMapOf<String, Int>()
         val `in` = mutableMapOf<String, Int>()
         for (edge in problem.edges) {
+            if (edge.compileOnly) continue
             val fromInside = edge.from.atom in atoms
             val toInside = edge.to.atom in atoms
             if (fromInside == toInside) continue
@@ -270,6 +271,7 @@ object MoveReport {
         val out = mutableMapOf<String, Int>()
         val `in` = mutableMapOf<String, Int>()
         for (edge in problem.edges) {
+            if (edge.compileOnly) continue
             val fromInside = edge.from.atom in atoms
             val toInside = edge.to.atom in atoms
             if (fromInside == toInside) continue

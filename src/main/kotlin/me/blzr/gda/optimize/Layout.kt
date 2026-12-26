@@ -855,7 +855,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private val inbound = mutableMapOf<String, MutableMap<Any, Int>>()
 
     /** The atoms' own terms (node cost and interface): they depend on no group, so no move changes them. */
-    private val atomCost = atoms.size * cost.node(0) + edges
+    private val atomCost = atoms.size * cost.node(0) + edges.filter { !it.compileOnly }
         .groupBy { it.to.atom }
         .values.sumOf { atomEdges -> cost.exposure(0, atomEdges.map { key(0, it.to) }.toSet().size) }
 
@@ -1112,7 +1112,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
         // The references going up the layer order, each edge by its ends' layers (DM6).
         if (layers != null) result += cost.upward() * edges
-            .filter { isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
+            .filter { !it.compileOnly && isUpward(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
             .sumOf { it.weight.toLong() }
         splits?.let { sp ->
             for ((cls, parts) in sp.parts) {
@@ -1202,13 +1202,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (labels != null) {
             result += cost.misplaced() * atomGroup.keys.count(::isMisplaced) + cost.foreignVendor() * atomGroup.keys.count(::isForeignVendor)
             val bad = edges.filter { isBad(chain(atomGroup.getValue(it.from.atom)), chain(atomGroup.getValue(it.to.atom))) }
-            result += cost.crossing() * bad.sumOf { it.weight.toLong() }
+            result += cost.crossing() * bad.filter { !it.compileOnly }.sumOf { it.weight.toLong() }
             result += cost.crossingArc() * bad.flatMap {
                 val from = chain(atomGroup.getValue(it.from.atom))[labels.level - 1]
                 badVendors(from, chain(atomGroup.getValue(it.to.atom))[labels.level - 1]).map { vendor -> from to vendor }
             }.toSet().size
         }
         for (edge in edges) {
+            if (edge.compileOnly) continue
             val (a, b) = edge.from.atom to edge.to.atom
             val (lca, atoms) = inside.entries.filter { a in it.value && b in it.value }.minBy { level.getValue(it.key) }
             val lcaLevel = level.getValue(lca)
@@ -1222,7 +1223,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val atoms = inside.getValue(group)
             if (atoms.isEmpty()) continue
             val exposed = edges
-                .filter { it.to.atom in atoms && it.from.atom !in atoms }
+                .filter { !it.compileOnly && it.to.atom in atoms && it.from.atom !in atoms }
                 .map { key(groupLevel, it.to) }.toSet().size
             result += cost.exposure(groupLevel, exposed) + cost.node(groupLevel)
             val libraries = libraries
@@ -1519,9 +1520,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 if (weight == 0L) applicationArcWeight.remove(key) else applicationArcWeight[key] = weight
             }
         }
-        if (isUpward(source, target)) upwardRefs += sign.toLong() * edge.weight
+        if (!edge.compileOnly && isUpward(source, target)) upwardRefs += sign.toLong() * edge.weight
         if (isBad(source, target)) {
-            badWeight += sign.toLong() * edge.weight
+            if (!edge.compileOnly) badWeight += sign.toLong() * edge.weight
             val level = labels!!.level - 1
             for (vendor in badVendors(source[level], target[level])) {
                 val key = source[level] to vendor
@@ -1540,6 +1541,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             if (old != 0L && new == 0L) arcCount[arcLevel]--
             refreshRuntimeArc(key)
         }
+        // A compiler's need (D199) is a dependency, not a reference: no edge term, no interface.
+        if (edge.compileOnly) return
         weightSum.merge(target[lca], sign.toLong() * edge.weight, Long::plus)
         // The pairs are needed only for the joined size above level 1.
         if (lca > 0 && cost.sizeMeasure == SizeMeasure.JOINED) {

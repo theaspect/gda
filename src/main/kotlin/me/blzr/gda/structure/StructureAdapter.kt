@@ -423,7 +423,9 @@ object StructureAdapter {
             weights.merge(Member(from) to Member(to), count, Int::plus)
             constantUsers += to
         }
-        val edges = pairPull(utilityPull(weights.map { (members, weight) -> Edge(members.first, members.second, weight) }, utilityFanIn), pairPullCap)
+        val direct = pairPull(utilityPull(weights.map { (members, weight) -> Edge(members.first, members.second, weight) }, utilityFanIn), pairPullCap)
+        // D199: a class used needs its supertypes to compile, wherever they are; no pull, the arcs and closures only.
+        val edges = direct + compileSupertypes(direct, supertypes, atoms.keys)
 
         // A class frozen code refers to stays put: moving it would make frozen code depend on its new module.
         val frozenAtoms = atoms.filterValues { group -> frozen.any { group == it || group.startsWith("$it/") } }.keys
@@ -469,7 +471,7 @@ object StructureAdapter {
         // Names corrected by what the classes refer to (Q71, D135), when the run asks for it.
         val relabelled = if (vendors.isEmpty || !vendors.fromContent) emptyMap() else vendors.fromContent(
             byName,
-            edges.groupBy({ it.from.atom }, { it.to.atom }).filterKeys { atoms[it]?.substringBefore('/') !in repositoryOf }.mapValues { it.value.toSet() },
+            direct.groupBy({ it.from.atom }, { it.to.atom }).filterKeys { atoms[it]?.substringBefore('/') !in repositoryOf }.mapValues { it.value.toSet() },
             overridden = { atom -> classOf(atom) in vendors.overrides || atom in partVendor },
             supertypes = supertypes.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() },
         )
@@ -693,7 +695,7 @@ object StructureAdapter {
                     scopeText = parts.keys.mapNotNull { cls -> splitScopes[cls]?.let { s -> cls to "${s.callers} callers, ${s.testsToChange} test classes to change (${s.testsToSplit} touching both parts)" } }.toMap(),
                 )
             },
-            subtreeTies = subtreeTies(edges.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
+            subtreeTies = subtreeTies(direct.map { Triple(it.from.atom, it.to.atom, it.weight) }, supertypes, moduleLevel),
             layers = layerModel(layers, groups.filter { it.level == moduleLevel }.map { it.id }.toSet(), moduleLevel)
                 ?: packageLayers(layers, groups.filter { it.level == 1 && depth == Depth.PACKAGE }.map { it.id }),
             unitLevel = unitLevel,
@@ -708,7 +710,7 @@ object StructureAdapter {
                     .filterValues { it.isNotEmpty() },
             ),
         )
-        return Structure(problem, projects.map { it.path }, edges.sumOf { it.weight }, relabelled,
+        return Structure(problem, projects.map { it.path }, direct.sumOf { it.weight }, relabelled,
             serviceProviders.mapKeys { consumerGroups.getValue(it.key) })
     }
 
@@ -871,6 +873,35 @@ object StructureAdapter {
             val fanIn = packages[edge.to.atom]?.size ?: 0
             if (fanIn <= threshold) edge else edge.copy(pull = edge.weight * threshold.toDouble() / fanIn)
         }
+    }
+
+    /**
+     * D199: compiling a class that uses another takes that one's supertypes, transitively: Kotlin and Java resolve a
+     * member through them, so their modules must be on the user's compile classpath (R180, disagreement 83: a class's
+     * move took a module dependency away from its users that its supertype, left behind, kept). Per user, an edge of
+     * weight 1 and no pull to each ancestor of a class it refers to, unless it refers to that ancestor already: module
+     * dependencies, layers, cycles and closures see the need; the modularity term doesn't, so base classes draw no one.
+     */
+    fun compileSupertypes(edges: List<Edge>, supertypes: Set<Pair<String, String>>, atoms: Set<String>): List<Edge> {
+        val parents = supertypes.filter { (sub, sup) -> sub != sup && sub in atoms && sup in atoms }.groupBy({ it.first }, { it.second })
+        if (parents.isEmpty()) return emptyList()
+        val ancestors = HashMap<String, Set<String>>()
+        fun ancestorsOf(atom: String): Set<String> = ancestors.getOrPut(atom) {
+            val seen = HashSet<String>()
+            val queue = ArrayDeque(parents[atom].orEmpty())
+            while (queue.isNotEmpty()) {
+                val next = queue.removeFirst()
+                if (next != atom && seen.add(next)) queue += parents[next].orEmpty()
+            }
+            seen
+        }
+        val existing = edges.mapTo(HashSet()) { it.from.atom to it.to.atom }
+        val implied = LinkedHashSet<Pair<String, String>>()
+        for (edge in edges) {
+            val user = edge.from.atom
+            for (ancestor in ancestorsOf(edge.to.atom)) if (ancestor != user && (user to ancestor) !in existing) implied += user to ancestor
+        }
+        return implied.map { (from, to) -> Edge(Member(from), Member(to), 1, pull = 0.0, compileOnly = true) }
     }
 
     /**

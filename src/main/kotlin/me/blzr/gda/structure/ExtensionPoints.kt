@@ -24,7 +24,7 @@ object ExtensionPoints {
         val labels = problem.labels ?: return emptyList()
         val byFrom = HashMap<String, HashMap<String, Int>>()
         for (edge in problem.edges) {
-            if (labels.atomLabels[edge.from.atom].orEmpty().isNotEmpty()) continue
+            if (edge.compileOnly || labels.atomLabels[edge.from.atom].orEmpty().isNotEmpty()) continue
             for (vendor in labels.atomLabels[edge.to.atom].orEmpty()) byFrom.getOrPut(edge.from.atom) { HashMap() }.merge(vendor, edge.weight, Int::plus)
         }
         return byFrom.filterValues { it.size >= 2 }.map { (cls, refs) -> Switch(cls, moduleOf(cls), refs) }

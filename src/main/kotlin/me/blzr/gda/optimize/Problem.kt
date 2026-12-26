@@ -18,7 +18,18 @@ data class Member(val atom: String, val name: String = "") {
  * A dependency: [from] references [to] [weight] times. [pull] is its weight in the modularity term, the force holding the
  * two ends together: [weight] unless [to] is a utility many packages use (SL6, D195), whose references pull less.
  */
-data class Edge(val from: Member, val to: Member, val weight: Int = 1, val pull: Double = weight.toDouble())
+data class Edge(
+    val from: Member,
+    val to: Member,
+    val weight: Int = 1,
+    val pull: Double = weight.toDouble(),
+    /**
+     * A need of the compiler, not a reference in the code (D199: a used class's supertype): it makes a dependency between
+     * groups exist, and counts nowhere a reference's weight does (crossings, upward references, the interface, the edge
+     * term), where its reference is counted already.
+     */
+    val compileOnly: Boolean = false,
+)
 
 /**
  * Code in [group] that is not part of the problem, such as its tests, uses [atom] [weight] times. It never moves and

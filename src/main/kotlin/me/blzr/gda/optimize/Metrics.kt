@@ -67,7 +67,7 @@ object Metrics {
         }
         problem.layers?.let { layers ->
             fun layerOf(atom: String) = layers.groupLayer[layout.ancestorOf(atom, layers.level)] ?: Int.MAX_VALUE
-            result["upwardReferences"] = problem.edges.filter { layerOf(it.to.atom) > layerOf(it.from.atom) }.sumOf { it.weight.toLong() }.toDouble()
+            result["upwardReferences"] = problem.edges.filter { !it.compileOnly && layerOf(it.to.atom) > layerOf(it.from.atom) }.sumOf { it.weight.toLong() }.toDouble()
         }
         // Generated (frozen) modules keep their generator's packages.
         val frozen = problem.constraints.filterIsInstance<Constraint.Frozen>().flatMap { it.groups }.toSet()
@@ -129,6 +129,7 @@ object Metrics {
                 !labels.belongs(labelsOf(module), labels.atomLabels[atom].orEmpty())
             }.toDouble()
             result["vendorCrossings"] = problem.edges.filter {
+                if (it.compileOnly) return@filter false
                 val from = moduleOf.getValue(it.from.atom)
                 val to = moduleOf.getValue(it.to.atom)
                 from != to && !labels.mayDepend(labelsOf(from), labelsOf(to))
