@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q159 | (2026-12-26) Approve in depbook the four artifacts the Kotlin plugin loads for its own tasks (kotlin-build-tools-compat, -impl, kotlin-klib-commonizer-embeddable, kotlin-scripting-compiler-embeddable), `[2.5.0, 2.6)`, moving with the plugin? | "Да, одобрить все 4" | Approved; `depbook audit` names nothing more |
+| Q158 | (2026-12-26) "Analyse to fix the build": which build? | depbook's audit: the Kotlin plugin's artifacts without a decision | Analysed (Q159) |
 | — | (2026-12-26) From the open items: CI's skipped Python tests (no `python` on Linux), check that the privacy hooks' test runs in CI, releases from tags (CI1), Gradle's dependency verification, a depbook decision for kotlin-stdlib | "делай" | D193, D194; kotlin-stdlib approved in depbook, `[2.5.0, 2.6)` |
 | — | (2026-12-26) Plan items SL6 (utility references by fan-in), SL5 (compatibility edges of a published library), M8 (min-cut generator) | "давай sl6 и sl5 m8" | In progress |
 | Q157 | (2026-12-26) Rerun and assess all three targets (the Gradle target, kept, gda) on today's gda, after D186-D192? | "157 делай" | R168-R170 as the before of SL6/SL5/M8; the assessment on the after runs |
