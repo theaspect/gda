@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-26) From the open items: CI's skipped Python tests (no `python` on Linux), check that the privacy hooks' test runs in CI, releases from tags (CI1), Gradle's dependency verification, a depbook decision for kotlin-stdlib | "делай" | D193, D194; kotlin-stdlib approved in depbook, `[2.5.0, 2.6)` |
+| — | (2026-12-26) Plan items SL6 (utility references by fan-in), SL5 (compatibility edges of a published library), M8 (min-cut generator) | "давай sl6 и sl5 m8" | In progress |
+| Q157 | (2026-12-26) Rerun and assess all three targets (the Gradle target, kept, gda) on today's gda, after D186-D192? | "157 делай" | R168-R170 as the before of SL6/SL5/M8; the assessment on the after runs |
 | Q156 | (2026-12-26) A path of this machine reached the pushed history (CLAUDE.md, ten commits): fix it with a new commit, or rewrite the history and force-push? | "b" | The ten commits rewritten (one line of CLAUDE.md, authors, dates and messages kept) and force-pushed; the shared list finds nothing in the history now |
 | Q155 | (2026-12-26) Privacy hooks for every commit and push: commit-msg and pre-push beside pre-commit, the noreply address checked, one shared list of private words, `core.hooksPath`, a test with a real git? | "yes" | D192 |
 | — | (2026-12-26) Improvements from a review of the project's setup: CI on Linux and Windows with no action and depbook in it, LF line endings, the ignores Claude Code and Python need, a README link to the development rules, exit codes (2 without a command, 1 when `--expect` fails), a test that every setting has its row in RUN-CONFIGURATION, the depbook copy never edited | "делай всё" | D190 (a real bug: every error exited with 0), D191 (CI, untested until the first push); the rest in place; 342 tests pass |

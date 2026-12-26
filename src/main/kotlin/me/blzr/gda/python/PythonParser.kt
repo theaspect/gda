@@ -65,7 +65,7 @@ interface PythonParser {
 }
 
 /** Runs `read_python.py` on the machine's Python (`python -I`: isolated, no site packages or environment). */
-class SystemPython(private val executable: String = "python") : PythonParser {
+class SystemPython(private val executable: String = find() ?: "python") : PythonParser {
     override fun parse(roots: List<File>): List<PyRoot> {
         if (roots.isEmpty()) return emptyList()
         val script = File.createTempFile("gda-read_python", ".py").apply { deleteOnExit() }
@@ -89,6 +89,21 @@ class SystemPython(private val executable: String = "python") : PythonParser {
 
     companion object {
         const val SCRIPT = "/me/blzr/gda/python/read_python.py"
+
+        /**
+         * The first of `python3`, `python` that runs a Python 3, or null. Linux often has no `python`; on Windows
+         * `python3` can be a stub that only opens the store, so each is tried, not taken by name.
+         */
+        fun find(): String? = listOf("python3", "python").firstOrNull { candidate ->
+            try {
+                val process = ProcessBuilder(candidate, "-c", "import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)")
+                    .redirectErrorStream(true).start()
+                process.inputStream.readBytes()
+                process.waitFor(1, TimeUnit.MINUTES) && process.exitValue() == 0
+            } catch (_: IOException) {
+                false
+            }
+        }
     }
 }
 

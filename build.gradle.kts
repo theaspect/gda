@@ -1,4 +1,4 @@
-// Versions and their trust analyses: .claude/ALLOWLIST.md
+// Versions, their trust analyses and decisions: depbook (.depbook/, .claude/skills/depbook).
 plugins {
     kotlin("jvm") version "2.5.0"
     application

@@ -197,9 +197,5 @@ class PythonReaderTest {
         assertTrue(":money" in configured.dependsOn.getValue(":shopfront"))
     }
 
-    private fun pythonAvailable(): Boolean = try {
-        ProcessBuilder("python", "--version").redirectErrorStream(true).start().waitFor() == 0
-    } catch (_: Exception) {
-        false
-    }
+    private fun pythonAvailable(): Boolean = SystemPython.find() != null
 }

@@ -127,13 +127,14 @@ dependencies). The approved ranges, the decisions and the analyses live in **dep
 `personal`; the [depbook skill](skills/depbook/SKILL.md)): `python .claude/skills/depbook/depbook.py check
 maven:g:a@v` before a bump, `add` / `approve` / `reject` on the user's word. The former ALLOWLIST.md moved there
 (2026-12-26). `.claude/skills/depbook/` is a copy of the depbook tool: change it in its own repository and bring it
-here with `update`, never edit the copy. The Gradle wrapper pins `distributionSha256Sum`: a Gradle upgrade changes it too. Without a needed
-library (kotlin-reflect), use the JDK (Java reflection).
+here with `update`, never edit the copy. The Gradle wrapper pins `distributionSha256Sum`, and
+`gradle/verification-metadata.xml` every artifact's SHA-256 (D194): a bump rewrites them in its commit. Without a
+needed library (kotlin-reflect), use the JDK (Java reflection).
 
 ## Releases and version control
 
-Version `0.1.0` in `build.gradle.kts`. CI (`.github/workflows/ci.yml`, D191) tests every push and pull request; nothing
-is released yet: releases from tags are planned (CI1).
+Version `0.1.0` in `build.gradle.kts`. CI (`.github/workflows/ci.yml`, D191) tests every push and pull request, and
+fails on a skipped test; a pushed tag `v<version>` publishes a release (`release.yml`, D193). Nothing is released yet.
 
 - **Commit on your own** when a logical unit of work is done and the tests pass (the user's standing permission for
   this project, 2026-12-06; it overrides the global rule against committing). Message: imperative subject under ~72

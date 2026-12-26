@@ -85,8 +85,11 @@ data class RunConfig(
     val taskPattern: String = DEFAULT_TASK_PATTERN,
     /** A commit subject that marks a fix (D074). */
     val fixPattern: String = DEFAULT_FIX_PATTERN,
-    /** The Python that parses a Python project (D146, D147): a command on the PATH or a path to the interpreter. */
-    val pythonExecutable: String = "python",
+    /**
+     * The Python that parses a Python project (D146, D147): a command on the PATH or a path to the interpreter; blank:
+     * the first of `python3`, `python` that runs a Python 3 ([me.blzr.gda.python.SystemPython.find]).
+     */
+    val pythonExecutable: String = "",
     /** A Python project's modules by name (D151): each the files under the listed packages, or the listed files. */
     val pythonModules: Map<String, List<String>> = emptyMap(),
     /** A Python import inside a function, against one at load time (PY7); 0 drops it. */
@@ -327,7 +330,7 @@ data class RunConfig(
                 coChangeMin = text("coChangeMin")?.toInt() ?: 2,
                 taskPattern = (text("taskPattern") ?: DEFAULT_TASK_PATTERN).also { Regex(it) },
                 fixPattern = (text("fixPattern") ?: DEFAULT_FIX_PATTERN).also { Regex(it) },
-                pythonExecutable = text("python.executable") ?: "python",
+                pythonExecutable = text("python.executable") ?: "",
                 deferredImportWeight = text("python.deferredImportWeight")?.toDouble() ?: 1.0,
                 typeOnlyImportWeight = text("python.typeOnlyImportWeight")?.toDouble() ?: 1.0,
                 pythonModules = properties.stringPropertyNames().filter { it.startsWith("python.module.") }.sorted()

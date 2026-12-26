@@ -656,7 +656,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
     }
 
     /** The Python that parses a Python project (`python.executable`, D147). */
-    private var pythonExecutable = "python"
+    private var pythonExecutable = ""
 
     /** A Python project's configured modules (`python.module.<name>`, D151). */
     private var pythonModules: Map<String, List<String>> = emptyMap()
@@ -667,7 +667,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
      */
     private fun read(projectDir: java.io.File): StructureCache.Read {
         if (me.blzr.gda.python.PythonReader.isPythonProject(projectDir)) {
-            return me.blzr.gda.python.PythonReader.read(projectDir, me.blzr.gda.python.SystemPython(pythonExecutable), ::progress, pythonModules)
+            return me.blzr.gda.python.PythonReader.read(projectDir, me.blzr.gda.python.SystemPython(pythonExecutable.ifBlank { me.blzr.gda.python.SystemPython.find() ?: "python" }), ::progress, pythonModules)
         }
         val extractor = DependencyExtractor()
         progress("extracting the dependency graph of $projectDir")

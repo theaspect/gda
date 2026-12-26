@@ -37,6 +37,13 @@ jobs:
       # The extractor tests run real Gradle builds of the fixtures, which download Gradle's distribution once.
       - name: Test and build
         run: ./gradlew --no-daemon test installDist
+      # A test skips itself when its tool is missing (Python for the Python reader and the privacy hooks): on CI that
+      # hides a test that never ran, so every skip fails the build.
+      - name: No test skipped
+        run: |
+          skipped=$(grep -l '<skipped' build/test-results/test/*.xml || true)
+          if [ -n "$skipped" ]; then echo "Skipped tests in: $skipped"; exit 1; fi
+          grep -ho 'tests="[0-9]*"' build/test-results/test/*.xml | grep -o '[0-9]*' | awk '{ n += $1 } END { print n " tests, none skipped" }'
       - name: Dependencies in order (depbook lint and audit)
         if: runner.os == 'Linux'
         run: |

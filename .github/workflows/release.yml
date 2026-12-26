@@ -1,0 +1,49 @@
+# Publishes a release when a version tag (v0.1.0) is pushed: the tests, then installDist's distribution as a zip and a
+# tar with their SHA-256 sums, on a GitHub release named after the tag (CI1, D193). No action: the checkout is a git
+# fetch, the JDK Corretto's archive checked by its hash, the release made by the runner's own gh with this run's token.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tag
+        run: |
+          git init --quiet .
+          git fetch --quiet --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: The tag names the build's version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag $GITHUB_REF_NAME doesn't match version $version in build.gradle.kts"; exit 1
+          fi
+      - name: Install Amazon Corretto 21
+        run: sh scripts/ci/corretto.sh
+      - name: Test and build the distribution
+        run: ./gradlew --no-daemon test distZip distTar
+      - name: No test skipped
+        run: |
+          skipped=$(grep -l '<skipped' build/test-results/test/*.xml || true)
+          if [ -n "$skipped" ]; then echo "Skipped tests in: $skipped"; exit 1; fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/distributions
+          sha256sum gda-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" gda-* SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "gda $GITHUB_REF_NAME" \
+            --notes "gda $GITHUB_REF_NAME, built from $GITHUB_SHA. Unpack, then run bin/gda (bin/gda.bat on Windows); needs Java 21. SHA256SUMS holds the archives' hashes."

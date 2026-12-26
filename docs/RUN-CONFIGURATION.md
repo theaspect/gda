@@ -38,7 +38,7 @@ The format is Java `.properties`: `key = value`, `#` comments, lists comma-separ
 | Key | Default | What and why |
 | --- | --- | --- |
 | `project` | the `--project` directory | The build's root, relative to this file. gda compiles it and reads its bytecode. **gda runs its build scripts**: only trusted builds. |
-| `python.executable` | `python` | A Python project (a `pyproject.toml`, `setup.py` or `setup.cfg` and no Gradle build) is parsed by this Python, a command on the `PATH` or an interpreter's path: it only parses the sources (`ast`), nothing of the project runs (D146, D147). |
+| `python.executable` | the first of `python3`, `python` that runs a Python 3 | A Python project (a `pyproject.toml`, `setup.py` or `setup.cfg` and no Gradle build) is parsed by this Python, a command on the `PATH` or an interpreter's path: it only parses the sources (`ast`), nothing of the project runs (D146, D147). |
 | `python.deferredImportWeight` | 1 | A Python import inside a function, against one at load time (D149): the usual way around a circular import, so the design still has the dependency. 0 drops it; 0.5 halves it (rounded up). |
 | `python.typeOnlyImportWeight` | 1 | A Python import under `if TYPE_CHECKING:` (D149): only the type checker needs it. |
 | `python.module.<name> = a.b, a.c.d` | the root package's subpackages | A Python module of your own: the files under each listed package, or the listed files, become the module `:<name>` (D151). For a plugin that is one file in a shared package (`steps/ocr.py`), or a launcher apart from the code it launches. The longest listed prefix wins. |

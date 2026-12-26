@@ -7,6 +7,28 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D194 — Dependency verification: every artifact's SHA-256 in gradle/verification-metadata.xml (2026-12-26)
+
+`gradle/verification-metadata.xml` holds the SHA-256 of every artifact and metadata file the build resolves (69
+components: the plugins, the compiler, the libraries, the tests'), so Gradle refuses a file whose bytes changed. Written
+by `./gradlew --write-verification-metadata sha256 test distZip distTar` from the local cache, then each hash's file
+checked against the SHA-1 its repository publishes (Maven Central, the Plugin Portal, Gradle's repository): 130 of 130
+agree. A bump rewrites the file the same way, in the same commit as depbook's decision.
+*Why:* depbook decides which versions may come in, the hashes make sure the bytes are the ones decided on, on every
+machine and in CI; a republished or tampered artifact under the same version fails the build. Rejected: PGP signatures
+as well, which need every publisher's key fetched and trusted, for little more than the hashes give a project this size.
+
+## D193 — Releases from tags; CI fails on a skipped test; Python found as python3 or python (2026-12-26)
+
+`.github/workflows/release.yml`: a pushed tag `v<version>` matching `build.gradle.kts` runs the tests, then publishes
+installDist's distribution (zip and tar) with `SHA256SUMS` on a GitHub release, made by the runner's own `gh` with the
+run's token (`contents: write`, that job only). CI and the release fail when any test skipped itself (JUnit's XML
+reports). `python.executable` unset means the first of `python3`, `python` that runs a Python 3
+(`SystemPython.find`).
+*Why:* a release is deliberate (a tag) and built where everyone can see how (CI1). On Linux CI there was no `python`, so
+the Python reader's tests skipped quietly: a skip is a test that never ran, so CI now says so. Rejected: a release
+action from the marketplace, a dependency for what `gh` already on the runner does.
+
 ## D192 — Three privacy hooks and one shared list of private words (2026-12-26)
 
 `scripts/hooks/pre-commit`, `commit-msg` and `pre-push`, turned on with `git config core.hooksPath scripts/hooks`.
