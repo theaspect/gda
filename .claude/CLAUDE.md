@@ -184,9 +184,11 @@ sibling projects are read as source only. A new JDK, if a build needs one, only 
 ## Dependencies
 
 Every dependency, plugin, tool or download needs the user's yes first, with a trust analysis (global CLAUDE.md §New
-dependencies). Approved ranges: [ALLOWLIST.md](ALLOWLIST.md); a new yes is recorded there and in
-`~/.claude/ALLOWLIST.md`. The Gradle wrapper pins `distributionSha256Sum`: a Gradle upgrade changes it too. Without
-a needed library (kotlin-reflect), use the JDK (Java reflection).
+dependencies). The approved ranges, the decisions and the analyses live in **depbook** (`.depbook/`, group
+`personal`; the [depbook skill](skills/depbook/SKILL.md)): `python .claude/skills/depbook/depbook.py check
+maven:g:a@v` before a bump, `add` / `approve` / `reject` on the user's word. The former ALLOWLIST.md moved there
+(2026-12-26). The Gradle wrapper pins `distributionSha256Sum`: a Gradle upgrade changes it too. Without a needed
+library (kotlin-reflect), use the JDK (Java reflection).
 
 ## Version Control
 

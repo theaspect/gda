@@ -29,7 +29,9 @@ for terms in "$P"/*.terms.tsv; do
 done
 
 if [ -f "$P/hook.patterns" ]; then
-    hits=$(git diff --cached -U0 --no-color -- . ':!.claude/specs/60-research/runs' | grep '^+' | grep -v '^+++' | grep -nE -f "$P/hook.patterns")
+    # The depbook copy is the owner's tool, verbatim from its repository: its two-letter version suffix (an example
+    # source) are false positives (Q138).
+    hits=$(git diff --cached -U0 --no-color -- . ':!.claude/specs/60-research/runs' ':!.claude/skills/depbook' | grep '^+' | grep -v '^+++' | grep -nE -f "$P/hook.patterns")
     if [ -n "$hits" ]; then
         echo "pre-commit: private short names in the staged changes ($P/hook.patterns):" >&2
         echo "$hits" | cut -c1-200 >&2
