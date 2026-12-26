@@ -23,6 +23,29 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R178–R181: typealiases read; the four targets again (D198; 2026-12-26)
+
+**Setup.** R174's move 40 (Disagree: a shared module's interfaces moved without the typealiases they use) priced with
+`--try` before and after reading aliases from the sources; then each target's last configuration on that build: POI
+(R178), gda (R179), the Gradle target (R180), kept (R181).
+
+**Facts.**
+- Move 40: -128.8 (dependency -100, dragged -48, modularity +19) → +1 486.4 (subtreeTie +1 500, dragged -48,
+  modularity +34): the module dependency stays, and the interfaces' package ties them to their aliases.
+- First try: a false cycle between the Gradle target and its sibling repository, a package of the same name in both;
+  aliases now match within one repository. Uses of inlined constants and aliases read: 3 501 → 8 056 on the Gradle
+  target (wildcard imports now seen too), 22 on gda, 5 729 on POI.
+- POI: the same one move (P004). gda: none. kept: unchanged (a Python project; the same fingerprint as R175). The
+  Gradle target: move 40 gone (delta +1 485); one new move, Disagree: a package's context classes to the shared
+  module for two module dependencies that are no declarations (both modules reach the old module through another
+  module's `api`) and that a supertype left behind would keep anyway.
+- Two moves agreed in R149 are no longer proposed on the Python target: it made them (its OCR module holds both files).
+
+**Conclusions.** Erased names (inlined constants, enum names, typealiases) are read from the sources; the rest of
+the move-40 kind is the dependency term itself: it prices code arcs as if each were a build-file line, and follows
+direct references only, while a compiler also needs a used class's supertypes. Both are open (disagreement 83).
+Agreement: the Gradle target's new move 0/0/1.
+
 ## R168–R177: the three targets and Apache POI reassessed; a pair's pull saturates; compatible moves; cuts (SL5, SL6, M8; 2026-12-26)
 
 **Setup.** Q157: the Gradle target (R154's configuration and snapshot), kept (R149's, on a fresh snapshot 223 commits
