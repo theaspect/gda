@@ -23,6 +23,28 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R167: Apache POI's metafile move applied by command (A1, D189; 2026-12-26)
+
+**Setup.** `gda analyze -p <worktree at REL_6_0_1> optimize --config R165 --apply 1 --module-name new-1=:poi-metafile`, in a
+detached worktree of the owner's fork; compared with the hand-made patch of the same change (on trunk, by an agent).
+
+**Facts.**
+- First try: stopped at a service registration listing both moved providers (the second line's removal met the file
+  the first had changed). Fixed: a registration whose every provider moves moves whole, with its header.
+- Second try: 72 files moved; one file and its package's tests stayed: `HemfRecord.java` declares a second top-level
+  class the move left out, and the test packages with no main class (`…hwmf`, `…hemf.hemfplus.extractor`) didn't
+  follow. Fixed: a file's second class goes with the file's own class; a root whose every package leaves takes its
+  test packages along.
+- Third try: 78 renames, `include 'poi-metafile'`, the module's build file (the origin's plugins, `api project(':poi')`),
+  `api project(':poi-metafile')` for the examples. Against the hand-made patch's 85 renames: the 7 left are files trunk
+  has and 6.0.1 hasn't. `:poi-metafile:compileJava` passes on the skeleton.
+- Left as a checklist: the module-info lines (exports, `provides`), the scratchpad's compatibility dependency (SL5),
+  the build's lists (publishing, docs, Ant, OSGi).
+
+**Conclusions.** The mechanical part of a recommendation, file moves, module skeleton and dependencies, reproduces a
+person's change; what stays manual is project convention and compatibility policy. The model's own gap shows here
+too: a file's second top-level class is a separate atom a move can leave behind.
+
 ## R166: R165 on another JDK (2026-12-26)
 
 **Setup.** R165's configuration and gda (2dfdcd7, Gradle 9.9.4) after the machine moved from Temurin to Amazon Corretto

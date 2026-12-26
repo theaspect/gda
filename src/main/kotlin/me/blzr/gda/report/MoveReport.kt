@@ -612,7 +612,7 @@ object MoveReport {
     }
 
     /** Module → module dependencies implied by the class edges, with their weight. */
-    private fun moduleArcs(layout: Layout, problem: Problem, moduleLevel: Int): Map<Pair<String, String>, Int> {
+    internal fun moduleArcs(layout: Layout, problem: Problem, moduleLevel: Int): Map<Pair<String, String>, Int> {
         val arcs = mutableMapOf<Pair<String, String>, Int>()
         for (edge in problem.edges) {
             val from = layout.ancestorOf(edge.from.atom, moduleLevel)

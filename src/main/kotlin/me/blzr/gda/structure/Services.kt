@@ -35,7 +35,7 @@ object Services {
     }
 
     /** The project's directory: above its class output's `build` directory, else its path under the root. */
-    private fun moduleDir(project: ProjectInfo, rootDir: File): File =
+    fun moduleDir(project: ProjectInfo, rootDir: File): File =
         project.classesDirs.firstNotNullOfOrNull { dir -> generateSequence(dir) { it.parentFile }.firstOrNull { it.name == "build" }?.parentFile }
             ?: rootDir.resolve(project.path.removePrefix(":").replace(':', '/'))
 

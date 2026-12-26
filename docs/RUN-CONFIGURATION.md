@@ -81,6 +81,8 @@ a guess the runs confirmed, not a measured optimum.
 - **A study others repeat:** `target.repository`, `target.commit` and `historyUntil` in the configuration, a comment on
   every key saying why it has its value; the report's *Reproduction* section and `<run>.fingerprint` hold the result's
   fingerprint, and `--expect <file>` reruns against it (RS2, D187); the report's configuration block names the decisions behind each key (D188).
+- **Applying a move:** `--apply <n>` (and `--module-name new-1=:name`) in a clean worktree of the target makes move n's
+  file and build changes and writes `<run>.apply.md` with what is left (D189).
 - **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
   references (D157).
 

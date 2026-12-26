@@ -247,7 +247,7 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 ```
 gda analyze [--project <dir>] [--configurations <a,b,...>] <tree|optimize|export|recommend>
 gda analyze optimize --config <run.properties> [--max-moves N] [--report <file>] [--resume] [--refresh] [--try <move>]
-                     [--expect <fingerprint>] [--metrics [--baseline <file>]]
+                     [--expect <fingerprint>] [--apply <n,…> [--module-name new-1=:name]] [--metrics [--baseline <file>]]
 ```
 
 - `--project`, `-p`: the root directory of the Gradle build (default: the current directory, or the run's `project`).
@@ -257,6 +257,9 @@ gda analyze optimize --config <run.properties> [--max-moves N] [--report <file>]
   `--try generator:<Name>[:<text>]` prices every move one generator offers. Each run writes `<run>.fingerprint` (the
   start and end cost and every move's key); `--expect <file>` compares a rerun with it, so a shared study can be
   repeated and checked (`target.repository`, `target.commit` and `historyUntil` in the configuration pin the input).
+  `--apply 1` applies move 1 to the checkout, which must be a clean git worktree: the files move, a created module gets
+  its folder, `include` and build file, the build files get the dependencies; `<run>.apply.md` lists what is left
+  (code edits, `module-info.java`, the build's conventions). Nothing is committed.
 - `tree --color auto|always|never`: color the tree.
 
 ```

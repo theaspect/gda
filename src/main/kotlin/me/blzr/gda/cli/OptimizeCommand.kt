@@ -75,6 +75,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         help = "A fingerprint to reproduce (a report or its .fingerprint file, RS2): says whether this run reached the same moves.",
     ).file(mustExist = true, canBeDir = false)
 
+    private val applyMoves by option(
+        "--apply",
+        help = "Apply these moves of the run (numbers as in the report, `1,2`) to the checkout, which must be a clean git " +
+            "worktree (D189): files moved, a new module's skeleton, dependencies; the rest as a checklist.",
+    ).split(",")
+
+    private val moduleNames by option(
+        "--module-name",
+        help = "A name for a module a move creates, as `new-1=:poi-metafile`; repeatable. Default: the run's name for it.",
+    ).multiple()
+
     private val assessments by option(
         "--assessments",
         help = "The triage file of moves judged before (D072; default: assessments.tsv next to --config).",
@@ -363,6 +374,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             if (differences.isEmpty()) echo("Reproduced: the fingerprint matches ${expected.first}")
             else { echo("Not reproduced: ${differences.size} line(s) differ from ${expected.first}"); differences.forEach { echo("  $it") } }
         }
+        applyMoves?.let { numbers ->
+            applyToCheckout(numbers.map { it.trim().toInt() }, problem, result, projects, bytecode, services, run, projectDir, config)
+        }
         val reproductionSection = me.blzr.gda.report.Reproduction.section(
             run.targetRepository, run.targetCommit, targetCommit, historyDays, run.historyUntil, fingerprint, expected,
         )
@@ -546,6 +560,71 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             java.io.File(reportFile.path.removeSuffix(".report.md").removeSuffix(".md") + ".fingerprint").writeText(fingerprint.joinToString("\n", postfix = "\n"))
             echo("Report: $reportFile")
         }
+    }
+
+    /**
+     * `--apply` (D189): replays the run's moves on the start layout and, for those asked, moves the files in the checkout,
+     * adds the build lines, and writes what is left to a person next to the configuration (`<run>.apply.md`).
+     */
+    private fun applyToCheckout(
+        numbers: List<Int>, problem: me.blzr.gda.optimize.Problem, result: me.blzr.gda.optimize.Result,
+        projects: List<me.blzr.gda.model.ProjectInfo>, bytecode: Map<String, me.blzr.gda.structure.Bytecode>,
+        services: List<me.blzr.gda.structure.Services.Provider>, run: RunConfig, projectDir: java.io.File, config: java.io.File?,
+    ) {
+        val unknown = numbers.filter { it !in 1..result.moves.size }
+        if (unknown.isNotEmpty()) throw com.github.ajalt.clikt.core.UsageError("--apply: the run has ${result.moves.size} moves, not ${unknown.joinToString()}")
+        if (!me.blzr.gda.apply.ApplyMoves.cleanGit(projectDir)) throw com.github.ajalt.clikt.core.UsageError(
+            "--apply changes the checkout: run it in a clean git worktree (git worktree add --detach <dir> <commit>), not in one with changes",
+        )
+        val names = moduleNames.associate { spec -> spec.substringBefore('=').trim() to spec.substringAfter('=').trim().let { if (it.startsWith(":")) it else ":$it" } }
+        val moduleLevel = problem.levels.indexOfFirst { it.name == "module" }
+        val layout = me.blzr.gda.optimize.Layout(problem, run.cost)
+        fun module(group: String) = names[group] ?: if (group.startsWith(":") || group.startsWith(StructureAdapter.CONSUMER)) group else ":$group"
+        val moves = mutableListOf<me.blzr.gda.apply.ApplyMoves.Move>()
+        val added = LinkedHashSet<Pair<String, String>>()
+        val removed = LinkedHashSet<Pair<String, String>>()
+        val skipped = (1 until (numbers.maxOrNull() ?: 0)).filter { it !in numbers }
+        if (skipped.isNotEmpty()) progress("--apply: moves ${skipped.joinToString()} come earlier and are not applied; the later ones assume them")
+        for ((i, move) in result.moves.withIndex()) {
+            if (i + 1 > (numbers.maxOrNull() ?: 0)) break
+            val atoms = move.nodes.flatMap { layout.atomsIn(it, move.level) }
+            val from = atoms.associateWith { layout.ancestorOf(it, moduleLevel) }
+            val before = MoveReport.moduleArcs(layout, problem, moduleLevel).keys
+            layout.apply(move.move)
+            val after = MoveReport.moduleArcs(layout, problem, moduleLevel).keys
+            if (i + 1 !in numbers) continue
+            val target = layout.ancestorOf(atoms.first(), moduleLevel)
+            moves += me.blzr.gda.apply.ApplyMoves.Move(atoms.associateWith { module(from.getValue(it)) }, module(target), target in move.created)
+            added += (after - before).map { module(it.first) to module(it.second) }
+            removed += (before - after).map { module(it.first) to module(it.second) }
+        }
+        val checkout = me.blzr.gda.apply.ApplyMoves.Checkout(
+            projectDir,
+            projects.associate { it.path to me.blzr.gda.structure.Services.moduleDir(it, projectDir) },
+            bytecode.mapValues { it.value.sources },
+            projects.filter { it.deployable }.map { it.path }.toSet(),
+            services,
+        )
+        val plan = me.blzr.gda.apply.ApplyMoves.plan(checkout, moves, added - removed, removed - added)
+        val log = me.blzr.gda.apply.ApplyMoves.execute(checkout, plan)
+        echo("Applied moves ${numbers.joinToString()} to $projectDir: ${log.size} changes, ${plan.checklist.size} left to do")
+        log.forEach { echo("  $it") }
+        plan.checklist.forEach { echo("  TODO $it") }
+        val file = java.io.File(config?.absoluteFile?.parentFile ?: java.io.File("."), "${config?.nameWithoutExtension ?: "run"}.apply.md")
+        file.writeText(buildString {
+            appendLine("# Applied: moves ${numbers.joinToString()} of ${config?.nameWithoutExtension ?: "the run"}")
+            appendLine()
+            appendLine("In `$projectDir`, uncommitted (D189). Build and test it, then review the diff.")
+            appendLine()
+            appendLine("## Done")
+            appendLine()
+            log.forEach { appendLine("- $it") }
+            appendLine()
+            appendLine("## Left to do")
+            appendLine()
+            plan.checklist.forEach { appendLine("- [ ] $it") }
+        })
+        echo("Apply notes: $file")
     }
 
     /**
