@@ -157,6 +157,10 @@ reports, findings and unanonymized notes go to `.claude/specs/60-research/runs/`
 Journal entries about real runs are anonymized summaries ("VendorA", "a service", "a shared library", "the sibling
 service"). Agents' findings about a target project are reported to the user, not committed.
 
+**Named targets** (Q125, 2026-12-26): Apache POI, kept and gda itself may be named in commits, with their modules,
+packages and classes, as worked examples. People's names and emails stay private for every target. Their term lists
+sit in `runs/privacy/public/`, outside the hook's glob. The private project and its sibling stay anonymized.
+
 **Before every commit**, scan the staged diff for the target's terms: project, module and package names, class
 names from the run, people, vendors (`scripts/privacy_scan.py scan --staged`, the
 [privacy-scan skill](skills/privacy-scan/SKILL.md)); before a push or publish, `--history` too. The pre-commit hook

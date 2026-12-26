@@ -6,7 +6,8 @@
 # 2. Short names the scan skips (under three letters): extended regexes, one per line, in a private file, so the
 #    names themselves never enter the repository. Matched against the added lines only.
 #
-# The term lists live in the git-ignored runs folder: a clone without them commits unchecked, and says so.
+# The term lists live in the git-ignored runs folder: a clone without them commits unchecked, and says so. Lists of
+# targets the owner allows naming (CLAUDE.md, Named targets) sit in its public/ subfolder, which this glob skips.
 # Install once per clone: printf '#!/bin/sh\nexec scripts/hooks/pre-commit "$@"\n' > .git/hooks/pre-commit
 P=.claude/specs/60-research/runs/privacy
 if [ ! -d "$P" ]; then
