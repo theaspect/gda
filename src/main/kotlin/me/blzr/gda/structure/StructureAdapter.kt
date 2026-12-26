@@ -200,6 +200,12 @@ object StructureAdapter {
          * providers, which no reference shows.
          */
         services: List<Services.Provider> = emptyList(),
+        /**
+         * Per consumer: the services it needs implementations of. A provider is optional (a factory works with the
+         * ones present: R163 gave a binary-format user the other format's provider), so a consumer takes only the
+         * providers of the services it names, through a loader it reaches.
+         */
+        consumerServices: Map<String, Set<String>> = emptyMap(),
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -548,7 +554,7 @@ object StructureAdapter {
             atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
                 .also { require(it.isNotEmpty()) { "Consumer $name: no class matches ${patterns.joinToString()}" } }
         }
-        // SL1: a consumer reaching a loader of a service takes its providers (and what they reach, which may load more).
+        // SL1: a consumer reaching a loader of a service it names takes its providers (and what they reach).
         val providersOf = services.mapNotNull { p -> resolve(p.provider, p.project)?.takeIf { it in atoms }?.let { p.service to it } }
             .groupBy({ it.first }, { it.second })
         val loading = HashMap<String, MutableSet<String>>()
@@ -557,7 +563,8 @@ object StructureAdapter {
         }
         val serviceProviders = if (loading.isEmpty()) emptyMap() else {
             val next = weights.keys.groupBy({ it.first.atom }, { it.second.atom })
-            consumerSeeds.mapValues { (_, seeds) ->
+            consumerSeeds.mapValues { (name, seeds) ->
+                val wanted = consumerServices[name].orEmpty()
                 val seen = seeds.toHashSet()
                 val queue = ArrayDeque(seeds)
                 val taken = HashSet<String>()
@@ -565,7 +572,7 @@ object StructureAdapter {
                 while (queue.isNotEmpty()) {
                     val atom = queue.removeFirst()
                     next[atom]?.forEach(::visit)
-                    for (service in loading[atom].orEmpty()) for (provider in providersOf[service].orEmpty()) {
+                    for (service in loading[atom].orEmpty()) if (service in wanted) for (provider in providersOf[service].orEmpty()) {
                         if (provider !in seeds) taken += provider
                         visit(provider)
                     }

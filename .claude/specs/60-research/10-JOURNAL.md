@@ -23,6 +23,37 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R163–R164: Apache POI's service providers (SL1, D186; 2026-12-26)
+
+The library of R155–R161 is Apache POI 6.0.1 (named since Q125).
+
+**Setup.** R161's configuration with the service registrations read (D186). R163: every planned consumer reaching a
+loader takes every provider of that service. R164: only a consumer naming a service takes its providers; a seventh
+consumer, the slide renderer (`org.apache.poi.xslf.util.*`: `PPTX2PNG`, `EMFHandler`), names `ImageRenderer`.
+
+**Facts.**
+- 12 providers of 5 services in 3 modules: `ExtractorProvider`, `ImageRenderer`, `MetroShapeProvider`,
+  `SlideShowProvider`, `WorkbookProvider`; one loader each (`ExtractorFactory`, `DrawPictureShape`, `HSLFMetroShape`,
+  `SlideShowFactory`, `WorkbookFactory`).
+- R163: the .xls user's carried classes 1 223 → 7 994 (dragged 3 669 → 23 982), the .ppt user's likewise: through
+  `WorkbookFactory` it took `XSSFWorkbookFactory` and with it every module. The metafile classes moved into :poi
+  (delta −1 446), the one module every user then carried.
+- R164: the users carry what they did in R161, the renderer 7 994 classes (the whole scratchpad for the metafile
+  renderers). The metafile packages `hemf` + `hwmf` (68 classes) to a new module, delta −1 719: the renderer −1 359
+  (453 classes fewer), the .ppt and .doc users −204 each, the new module +500, one dependency +400. Then `hslf.util`
+  (2 classes) to :poi, −38, as in R161.
+- Checked in the sources: `hemf` and `hwmf` import nothing else of the scratchpad and nothing in it imports them.
+
+**Conclusions.**
+- A service provider is optional: a factory works with whichever providers are on the classpath. Taking every
+  provider made the model claim each format needs every other (R163), so D186 takes only the named services.
+- With the tie seen, the metafile module's gain goes to the user who renders, as the R159 assessment said it should;
+  the .ppt/.doc share stays (users who never render).
+- A loader in a plugin module loading a core-level service implemented elsewhere (`HSLFMetroShape` in the scratchpad
+  loads `XSLFMetroShape` from the OOXML module): a runtime tie between two sibling modules no build file shows.
+
+**Open.** Applications' entry points don't take providers yet; the services a user needs are named by hand.
+
 ## R155–R161: a large open-source library and its split (2026-12-26)
 
 **Setup.** A large open-source document library (Java, Gradle, twelve projects, every jar a named module), its latest

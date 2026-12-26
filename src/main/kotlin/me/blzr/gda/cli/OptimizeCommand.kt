@@ -232,7 +232,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // Another repository's database is its own: a table of the same name there is another table (D179).
         val effects = me.blzr.gda.structure.Effects.find(bytecode, tableSources, tables, repositoryOf.keys)
         // SL1: the providers registered for ServiceLoader, which no class refers to (D186).
-        val services = if (run.services && !python) me.blzr.gda.structure.Services.read(projects, projectDir) else emptyList()
+        val services = if ((run.services || run.consumerServices.isNotEmpty()) && !python) me.blzr.gda.structure.Services.read(projects, projectDir) else emptyList()
         if (services.isNotEmpty()) progress("service providers: ${services.size} in ${services.map { it.project }.distinct().size} module(s)")
         val structure = StructureAdapter.problem(
             projects, bytecode, run.depth, frozen, run.skipGenerated, pinned, run.vendors, merged.dependsOn,
@@ -248,6 +248,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             effects = effects,
             closed = run.closed.toSet(),
             services = services,
+            consumerServices = run.consumerServices.mapValues { it.value.toSet() },
             tables = tables,
             repositoryTables = me.blzr.gda.structure.Effects.repositories(tableSources).mapNotNull { (repository, entity) ->
                 tables.firstOrNull { it.entity == entity }?.let { repository to it.name }

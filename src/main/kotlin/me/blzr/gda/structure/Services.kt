@@ -68,7 +68,8 @@ object Services {
             appendLine("## Service providers")
             appendLine()
             appendLine("Implementations registered for `ServiceLoader` (`provides … with`, `META-INF/services`; SL1, D186). No class refers to " +
-                "them: a planned consumer reaching a loader takes the providers too. A move carrying a provider carries its registration line.")
+                "them: a planned consumer naming the service (`consumer.<name>.services`) and reaching a loader takes its providers too; a provider " +
+                "is optional, so the others don't. A move carrying a provider carries its registration line.")
             appendLine()
             appendLine("| Service | Providers (module) | Loaders |")
             appendLine("| --- | --- | --- |")

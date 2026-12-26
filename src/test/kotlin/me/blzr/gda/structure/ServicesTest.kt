@@ -67,12 +67,13 @@ class ServicesTest {
     }
 
     @Test
-    fun `gives a consumer reaching a loader the service's providers, as uses rather than module edges (SL1)`() {
+    fun `gives a consumer reaching a loader of a service it names the providers, as uses rather than module edges (SL1)`() {
         val projects = listOf(ProjectInfo(":core", emptyList(), emptyMap()), ProjectInfo(":plugin", emptyList(), emptyMap()))
         val structure = StructureAdapter.problem(
             projects, bytecode, Depth.MODULE, emptySet(), dependsOn = mapOf(":plugin" to setOf(":core")),
-            consumers = mapOf("drawing" to listOf("core.Entry"), "plain" to listOf("core.Plain")),
+            consumers = mapOf("drawing" to listOf("core.Entry"), "plain" to listOf("core.Plain"), "optional" to listOf("core.Entry")),
             services = listOf(Services.Provider(":plugin", "core.Shape", "plugin.Round")),
+            consumerServices = mapOf("drawing" to setOf("core.Shape"), "plain" to setOf("core.Shape")),
         )
         val drawing = "${StructureAdapter.CONSUMER}drawing"
         val plain = "${StructureAdapter.CONSUMER}plain"
@@ -80,6 +81,8 @@ class ServicesTest {
         assertTrue(ExternalUse(drawing, "plugin.Round") in structure.problem.externalUses)
         // Only the interface, no loader: the providers stay off its classpath.
         assertFalse(structure.problem.externalUses.any { it.group == plain && it.atom.startsWith("plugin.") })
+        // Reaching the loader without naming the service: a provider is optional (R163), so none.
+        assertFalse(structure.problem.externalUses.any { it.group == "${StructureAdapter.CONSUMER}optional" && it.atom.startsWith("plugin.") })
         assertEquals(mapOf(drawing to setOf("plugin.Round")), structure.serviceProviders)
         // The core gains no edge to the plugin: the provider depends on the loader's module, not the reverse.
         assertTrue(structure.problem.edges.none { it.from.atom.startsWith("core.") && it.to.atom.startsWith("plugin.") })

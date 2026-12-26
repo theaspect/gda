@@ -56,7 +56,7 @@ data class RunConfig(
     val splitInterfaces: Boolean = false,
     /** Extract contracts so a vendor part or class can leave the core with the dependency inverted (M2, D106). */
     val extractContracts: Boolean = false,
-    /** Service registrations as runtime ties: a planned consumer reaching a loader takes the providers (SL1, D186). */
+    /** Read service registrations: providers are dead-code roots, the report lists them (SL1, D186). */
     val services: Boolean = false,
     /** Types split apart for security, such as a writing API beside its read API (D107): never split; holders reported. */
     val guarded: List<String> = emptyList(),
@@ -99,6 +99,8 @@ data class RunConfig(
     val consumerModules: Map<String, List<String>> = emptyMap(),
     /** Per consumer: library or annotation prefixes it can't load (D069); `consumer.<name>.forbid`. */
     val consumerForbid: Map<String, List<String>> = emptyMap(),
+    /** Per consumer: the services whose providers it needs, through a loader it reaches (SL1, D186); `consumer.<name>.services`. */
+    val consumerServices: Map<String, List<String>> = emptyMap(),
     /** Per consumer: its source tree, compared for copies of the target's classes (D068); `consumer.<name>.copies`. */
     val consumerCopies: Map<String, String> = emptyMap(),
     /** The team's other repositories read with the target (D087): name → its directory, relative to the run file. */
@@ -172,6 +174,7 @@ data class RunConfig(
         consumers.forEach { (consumer, classes) -> add("consumer.$consumer = ${classes.joinToString(",")}") }
         consumerModules.forEach { (consumer, modules) -> add("consumer.$consumer.modules = ${modules.joinToString(",")}") }
         consumerForbid.forEach { (consumer, prefixes) -> add("consumer.$consumer.forbid = ${prefixes.joinToString(",")}") }
+        consumerServices.forEach { (consumer, services) -> add("consumer.$consumer.services = ${services.joinToString(",")}") }
         consumerCopies.forEach { (consumer, path) -> add("consumer.$consumer.copies = $path") }
         repositories.forEach { (name, path) -> add("repository.$name = $path") }
         repositoryGroups.forEach { (name, group) -> add("repository.$name.group = $group") }
@@ -274,7 +277,7 @@ data class RunConfig(
             fun repositoryKeys(suffix: String) = named("repository.", suffix)
             fun byName(keys: List<String>, prefix: String, suffix: String) = keys.associate { it.removePrefix(prefix).removeSuffix(suffix) to properties.getProperty(it).trim() }
             val badConsumerKeys = properties.stringPropertyNames().filter { it.startsWith("consumer.") } -
-                listOf("", ".modules", ".forbid", ".copies").flatMap(::consumerKeys).toSet()
+                listOf("", ".modules", ".forbid", ".copies", ".services").flatMap(::consumerKeys).toSet()
             require(badConsumerKeys.isEmpty()) { "Unknown keys in $file: $badConsumerKeys" }
             val badRepositoryKeys = properties.stringPropertyNames().filter { it.startsWith("repository.") } -
                 listOf("", ".group", ".forbid").flatMap(::repositoryKeys).toSet()
@@ -328,6 +331,8 @@ data class RunConfig(
                     .associate { it.removePrefix("consumer.").removeSuffix(".modules") to list(properties.getProperty(it)) },
                 consumerForbid = consumerKeys(".forbid")
                     .associate { it.removePrefix("consumer.").removeSuffix(".forbid") to list(properties.getProperty(it)) },
+                consumerServices = consumerKeys(".services")
+                    .associate { it.removePrefix("consumer.").removeSuffix(".services") to list(properties.getProperty(it)) },
                 consumerCopies = consumerKeys(".copies")
                     .associate { it.removePrefix("consumer.").removeSuffix(".copies") to properties.getProperty(it).trim() },
                 repositories = byName(repositoryKeys(""), "repository.", ""),
