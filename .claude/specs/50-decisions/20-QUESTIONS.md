@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q136 | (2026-12-26) The gist links the fork's patches under the work account, which the privacy scan flags: publish how? | Public gist, theaspect | Public gist created (configuration, report, fingerprint, summary); the letter links it |
+| Q135 | (2026-12-26) Push gda (the reproduction steps name its commit) and create the gist? | "publish output too" | gda pushed after the history scan (cce33cf..678b13c); the gist published with the report (Q136) |
 | — | (2026-12-26) Decisions in the output; the output published too | "if it's possible to somehow reference the decision in the output file btw publish output too so you will apply proposed changes" | D188: the report's configuration block names each key's decisions, with permalinks at gda's commit; the gist gets the report (local path removed) beside the configuration and the summary |
 | — | (2026-12-26) A shared configuration's comments | "inside config file there should be explanation for each setting params why it choosend that way" | The POI configuration for the gist: a comment on every key (what it does here, why this value; guessed weights say what they equal); RUN-CONFIGURATION's study bullet asks for it |
 | Q134 | (2026-12-26) Build the reproducible run (RS2) now: the target and commit in the configuration, the history pinned, gda's version and a fingerprint in the report, `--expect`? | "134 a" | Built (D187); R165 pinned POI's run and reproduced it |
