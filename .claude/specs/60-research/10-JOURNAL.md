@@ -23,6 +23,41 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R168–R177: the three targets and Apache POI reassessed; a pair's pull saturates; compatible moves; cuts (SL5, SL6, M8; 2026-12-26)
+
+**Setup.** Q157: the Gradle target (R154's configuration and snapshot), kept (R149's, on a fresh snapshot 223 commits
+on) and gda (R150's, on today's master) rerun on today's gda as the before (R168–R170), each new move assessed by an
+agent with the target's context. Then SL6's weight study on Apache POI (R165's configuration): the fan-in discount at
+4, 8, 16 and 32 (R171), a class pair's pull capped at 3, 5 and 10, alone and with fan-in 8, on POI and on the other three
+(R172, the Gradle target's). SL5 on POI (R173). The after runs on gda with the pair cap at 5 (R174–R177; gda's layer
+order with its `apply` package added; POI with `compatibleMoves`). M8's section on R177.
+
+**Facts.**
+
+- The before: the Gradle target 40 moves, 22 to assess: 17 Agree, 2 Partly, 3 Disagree. kept 1 move, Disagree (a CLI
+  command file into the store it calls 30 times). gda 1 move, Disagree (a package missing from the layer order). R165's
+  fingerprint reproduced on the new build with the pull as doubles.
+- R171: the HSLF helpers' move (disagreement 75) stays at every fan-in threshold (delta -37.7 off, -32.0 to -35.5 on).
+  85 of the helper's 106 references go to one enum, used by 4 packages; 16 to a byte reader used by 47.
+- The pair cap: on POI at 3, 5 and 10 the helpers' move goes and the metafile move (P004, Agree) stays. kept at 5: the
+  CLI command's move goes. gda: unchanged. The Gradle target at 5 (R172): its move 10 goes (Disagree: a framework package
+  split by 90 calls from one class to one save helper); one Agree move becomes the same move of its whole package; one
+  new move. Fan-in 8 on top changed no move anywhere.
+- R173/R177 (SL5): the metafile split gains 1 349 in 6.x and 1 757 in 7.0 without the cap; 779 and 1 187 with it.
+- The after: POI 1 move (P004), kept 0, gda 0 (with `apply` in its layer), the Gradle target: the same 40 moves as R172; of its two new ones, one Agree (the whole package of a move agreed before) and one Disagree (a shared module's interfaces moved without the typealiases they use, which leave no bytecode).
+- M8 on POI: per consumer, the subtrees whose entering references free the most. An .xlsx user: 16 references from the
+  shared code into HSSF free 359 classes (R159's hand-found split); two references (a theme and an XPath helper into
+  the slide show format) free 316, PowerPoint's model, from every .xlsx and .docx user. The run takes twice as long.
+
+**Conclusions.** What the moves judged wrong shared was not a utility's popularity but many references from one class
+to one other: a table, a mapper, a command and its store. Counting each as coupling overstates how tightly two classes
+belong together; saturating a pair at 5 removed three wrong moves on four targets and none right (D195). The fan-in
+discount is kept off until another build shows its use. A published library's split pays in two steps, and the report
+now says how much in each (D196). The cut section names the splits no single move can show; whether a cut is
+compatible (a body call or a public signature) is the owner's call until the read keeps reference kinds (D197).
+Unchecked assumption: the cap of 5, chosen between 3 and 10, which gave the same moves on POI. Agreement: the before
+17/2/3 on the Gradle target, 0/0/1 on kept and on gda; the after's two new moves on the Gradle target 1/0/1.
+
 ## R167: Apache POI's metafile move applied by command (A1, D189; 2026-12-26)
 
 **Setup.** `gda analyze -p <worktree at REL_6_0_1> optimize --config R165 --apply 1 --module-name new-1=:poi-metafile`, in a

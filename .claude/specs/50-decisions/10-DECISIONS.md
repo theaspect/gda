@@ -44,8 +44,9 @@ fingerprint exactly.
 the helper's 106 references went to one enum, used by 4 packages. What the moves judged wrong shared was many
 references from one class to one other (a lookup table naming 85 enum constants; a mapper calling one save helper 90
 times; a command calling its store 30 times): past a few, more references don't tie two classes closer. Capped at 5,
-three Disagree verdicts went on four targets (POI, kept, the Gradle target) and no Agree (R171–R177); 3 and 10 did the
-same on POI. Fan-in changed no move on any target: kept, off, to recheck on other builds (the owner, Q160). Rejected:
+three Disagree verdicts went on four targets (POI, kept, the Gradle target) and no Agree (R171–R177); one new move
+surfaced, judged wrong for another gap (Kotlin typealiases leave no bytecode, disagreement 82); 3 and 10 did the same
+on POI. Fan-in changed no move on any target: kept, off, to recheck on other builds (the owner, Q160). Rejected:
 a logarithm of the count, which still grows with a table's size.
 
 ## D194 — Dependency verification: every artifact's SHA-256 in gradle/verification-metadata.xml (2026-12-26)
