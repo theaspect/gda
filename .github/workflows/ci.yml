@@ -1,0 +1,44 @@
+# Builds and tests every push to master and every pull request, on Linux and Windows, and checks the dependencies.
+# No action and no permission: the repository is public, so the checkout is a plain git fetch, and the JDK is
+# Corretto's own archive checked by its hash (scripts/ci/corretto.sh).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the commit
+        run: |
+          git init --quiet .
+          git fetch --quiet --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Install Amazon Corretto 21
+        run: sh scripts/ci/corretto.sh
+      # The extractor tests run real Gradle builds of the fixtures, which download Gradle's distribution once.
+      - name: Test and build
+        run: ./gradlew --no-daemon test installDist
+      - name: Dependencies in order (depbook lint and audit)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -I .claude/skills/depbook/depbook.py lint
+          python3 -I .claude/skills/depbook/depbook.py audit
