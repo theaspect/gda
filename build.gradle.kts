@@ -26,7 +26,7 @@ repositories {
 
 dependencies {
     implementation("com.github.ajalt.clikt:clikt-core:5.2.1")
-    implementation("org.gradle:gradle-tooling-api:9.9.2")
+    implementation("org.gradle:gradle-tooling-api:9.9.4")
     implementation("org.ow2.asm:asm:9.10.1")
     implementation("org.ow2.asm:asm-analysis:9.10.1")
 

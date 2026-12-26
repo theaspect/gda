@@ -291,7 +291,7 @@ an unknown key is an error.
 
 ## Build
 
-JDK 21. The build downloads Gradle 9.9.2 through the wrapper, checked against its pinned SHA-256.
+JDK 21. The build downloads Gradle 9.9.4 through the wrapper, checked against its pinned SHA-256.
 
 ```bash
 ./gradlew test           # tests, against real fixture builds in src/test/resources/fixtures

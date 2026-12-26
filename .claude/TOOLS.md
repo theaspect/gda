@@ -18,7 +18,7 @@ best tool: never install without asking (CLAUDE.md §Dependencies).
 
 ```bash
 curl -s -X POST https://api.osv.dev/v1/querybatch -d '{"queries":[
-  {"package":{"ecosystem":"Maven","name":"org.gradle:gradle-tooling-api"},"version":"9.9.2"}]}'
+  {"package":{"ecosystem":"Maven","name":"org.gradle:gradle-tooling-api"},"version":"9.9.4"}]}'
 ```
 
 `{}` per query means no known advisories. For a hit, read it (`GET https://api.osv.dev/v1/vulns/<id>`) and recommend
