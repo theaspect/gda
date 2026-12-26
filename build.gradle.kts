@@ -58,6 +58,8 @@ val gdaVersion = tasks.register("gdaVersion") {
     }
 }
 sourceSets.main { resources.srcDir(gdaVersion) }
+// The settings' reference, so a report names the decisions behind each key (D188).
+tasks.processResources { from("docs/RUN-CONFIGURATION.md") { into("me/blzr/gda") } }
 
 // The license travels with the release zip (Apache License 2.0 requires it with every copy).
 distributions {

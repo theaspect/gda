@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-26) Decisions in the output; the output published too | "if it's possible to somehow reference the decision in the output file btw publish output too so you will apply proposed changes" | D188: the report's configuration block names each key's decisions, with permalinks at gda's commit; the gist gets the report (local path removed) beside the configuration and the summary |
 | — | (2026-12-26) A shared configuration's comments | "inside config file there should be explanation for each setting params why it choosend that way" | The POI configuration for the gist: a comment on every key (what it does here, why this value; guessed weights say what they equal); RUN-CONFIGURATION's study bullet asks for it |
 | Q134 | (2026-12-26) Build the reproducible run (RS2) now: the target and commit in the configuration, the history pinned, gda's version and a fingerprint in the report, `--expect`? | "134 a" | Built (D187); R165 pinned POI's run and reproduced it |
 | — | (2026-12-26) The aim of sharing a study | "я пока не знаю какой формат будет удобнее. идея что человек должен иметь возможность быстро воспроизвести исследование локально и получить те же самые рекомендации" | Plan RS2: the target and its commit in the configuration, the history window pinned, gda's version and a result fingerprint in the report, `--expect` to compare; determinism checked on R164 (two runs identical) |

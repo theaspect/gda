@@ -55,10 +55,10 @@ object MoveReport {
     ): String = buildString {
         appendLine("# $title")
         appendLine()
-        appendLine("Run configuration:")
+        appendLine("Run configuration. ${SettingDocs.links(Reproduction.gda().commit)}")
         appendLine()
         appendLine("```properties")
-        configuration.forEach(::appendLine)
+        SettingDocs.annotate(configuration, SettingDocs.load()).forEach(::appendLine)
         appendLine("```")
         appendLine()
         appendLine("${problem.atoms.size} classes, ${problem.edges.size} edges. Cost ${number(result.startCost)} → ${number(result.endCost)} in ${result.moves.size} moves.")
