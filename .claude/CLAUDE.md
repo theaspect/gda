@@ -175,7 +175,10 @@ commit. Never bypass it (`--no-verify`) without the user's yes. Test fixtures an
 repository, its fixtures, a private project the user approved for structure runs (2026-12-06), and its sibling,
 approved too (Q53, 2026-12-06): fetch it and build its main (or master) in a detached worktree, never the user's
 checkout. A large open-source library is approved too (2026-12-26), in the user's own fork of it, which exists for
-this work (update its trunk from upstream, check out a release tag detached; leave the user's branches alone). Other
+this work (update its trunk from upstream, check out a release tag detached; leave the user's branches alone). All
+public-target work (POI) lives under the personal account `theaspect`: its fork `theaspect/poi` (remote `theaspect`
+in the local POI checkout), its gists, and commits by gda's own author (this repository's `user.name` and noreply
+`user.email`, passed with `-c` per command); never the work account or the work email (Q137). Other
 sibling projects are read as source only. A new JDK, if a build needs one, only from Amazon Corretto (the user).
 
 ## Dependencies

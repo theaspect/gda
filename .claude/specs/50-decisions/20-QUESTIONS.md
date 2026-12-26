@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q137 | (2026-12-26) The patches sat in the work account's fork with the work email: move them to a fork under the personal account, and delete them there? | Move, delete the old branches; "all poi work in theaspect" | Fork `theaspect/poi` created; both commits recreated as the personal noreply identity (same trees) and pushed; deleted from the work fork; the gist and the letter relinked; CLAUDE.md Safety names the account |
 | Q136 | (2026-12-26) The gist links the fork's patches under the work account, which the privacy scan flags: publish how? | Public gist, theaspect | Public gist created (configuration, report, fingerprint, summary); the letter links it |
 | Q135 | (2026-12-26) Push gda (the reproduction steps name its commit) and create the gist? | "publish output too" | gda pushed after the history scan (cce33cf..678b13c); the gist published with the report (Q136) |
 | — | (2026-12-26) Decisions in the output; the output published too | "if it's possible to somehow reference the decision in the output file btw publish output too so you will apply proposed changes" | D188: the report's configuration block names each key's decisions, with permalinks at gda's commit; the gist gets the report (local path removed) beside the configuration and the summary |
