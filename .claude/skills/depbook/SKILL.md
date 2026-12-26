@@ -25,7 +25,7 @@ Packages: `npm:@scope/name`, `maven:group:artifact`, `pypi:name`, `github:owner/
 | `check npm:vite@7.3.8` | Is this version approved, old enough, free of advisories and of signs of a hijack? Exit 0 fine, 1 no, 2 can't tell |
 | `show npm:vite` | The decision and the facts |
 | `list [text]` | One line per package, only those containing the text |
-| `advisories [npm:vite@7.3.7 ...]` | What each source says. Without a package: every `reviewed` version here |
+| `advisories [npm:vite@7.3.7 ...]` | What each source says. Without a package: every `reviewed` version here. What this project accepted is marked, and doesn't count |
 | `advisories --used` | The same for every version the project uses, with all it brings along |
 | `stale` | Reminders that are due, old facts, waiting proposals, expired acceptances. By date, offline |
 
@@ -44,7 +44,7 @@ Packages: `npm:@scope/name`, `maven:group:artifact`, `pypi:name`, `github:owner/
 | `suggest [npm:vite ...] [--copy]` | Who has facts on what this project uses without a decision. `--copy` proposes it here with those facts |
 | `approve npm:vite [--versions "~7.3.8"] [--why "..."]` | Records the user's yes |
 | `reject npm:vite "reason"` | Records the user's no. Keep it, so nobody proposes the package again |
-| `accept npm:vite GHSA-... "reason" [--until 2027-02-01]` | This advisory, or warning of `check`, doesn't count for us, up to that day |
+| `accept npm:vite GHSA-... "reason" [--versions "~7.3.8"] [--until 2027-02-01]` | This advisory, or warning of `check`, doesn't count for us, in those versions, up to that day |
 | `early npm:vite@7.3.9 "reason"` | This version skips the waiting time |
 | `remind npm:vite 2027-01-10 "8.5 is old enough, take it"` | `stale` shows it from that day on |
 | `set npm:vite license=MIT checked=today` | Changes fields, listed below |
@@ -123,7 +123,10 @@ Otherwise it doesn't run Gradle, says why, and exits with 1 or 2. When it runs, 
 the harmless ones (more with `config gradle_env=REPO_PASSWORD`), leaves no daemon behind, and must respect the checksums
 in `gradle/verification-metadata.xml` if the project keeps them.
 
-**What that doesn't cover:** code in the project itself, and what an approved plugin brings along. So:
+**What that doesn't cover:** code in the project itself, what an approved plugin brings along, and secrets in files. So:
+- **Tokens in `~/.gradle/gradle.properties`:** Gradle hands them to every build, and filtering the environment doesn't
+  change that. If you know of any there, tell the user, without printing them: they are safer elsewhere, and a token that
+  must stay should only be able to read packages.
 - **Code nobody has reviewed** (a stranger's pull request, a project just cloned): `--no-gradle` only. Or run it in a
   container or a throwaway machine, with no secrets and no home folder mounted.
 - **A new plugin:** get its approval first, and `check` it, before any Gradle command, not only depbook's. An IDE that
@@ -152,7 +155,7 @@ the `maven_urls` or GitHub Releases for its date.
 
 `check` also compares the release with the one before it, and looks at the project's GitHub repository. A warning gives
 exit 2, `yanked` and `quarantined` 1. Find out why, tell the user, and only on their word: `accept npm:vite publisher
-"..."`. That holds for later versions too, so give it an `--until`.
+"..." --versions 7.3.9`. Without `--versions` it holds for later versions too.
 
 | Warning | Meaning |
 | --- | --- |
@@ -180,9 +183,17 @@ How to read the answer:
 - **One source saying "affected" is enough** for exit 1, even when the others don't list it.
 - **`SOURCES DISAGREE`:** find out who is right. Read the advisory, compare the `changed` dates, and check that the code
   it names is in our version. Tell the user. If it doesn't affect us, propose an `accept`, with the evidence.
+- **How long an `accept` holds follows from its reason.** What we saw in one version ("the code isn't in this commit") gets
+  `--versions` with that version, as the output writes it. A later one shows `[accepted only for ...]` and counts until
+  somebody looks again. How we build or use it ("the server is never built") can stay open: name the setting in the
+  reason, and drop the `accept` when that changes.
+- **"Is accepted, but doesn't affect":** a source names the fix and says this version is fine, so the `accept` only
+  hides what may come back. Propose to `--drop` it. Nothing is said about one without a fix, or that no source lists.
 - **"can't tell from its range and fix":** the range can't be read, or it ends before the version while the fix is newer
-  still, such as `< b7437` with a fix in `b7824`. Read the advisory: the range is often wrong. A range
-  without an end ends at its fix.
+  still, such as `< b7437` with a fix in `b7824`. Or it ends with `<= 1.5` and names no fix: that may only be the last
+  version somebody tried. Read the advisory: the range is often wrong. A range
+  without an end ends at its fix. For a `github:` package whose fix is a commit, GitHub is asked whether our version has
+  it in its history. "Is not in the history" doesn't mean affected: the fix may be there as another commit. Look.
 - **"No answer", "publishes no advisories there" and "name other packages" aren't clean.** For the last, ask about the
   modules we use (`io.netty:netty-handler`, not `netty-bom`).
 - **"No registry has ..." isn't clean:** OSV says "none" about a misspelled name too. A package from a private registry
@@ -193,6 +204,53 @@ How to read the answer:
 
 Run `stale` and `advisories --used`. For what they list, or on request: look the facts up again. If something that matters
 changed (advisories, maintainers, license, archived), rewrite it and tell the user. Then `set checked=today` and `sync`.
+
+### On a schedule
+
+An advisory can appear on a day when nobody pushes, so a project needs both: `lint` and `audit` on each pull request, and
+`advisories --used` and `stale` every week. When a project on GitHub has no such workflow, propose this one to the user,
+as `.github/workflows/dependencies.yml`, and add it on their yes:
+
+```yaml
+name: Dependencies
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GITHUB_TOKEN: ${{ github.token }} # without it the runners share 60 calls an hour
+    steps:
+      - uses: actions/checkout@<approved commit> # <its version>
+      - name: Advisories on everything in use
+        run: |
+          code=0
+          python3 .claude/skills/depbook/depbook.py advisories --used || code=$?
+          if [ "$code" = 2 ]; then
+            echo "::warning::Some of it couldn't be checked: read the log"
+            exit 0
+          fi
+          exit "$code"
+      - name: Facts to look up again
+        if: ${{ !cancelled() }}
+        run: python3 .claude/skills/depbook/depbook.py stale
+```
+
+- **The checkout is a dependency too:** use the commit this project has approved, or `add` it and wait for the yes.
+- **Exit 2 only warns here,** since it often stays: many actions and C libraries publish no advisories anywhere. Always red,
+  the run would be ignored. Where `advisories --used` exits with 0 today, leave that part out, and 2 fails the run as well.
+- **Gradle** runs here too, with its rules above, and needs the project's JDK in `JAVA_HOME`. The runner has several, such as
+  `JAVA_HOME_21_X64`: put `JAVA_HOME="$JAVA_HOME_21_X64"` before the command.
+- **After the push** start it once by hand, on the Actions page or with `gh workflow run dependencies.yml`, and read its log.
+  GitHub mails a failure to whoever last changed the schedule, and stops it in a public repository after 60 quiet days.
+- **Without GitHub Actions,** use the scheduler of that CI. Without any CI, propose a weekly reminder instead.
+
+When a run fails: `check` what it lists, look at the advisory, and propose an update or an `accept` to the user.
 
 ## Sharing facts
 
