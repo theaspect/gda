@@ -8,7 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
-| — | (2026-12-27) Implement finding 3 (P001, the shared layer's references to HSSF) as a patch too | "can you implement finding 3 as a patch too" | In progress: the 6.x-compatible groups in a worktree of the fork |
+| — | (2026-12-27) Implement finding 3 (P001, the shared layer's references to HSSF) as a patch too | "can you implement finding 3 as a patch too" | P001 in the fork, branch `gda/p001-shared-layer-without-hssf`: the seven 6.x groups; no closure shrinks before 7.0 (the deprecated constructors, `HeaderBlock`, and `ExtractorFactory`, which the finding had missed) |
 | — | (2026-12-27) The gist's diagrams: before and after aligned alike, base on the right, only the changes differing | "do right align so person from the first look will see what exactly was changed" | Every pair rebuilt on one template: same boxes and order, a red line against the arrows, grey dashed when gone, orange until 7.0 |
 | — | (2026-12-27) Can disagreement 83 be fixed? | "можно ли 83 починить несогласие?" | D199: compile edges to a used class's supertypes; the `api` half open |
 | — | (2026-12-26) Investigate the typealias problem (disagreement 82) | "let's investigate typealias problem" | D198; kept rerun too ("не забудь про kept"): a Python project, unchanged |
