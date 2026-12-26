@@ -63,6 +63,7 @@ object MoveReport {
         appendLine()
         appendLine("${problem.atoms.size} classes, ${problem.edges.size} edges. Cost ${number(result.startCost)} → ${number(result.endCost)} in ${result.moves.size} moves.")
         appendLine("Weights are reference counts from bytecode. A negative delta makes the structure cheaper.")
+        majorReleaseLine(problem, cost, result)?.let { appendLine(it) }
         appendLine()
         appendLine("| # | Moves | From | To | Delta |")
         appendLine("| --- | --- | --- | --- | --- |")
@@ -650,6 +651,20 @@ object MoveReport {
     }
 
     private fun number(value: Double) = "%.1f".format(Locale.ROOT, value)
+
+    /**
+     * SL5 (D196): with compatible moves, the gain above is what a minor release ships, the moved classes still on their
+     * old modules' users through the compatibility edges; this line gives the same moves' gain once a major release
+     * drops those edges. Null when moves aren't compatible.
+     */
+    internal fun majorReleaseLine(problem: Problem, cost: CostFunction, result: Result): String? {
+        val apps = problem.applications?.takeIf { it.compatible } ?: return null
+        val major = Layout(problem.copy(applications = apps.copy(compatible = false)), cost)
+        val start = major.total
+        result.moves.forEach { major.apply(it.move) }
+        return "A major release, dropping the compatibility edges the moves keep (SL5, D196): cost ${number(start)} → " +
+            "${number(major.total)}, a gain of ${number(start - major.total)} against ${number(result.startCost - result.endCost)} in a minor release."
+    }
 
     private fun signed(value: Double) = (if (value >= 0) "+" else "") + number(value)
 }

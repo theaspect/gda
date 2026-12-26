@@ -94,6 +94,12 @@ data class RunConfig(
     val pythonModules: Map<String, List<String>> = emptyMap(),
     /** A Python import inside a function, against one at load time (PY7); 0 drops it. */
     val deferredImportWeight: Double = 1.0,
+    /** A class referred to from more than this many other packages is a utility whose references pull less (SL6, D195); 0: off. */
+    val utilityFanIn: Int = 0,
+    /** A class pair's pull in the modularity term saturates at this many references (SL6, D195); 0: off. */
+    val pairPullCap: Double = me.blzr.gda.structure.StructureAdapter.DEFAULT_PAIR_PULL_CAP,
+    /** A published library (SL5, D196): a moved class keeps its old module depending on its new one until a major release. */
+    val compatibleMoves: Boolean = false,
     /** A Python import for the type checker only (`if TYPE_CHECKING:`), against one at load time (PY7); 0 drops it. */
     val typeOnlyImportWeight: Double = 1.0,
     /** Planned consumers (D065): another service → the classes it will take as a library (`a.B`, `a.b.*`). */
@@ -177,6 +183,9 @@ data class RunConfig(
         add("fixPattern = $fixPattern")
         add("python.executable = $pythonExecutable")
         add("python.deferredImportWeight = $deferredImportWeight")
+        add("utilityFanIn = $utilityFanIn")
+        add("pairPullCap = $pairPullCap")
+        add("compatibleMoves = $compatibleMoves")
         add("python.typeOnlyImportWeight = $typeOnlyImportWeight")
         pythonModules.forEach { (name, prefixes) -> add("python.module.$name = ${prefixes.joinToString(",")}") }
         teams.forEach { (team, authors) -> add("team.$team = ${authors.joinToString(",")}") }
@@ -269,7 +278,7 @@ data class RunConfig(
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
                 "project", "include", "freeze", "closed", "target.repository", "target.commit", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
-                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "services", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
+                "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "services", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "utilityFanIn", "pairPullCap", "compatibleMoves", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") || it.startsWith("forbid.") }.toSet() - known
             require(unknown.isEmpty()) { "Unknown keys in $file: $unknown" }
@@ -332,6 +341,9 @@ data class RunConfig(
                 fixPattern = (text("fixPattern") ?: DEFAULT_FIX_PATTERN).also { Regex(it) },
                 pythonExecutable = text("python.executable") ?: "",
                 deferredImportWeight = text("python.deferredImportWeight")?.toDouble() ?: 1.0,
+                utilityFanIn = text("utilityFanIn")?.toInt() ?: 0,
+                pairPullCap = text("pairPullCap")?.toDouble() ?: me.blzr.gda.structure.StructureAdapter.DEFAULT_PAIR_PULL_CAP,
+                compatibleMoves = text("compatibleMoves")?.toBooleanStrict() ?: false,
                 typeOnlyImportWeight = text("python.typeOnlyImportWeight")?.toDouble() ?: 1.0,
                 pythonModules = properties.stringPropertyNames().filter { it.startsWith("python.module.") }.sorted()
                     .associate { it.removePrefix("python.module.") to list(properties.getProperty(it)) },

@@ -206,6 +206,12 @@ object StructureAdapter {
          * providers of the services it names, through a loader it reaches.
          */
         consumerServices: Map<String, Set<String>> = emptyMap(),
+        /** A class referred to from more than this many other packages is a utility whose references pull less (SL6); 0: off. */
+        utilityFanIn: Int = 0,
+        /** A class pair's pull saturates at this many references (SL6, D195); 0: off. */
+        pairPullCap: Double = DEFAULT_PAIR_PULL_CAP,
+        /** A published library: a moved class keeps its old module depending on its new one until a major release (SL5). */
+        compatibleMoves: Boolean = false,
     ): Structure {
         val unknown = frozen - projects.map { it.path }.toSet()
         require(unknown.isEmpty()) { "Frozen projects not among the selected ones: $unknown" }
@@ -417,7 +423,7 @@ object StructureAdapter {
             weights.merge(Member(from) to Member(to), count, Int::plus)
             constantUsers += to
         }
-        val edges = weights.map { (members, weight) -> Edge(members.first, members.second, weight) }
+        val edges = pairPull(utilityPull(weights.map { (members, weight) -> Edge(members.first, members.second, weight) }, utilityFanIn), pairPullCap)
 
         // A class frozen code refers to stays put: moving it would make frozen code depend on its new module.
         val frozenAtoms = atoms.filterValues { group -> frozen.any { group == it || group.startsWith("$it/") } }.keys
@@ -549,6 +555,7 @@ object StructureAdapter {
                 repositoryForbid[repository]?.let { prefixes -> app to cannotLoad(prefixes).filter { repositoryOf[projectOf(it)] != repository }.toSet() }
             }.toMap(),
             libraryBytes = libraryBytes(projects, libraries),
+            compatible = compatibleMoves,
         )
         val consumerSeeds = consumers.mapValues { (name, patterns) ->
             atoms.keys.filter { atom -> patterns.any { matches(atom.substringBefore('@'), it) } }
@@ -817,6 +824,9 @@ object StructureAdapter {
     /** The prefix of a planned consumer's module id (D065). */
     const val CONSUMER = "consumer:"
 
+    /** SL6 (D195): 5 dropped three Disagree verdicts on four targets and no Agree; 3 and 10 did the same on POI. */
+    const val DEFAULT_PAIR_PULL_CAP = 5.0
+
     /** `a.b.*`: every class under package `a.b`; `a.B`: that class and its nested classes. */
     fun matches(cls: String, pattern: String): Boolean =
         if (pattern.endsWith(".*")) cls.startsWith(pattern.removeSuffix("*")) else cls == pattern || cls.startsWith("$pattern$")
@@ -842,6 +852,44 @@ object StructureAdapter {
         "jakarta.inject.Singleton", "javax.inject.Singleton", "io.micronaut.context.annotation.Prototype",
         "io.micronaut.context.annotation.Bean", "io.micronaut.context.annotation.Context", "jakarta.inject.Named",
     )
+
+    /**
+     * SL6 (D195): a class referred to from more than [threshold] packages other than its own is a utility (constants,
+     * byte readers, marker annotations). Each reference to it pulls `threshold / packages` of its weight in the
+     * modularity term, so all its users together pull as much as [threshold] packages would. Its weight, which the
+     * module dependencies, the layers and the vendors count, is unchanged. 0 (the default) turns it off: on four targets
+     * (R171, R172) it changed no move, the pair's saturation ([pairPull]) doing the work; to recheck on others.
+     */
+    fun utilityPull(edges: List<Edge>, threshold: Int): List<Edge> {
+        if (threshold <= 0) return edges
+        val packages = HashMap<String, MutableSet<String>>()
+        for (edge in edges) {
+            val from = packageOf(edge.from.atom)
+            if (from != packageOf(edge.to.atom)) packages.getOrPut(edge.to.atom) { HashSet() } += from
+        }
+        return edges.map { edge ->
+            val fanIn = packages[edge.to.atom]?.size ?: 0
+            if (fanIn <= threshold) edge else edge.copy(pull = edge.weight * threshold.toDouble() / fanIn)
+        }
+    }
+
+    /**
+     * SL6 (D195): a class pair's pull in the modularity term saturates at [cap], shared among its members' edges. Past a
+     * few references, more of them from one class to one other don't tie the two closer: a lookup table naming 85 enum
+     * constants, a mapper calling one save helper 90 times, a command calling its store 30 times (R164, R168, R169). Its
+     * weight, which module dependencies, layers and vendors count, is unchanged. 0 turns it off.
+     */
+    fun pairPull(edges: List<Edge>, cap: Double): List<Edge> {
+        if (cap <= 0.0) return edges
+        val pairPull = edges.groupBy { it.from.atom to it.to.atom }.mapValues { (_, e) -> e.sumOf { it.pull } }
+        return edges.map { edge ->
+            val total = pairPull.getValue(edge.from.atom to edge.to.atom)
+            if (total <= cap) edge else edge.copy(pull = edge.pull * cap / total)
+        }
+    }
+
+    /** An atom's package: its class's name up to the last dot (a Python module's, its package's). */
+    private fun packageOf(atom: String) = classOf(atom).substringBeforeLast('.', "")
 
     /** The class an atom stands for: without its project (`@:p`) or its part (`#2`). */
     fun classOf(atom: String) = atom.substringBefore('@').substringBefore('#')

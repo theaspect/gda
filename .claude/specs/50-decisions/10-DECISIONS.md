@@ -7,6 +7,47 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D197 — Cuts that free a consumer: a report section, not a move (M8, 2026-12-26)
+
+Per planned consumer and package subtree of a module it reaches (at least 20 of its classes reached, its seeds outside,
+not the whole of what it reaches there), the class references into the subtree from what the consumer reaches without
+passing through it, and the classes it no longer reaches once they are cut. Only references into the subtree may be
+cut, so that set is the minimum cut and no flow algorithm is needed. At most 30 references; the best five per
+consumer by classes freed per reference, distinct cut sets only.
+*Why:* the best split found on Apache POI was a cut plus a move (R159), which greedy single moves can't express: the cut
+alone changes no module, the subtree's move alone is held by the references. On POI the section finds that split (16
+references free 359 classes for an .xlsx user) and one nobody saw: two references keep PowerPoint's 316 classes on every
+.xlsx user. Rejected for now: a min-cut over classes priced to move along (Dinic, node capacities by move price) and
+reference kinds priced apart (a body call cheap, a public signature dear), which need the kinds the bytecode read drops;
+the section shows the cut, the owner judges its compatibility.
+
+## D196 — Compatible moves for a published library (SL5, 2026-12-26)
+
+`compatibleMoves = true`: a class leaving module A for module B leaves A depending on B (Gradle `api`, JPMS `requires
+transitive`), so A's users still carry it; the applications' and consumers' closures follow these edges, and a move's
+gain is what a minor release ships. The report adds the same moves' gain once a major release drops the edges
+(`MoveReport.majorReleaseLine`). The edges count in the closures only, not as module dependencies or cycles.
+*Why:* a published library's names and modules can't change under its users within a major version (the owner, about
+Apache POI), and R160–R161 credited the metafile module's whole gain to the users of the module it left, who keep the
+classes until 7.0 (disagreement 74). On POI the same move gains 779 in 6.x and 1 187 in 7.0 (R177). Rejected: pricing
+the compatibility edge as a module dependency, which would fight every split of a published module instead of showing
+when its gain arrives.
+
+## D195 — A class pair's pull saturates; references to a utility can pull less (SL6, 2026-12-26)
+
+An edge has a `pull`, its weight in the modularity term, beside its `weight`, which module dependencies, layers and
+vendors keep counting. `pairPullCap` (default 5) caps each class pair's pull, shared among its members' edges.
+`utilityFanIn` (default 0, off) gives a reference to a class used from more than that many other packages
+`utilityFanIn / packages` of its weight. The modularity sums are doubles; with neither on, R165 reproduces its
+fingerprint exactly.
+*Why:* the plan's fan-in discount (SL6) left disagreement 75 in place at every threshold from 4 to 32 (R171): 85 of
+the helper's 106 references went to one enum, used by 4 packages. What the moves judged wrong shared was many
+references from one class to one other (a lookup table naming 85 enum constants; a mapper calling one save helper 90
+times; a command calling its store 30 times): past a few, more references don't tie two classes closer. Capped at 5,
+three Disagree verdicts went on four targets (POI, kept, the Gradle target) and no Agree (R171–R177); 3 and 10 did the
+same on POI. Fan-in changed no move on any target: kept, off, to recheck on other builds (the owner, Q160). Rejected:
+a logarithm of the count, which still grows with a table's size.
+
 ## D194 — Dependency verification: every artifact's SHA-256 in gradle/verification-metadata.xml (2026-12-26)
 
 `gradle/verification-metadata.xml` holds the SHA-256 of every artifact and metadata file the build resolves (69

@@ -14,8 +14,11 @@ data class Member(val atom: String, val name: String = "") {
     override fun toString() = if (name.isEmpty()) atom else "$atom.$name"
 }
 
-/** A dependency: [from] references [to] [weight] times. */
-data class Edge(val from: Member, val to: Member, val weight: Int = 1)
+/**
+ * A dependency: [from] references [to] [weight] times. [pull] is its weight in the modularity term, the force holding the
+ * two ends together: [weight] unless [to] is a utility many packages use (SL6, D195), whose references pull less.
+ */
+data class Edge(val from: Member, val to: Member, val weight: Int = 1, val pull: Double = weight.toDouble())
 
 /**
  * Code in [group] that is not part of the problem, such as its tests, uses [atom] [weight] times. It never moves and
@@ -158,6 +161,12 @@ data class Applications(
      * M; the move ending the last such use deletes it too. Kept apart from [declaredArcs], where it would hold forever.
      */
     val reexportArcs: Map<Pair<String, String>, Set<String>> = emptyMap(),
+    /**
+     * A published library's moves keep compatibility (SL5, D196): a class leaving module A for B leaves A depending on
+     * B through `api` (`requires transitive`), so A's users still carry it until a major release drops the edge. The
+     * closures follow these edges: a move's gain is what a minor release ships.
+     */
+    val compatible: Boolean = false,
 ) {
     /** The groups whose entry points [app] owns: itself and what it wraps. */
     fun own(app: String): Set<String> = setOf(app) + wraps.filter { it.first == app }.map { it.second }
@@ -325,6 +334,7 @@ data class Problem(
         for (edge in edges) {
             require(edge.from.atom in atoms && edge.to.atom in atoms) { "Edge $edge references an unknown atom" }
             require(edge.weight > 0) { "Edge $edge must have a positive weight" }
+            require(edge.pull >= 0.0) { "Edge $edge must have a pull of 0 or more" }
         }
         labels?.let { require(it.level in 1 until topLevel) { "No labeled level ${it.level} below the root" } }
         libraries?.let { require(it.level in 1 until topLevel) { "No library level ${it.level} below the root" } }

@@ -357,6 +357,23 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     private fun markDirty(atom: String) {
         val apps = applications ?: return
         dirty += chain(atomGroup.getValue(atom))[apps.level - 1]
+        compatStart[atom]?.let { dirty += it }
+    }
+
+    /** Each atom's module at the start, when moves keep compatibility (SL5, D196); empty otherwise. */
+    private val compatStart: Map<String, String> = problem.applications?.takeIf { it.compatible }?.let { apps ->
+        val parents = problem.groups.associate { it.id to it.parent }
+        problem.atoms.mapValues { (_, group) -> generateSequence(group) { parents[it] }.toList()[apps.level - 1] }
+    }.orEmpty()
+
+    /** (start module, module now) → the atoms that left the first for the second: the compatibility edges (SL5). */
+    private val compatArcs = HashMap<Pair<String, String>, Int>()
+
+    private fun countCompat(atom: String, sign: Int) {
+        val start = compatStart[atom] ?: return
+        val now = chain(atomGroup.getValue(atom))[applications!!.level - 1]
+        if (now == start) return
+        compatArcs.merge(start to now, sign) { a, b -> (a + b).takeIf { it != 0 } }
     }
 
     /** [closures] per application, for the breakdown; [declared]: the stale declarations counted (default: the problem's). */
@@ -387,7 +404,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         // A declaration used through its `api` exports holds while the code uses one of them (R079).
         val extra = HashMap<String, MutableList<String>>()
         val held = apps.reexportArcs.filter { (arc, via) -> runtimeNext[arc.first].orEmpty().any { it in via } }.keys
-        for ((from, to) in declared + held) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) extra.getOrPut(from) { mutableListOf() } += to
+        for ((from, to) in declared + held + compatArcs.keys) if (size.getOrDefault(from, 0) > 0 && size.getOrDefault(to, 0) > 0) extra.getOrPut(from) { mutableListOf() } += to
         val result = HashMap<String, Reach>()
         val reachedBy = HashMap<String, Set<String>>()
         for (app in apps.groups) {
@@ -825,14 +842,14 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
     /** [chain] per group; cleared whenever a group's parent changes, a group is created or one is removed. */
     private val chains = HashMap<String, List<String>>()
 
-    /** For the modularity term: the total weight, each atom's out- and in-weight, and per group their sums and the
-     * weight of every edge inside it. */
-    private val totalWeight = edges.sumOf { it.weight.toLong() }
-    private val outWeight = edges.groupBy { it.from.atom }.mapValues { (_, e) -> e.sumOf { it.weight.toLong() } }
-    private val inWeight = edges.groupBy { it.to.atom }.mapValues { (_, e) -> e.sumOf { it.weight.toLong() } }
-    private val groupOut = mutableMapOf<String, Long>()
-    private val groupIn = mutableMapOf<String, Long>()
-    private val inside = mutableMapOf<String, Long>()
+    /** For the modularity term, in pulls (SL6): the total, each atom's out- and in-pull, and per group their sums and
+     * the pull of every edge inside it. A pull is an edge's weight unless it points at a utility, so integer sums. */
+    private val totalWeight = edges.sumOf { it.pull }
+    private val outWeight = edges.groupBy { it.from.atom }.mapValues { (_, e) -> e.sumOf { it.pull } }
+    private val inWeight = edges.groupBy { it.to.atom }.mapValues { (_, e) -> e.sumOf { it.pull } }
+    private val groupOut = mutableMapOf<String, Double>()
+    private val groupIn = mutableMapOf<String, Double>()
+    private val inside = mutableMapOf<String, Double>()
 
     /** Per group: each element inside it → the number of edges reaching it from outside the group. */
     private val inbound = mutableMapOf<String, MutableMap<Any, Int>>()
@@ -918,13 +935,13 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             library += libraryCost(group)
             node += cost.node(groupLevel)
             exposure += cost.exposure(groupLevel, inbound[group]?.size ?: 0)
-            modularity -= modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
-                groupIn.getOrDefault(group, 0L))
+            modularity -= modularityGain(groupLevel, inside.getOrDefault(group, 0.0), groupOut.getOrDefault(group, 0.0),
+                groupIn.getOrDefault(group, 0.0))
             val sum = weightSum.getOrDefault(group, 0L)
             if (sum != 0L) edge += contribution(group) - cost.node(groupLevel) - libraryCost(group) -
                 cost.exposure(groupLevel, inbound[group]?.size ?: 0) +
-                modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
-                    groupIn.getOrDefault(group, 0L))
+                modularityGain(groupLevel, inside.getOrDefault(group, 0.0), groupOut.getOrDefault(group, 0.0),
+                    groupIn.getOrDefault(group, 0.0))
         }
         val parts = linkedMapOf(
             "module dependencies" to dependencyCost(),
@@ -1145,7 +1162,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             // Stale declarations between non-empty modules (Q86), as in closuresByApp.
             val references = allModuleArcs.groupBy({ it.first }, { it.second })
             val held = apps.reexportArcs.filter { (arc, via) -> references[arc.first].orEmpty().any { it in via } }.keys
-            val declared = (apps.declaredArcs + held).filter { (from, to) -> inside[from].orEmpty().isNotEmpty() && inside[to].orEmpty().isNotEmpty() }
+            val compat = compatStart.mapNotNull { (atom, start) -> (start to chain(atomGroup.getValue(atom))[apps.level - 1]).takeIf { it.first != it.second } }
+            val declared = (apps.declaredArcs + held + compat).filter { (from, to) -> inside[from].orEmpty().isNotEmpty() && inside[to].orEmpty().isNotEmpty() }
             val next = (allModuleArcs + declared).groupBy({ it.first }, { it.second })
             var foreign = 0
             var dragged = 0L
@@ -1214,9 +1232,9 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
                 result += cost.library() * libraries.missingSize(direct, provides(group)) +
                     cost.processor() * libraries.missing(group, needed) + cost.missingLibrary() * libraries.missingCount(direct, provides(group))
             }
-            val insideWeight = edges.filter { it.from.atom in atoms && it.to.atom in atoms }.sumOf { it.weight.toLong() }
-            result -= modularityGain(groupLevel, insideWeight, atoms.sumOf { outWeight[it] ?: 0L },
-                atoms.sumOf { inWeight[it] ?: 0L })
+            val insideWeight = edges.filter { it.from.atom in atoms && it.to.atom in atoms }.sumOf { it.pull }
+            result -= modularityGain(groupLevel, insideWeight, atoms.sumOf { outWeight[it] ?: 0.0 },
+                atoms.sumOf { inWeight[it] ?: 0.0 })
         }
         return result
     }
@@ -1328,6 +1346,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countBeans(it, -1) }
         moved.forEach { countLibraryNeed(it, -1) }
         moved.forEach { countLibraries(it, -1) }
+        moved.forEach { countCompat(it, -1) }
         val touched = moved.flatMap { incident[it].orEmpty() }.toSet()
 
         touched.forEach { count(it, -1) }
@@ -1372,6 +1391,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         moved.forEach { countLibraryNeed(it, +1) }
         if (applications != null && moved.any { it in applications.entryPoints }) entryCounts = null
         moved.forEach { countLibraries(it, +1) }
+        moved.forEach { countCompat(it, +1) }
 
         if (!score) return 0.0
         val delta = affected.sumOf(::contribution) + globalCostCached() - before
@@ -1391,11 +1411,11 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
 
     /** Adds ([sign] = +1) or removes (-1) [node]'s out- and in-weight to [under] and every group above it. */
     private fun addDegrees(node: String, nodeLevel: Int, under: String, sign: Int) {
-        val out = if (nodeLevel == 0) outWeight[node] ?: 0L else groupOut.getOrDefault(node, 0L)
-        val `in` = if (nodeLevel == 0) inWeight[node] ?: 0L else groupIn.getOrDefault(node, 0L)
+        val out = if (nodeLevel == 0) outWeight[node] ?: 0.0 else groupOut.getOrDefault(node, 0.0)
+        val `in` = if (nodeLevel == 0) inWeight[node] ?: 0.0 else groupIn.getOrDefault(node, 0.0)
         for (group in chain(under)) {
-            groupOut.merge(group, sign * out, Long::plus)
-            groupIn.merge(group, sign * `in`, Long::plus)
+            groupOut.merge(group, sign * out, Double::plus)
+            groupIn.merge(group, sign * `in`, Double::plus)
         }
     }
 
@@ -1438,8 +1458,8 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         if (groupSize == 0) return 0.0
         val groupLevel = level.getValue(group)
         val own = cost.node(groupLevel) + cost.exposure(groupLevel, inbound[group]?.size ?: 0) + libraryCost(group) -
-            modularityGain(groupLevel, inside.getOrDefault(group, 0L), groupOut.getOrDefault(group, 0L),
-                groupIn.getOrDefault(group, 0L))
+            modularityGain(groupLevel, inside.getOrDefault(group, 0.0), groupOut.getOrDefault(group, 0.0),
+                groupIn.getOrDefault(group, 0.0))
         // A zero weight is skipped, so an overflowed size factor never meets it (NaN).
         val sum = weightSum.getOrDefault(group, 0L)
         if (sum == 0L) return own
@@ -1489,7 +1509,7 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
             val to = target[arcLevel - 1]
             if (from != to) arcs.merge(from to to, sign) { a, b -> (a + b).takeIf { it != 0 } }
         }
-        for (i in lca until target.size) inside.merge(target[i], sign.toLong() * edge.weight, Long::plus)
+        for (i in lca until target.size) inside.merge(target[i], sign * edge.pull, Double::plus)
         applications?.let { apps ->
             val from = source[apps.level - 1]
             val to = target[apps.level - 1]
@@ -1538,10 +1558,10 @@ class Layout(val problem: Problem, private val cost: CostFunction) {
         }
     }
 
-    private fun modularityGain(groupLevel: Int, insideWeight: Long, out: Long, `in`: Long): Double {
+    private fun modularityGain(groupLevel: Int, insideWeight: Double, out: Double, `in`: Double): Double {
         val weight = cost.modularity(groupLevel)
-        if (weight == 0.0 || totalWeight == 0L) return 0.0
-        return weight * (insideWeight - cost.resolution(groupLevel) * out.toDouble() * `in` / totalWeight)
+        if (weight == 0.0 || totalWeight == 0.0) return 0.0
+        return weight * (insideWeight - cost.resolution(groupLevel) * out * `in` / totalWeight)
     }
 
     /** Σ over groups of [sums] × the test groups among the group and everything depending on it, transitively. */

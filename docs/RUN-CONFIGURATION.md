@@ -196,6 +196,7 @@ that library would carry.
 | `consumer.<name> = class,…` | The classes it takes: `com.example.Tool` (with nested classes) or `com.example.jobs.*` (a package and its subpackages). |
 | `consumer.<name>.modules = :a,:b` | The modules it may take, the published ones. A class it reaches in any other existing module costs `consumerOutsideWeight`. A module a move creates may be published, so it is free (D068). |
 | `consumer.<name>.forbid = prefix,…` | What it can't load: library coordinates (`org.framework`) or annotation names. Use it when it runs another major version of a framework. A class referring to one costs `consumerForbiddenWeight` (D069). |
+| — | With consumers, the report's *Cuts that free a consumer* section needs no key: per consumer, a package subtree of a module it drags, the class references into it from what the consumer reaches otherwise, and the classes cutting them frees. The subtree can then leave as a module, a step no single move shows (M8, D197). |
 | `consumer.<name>.copies = ../path` | Its source tree. Files at the same path as this build's are compared. An identical copy counts as a class it takes, and the report lists every copy: delete, publish then delete, or a clash (D068). |
 
 ## 7b. Other repositories of the team
@@ -289,6 +290,12 @@ what this build needs, and turn on one at a time to see what each does.
 
 Leave these alone unless you're running experiments: they were tuned together, on synthetic builds only (assumption
 A8 in the journal).
+
+| Key | Default | What |
+| --- | --- | --- |
+| `pairPullCap` | 5 | A class pair's pull in the modularity term saturates at this many references: past a few, more references from one class to one other don't tie them closer (a lookup table naming 85 enum constants, a mapper calling one save helper 90 times). On four targets 5 dropped three moves judged wrong and none judged right; 3 and 10 did the same on Apache POI (SL6, D195). Module dependencies, layers and vendors still count every reference. 0 turns it off. |
+| `utilityFanIn` | 0 (off) | A class referred to from more than this many packages other than its own is a utility (constants, byte readers, marker annotations): each reference to it pulls `utilityFanIn / packages` of its weight in the modularity term. On four targets (4 to 32) it changed no move once the pair's pull saturated; kept to recheck on other builds (SL6, D195). |
+| `compatibleMoves` | false | A published library whose users upgrade by minor releases: a class leaving module A for B keeps A depending on B (Gradle `api`, JPMS `requires transitive`), so A's users still carry it and a move's gain is what a minor release ships. The report adds the same moves' gain in a major release, which drops those edges (SL5, D196). Applies with applications or planned consumers, whose closures it changes. |
 
 ### The boundaries (default 0: off)
 

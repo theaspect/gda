@@ -272,6 +272,9 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             closed = run.closed.toSet(),
             services = services,
             consumerServices = run.consumerServices.mapValues { it.value.toSet() },
+            utilityFanIn = run.utilityFanIn,
+            pairPullCap = run.pairPullCap,
+            compatibleMoves = run.compatibleMoves,
             tables = tables,
             repositoryTables = me.blzr.gda.structure.Effects.repositories(tableSources).mapNotNull { (repository, entity) ->
                 tables.firstOrNull { it.entity == entity }?.let { repository to it.name }
@@ -293,6 +296,10 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val stale = (d.stale(declared, used) - reexported.keys).filter { (from, to) -> from in groups && to in groups }.toSet()
             progress("stale project declarations on the classpaths: ${stale.size}; used through re-exports: ${reexported.size}")
             p.copy(applications = apps.copy(declaredArcs = stale, reexportArcs = reexported))
+        }
+        unlayered(problem).takeIf { it.isNotEmpty() }?.let { groups ->
+            progress("in no layer, so above them all and every reference into them upward (D153): ${groups.take(10).joinToString(", ")}" +
+                if (groups.size > 10) " and ${groups.size - 10} more" else "")
         }
         problem.applications?.consumerForbidden?.forEach { (consumer, atoms) -> progress("$consumer can't load ${atoms.size} classes") }
         problem.applications?.let { progress("applications: ${it.groups.sorted().joinToString()}") }
@@ -393,6 +400,8 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
             val dead = DeadCode.find(problem, bytecode, run.entry, pinned, read.testUses.values.flatMapTo(HashSet()) { it.keys },
                 providers = services.map { it.provider }.toSet())
+            // M8: per planned consumer, the fewest references holding a subtree of a module it drags (D197).
+            val cutSection = me.blzr.gda.optimize.Cuts.section(me.blzr.gda.optimize.Cuts.find(problem))
             val serviceSection = me.blzr.gda.structure.Services.section(services,
                 me.blzr.gda.structure.Services.loaders(bytecode, services.map { it.service }.toSet()), structure.serviceProviders)
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)
@@ -552,7 +561,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.report.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, listOf(reproductionSection) + copySections + dependencySection + tableSection + withinSection + injectionSection + serviceSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, listOf(reproductionSection) + copySections + dependencySection + tableSection + withinSection + injectionSection + serviceSection + cutSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                     me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures, splits)::line,
@@ -653,6 +662,18 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             stamp.writeText(fingerprint)
             progress("cached the read in $cache")
         }
+    }
+
+    /**
+     * The groups of the layered level in no layer, applications, planned consumers and frozen code aside: each sits
+     * above every layer, so a reference into it goes up (R170: a package added after the order was written drew a move
+     * into a listed one, all its gain the upward term).
+     */
+    internal fun unlayered(problem: me.blzr.gda.optimize.Problem): List<String> {
+        val layers = problem.layers ?: return emptyList()
+        val skip = problem.applications?.groups.orEmpty() +
+            problem.constraints.filterIsInstance<me.blzr.gda.optimize.Constraint.Frozen>().flatMap { it.groups }
+        return problem.groups.filter { it.level == layers.level && it.id !in layers.groupLayer && it.id !in skip }.map { it.id }.sorted()
     }
 
     /** The Python that parses a Python project (`python.executable`, D147). */

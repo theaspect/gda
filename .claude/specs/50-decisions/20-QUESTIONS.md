@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q160 | (2026-12-26) SL6 after the study on four targets: the fan-in discount changed no move; a class pair's pull capped at 5 dropped three Disagree and no Agree. Keep which, and on by default? | "1, а не давший эффекта документируй. Стоит его перепроверить на других проектах потом" | D195: `pairPullCap` 5 by default; `utilityFanIn` kept, off, documented as without effect so far |
 | Q159 | (2026-12-26) Approve in depbook the four artifacts the Kotlin plugin loads for its own tasks (kotlin-build-tools-compat, -impl, kotlin-klib-commonizer-embeddable, kotlin-scripting-compiler-embeddable), `[2.5.0, 2.6)`, moving with the plugin? | "Да, одобрить все 4" | Approved; `depbook audit` names nothing more |
 | Q158 | (2026-12-26) "Analyse to fix the build": which build? | depbook's audit: the Kotlin plugin's artifacts without a decision | Analysed (Q159) |
 | — | (2026-12-26) From the open items: CI's skipped Python tests (no `python` on Linux), check that the privacy hooks' test runs in CI, releases from tags (CI1), Gradle's dependency verification, a depbook decision for kotlin-stdlib | "делай" | D193, D194; kotlin-stdlib approved in depbook, `[2.5.0, 2.6)` |

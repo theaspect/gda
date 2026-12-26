@@ -103,6 +103,8 @@ modifiers: it measures the visibility that is actually needed.
 | `edgeWeight` | weight of the level-and-size edge term | 0 (off) |
 | `sizeBase` | the edge term's growth per atom in a group | 1.05 (D042) |
 | `sizeMeasure` | the edge term's size: the LCA's or the two joined groups' | LCA |
+| `pairPullCap` | a class pair's most pull in the modularity term, its references beyond it pulling nothing more (SL6, D195) | 5 |
+| `utilityFanIn` | above this many referring packages, a class's references pull `utilityFanIn / packages` of their weight (SL6, D195; no effect yet) | 0 (off) |
 
 | Group size | 1.01^size | 1.02^size | 1.05^size |
 | --- | --- | --- | --- |
