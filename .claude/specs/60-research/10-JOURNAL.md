@@ -23,6 +23,32 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R186: Apache POI's four patches measured together, one gda on one base (2026-12-27)
+
+**Setup.** A document review of the POI write-up found its class counts taken from four runs and two consumer models.
+gda at 6fb2f05, the POI configuration, `--max-moves 0`, on trunk 3ce8e3c73f, on each patch's branch, and on all four
+cherry-picked together (no conflict; no file touched twice); the stack's :poi, :poi-ooxml, :poi-scratchpad and
+:poi-metafile tests with JDK 17. The P001 branch gained a second commit first: the extractor factories without HSSF,
+without reflection (the owner, Q164).
+
+**Facts.**
+- Needs (reached) trunk → all four: .xlsx 3 589 → 2 998; .pptx 3 448 → 3 249; the renderer 1 226 → 383; .docx, .xls,
+  .doc, .ppt unchanged. Carries (the jars): only the renderer's changes, 8 132 → 7 684.
+- Each patch alone: the part base 3 589 → 3 388 (.xlsx); XSLF's two signatures nothing alone, 390 more with the part
+  base; the shared layer's 6.x cut: the renderer 1 226 → 383 (its path into HSSF was the extractor factory), the
+  others +2 to +5 (the new types); the metafile module changes carries only.
+- After all four, the cut section: 5 references (two deprecated constructors, `HeaderBlock`) hold 356 classes of HSSF
+  on .xlsx; one deprecated overload holds 388 classes of XSLF on .docx.
+- With the metafile patch, gda shows .doc and .ppt carrying 69 classes fewer: it doesn't count the scratchpad's new
+  `api` dependency, which no class reference shows (a declaration without use, read only with
+  `declaredDependencies`).
+- The stack's tests: 8 301 / 4 959 / 3 932 / 71, only the three time-zone failures trunk has.
+
+**Conclusions.** The 6.x patches change one user's jars (the renderer) and two users' reach inside the same jars; the
+rest is the 7.0 preparation, now counted. Of the findings, one came from the move search, two from the cut section,
+two from reading paths by hand: the cut-and-move generator and reference kinds (M8 b) would automate the rest (asked,
+Q165).
+
 ## R182–R185: compile edges to supertypes (D199; 2026-12-27)
 
 **Setup.** Disagreement 83's half that the dependency term follows direct references only: per user, an edge to each

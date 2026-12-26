@@ -8,6 +8,9 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q165 | (2026-12-27) Automate what was by hand: (1) one published run reproducing the cuts too, in the fingerprint; (2) each cut reference's kind (body, `@Internal`, public signature) read from the bytecode; (3) a cut-and-move generator | open | |
+| — | (2026-12-27) A review of the POI write-up ("the phrase contradicts what is proposed") | "do a document review" | An independent review; every count from one gda on trunk and the patched trees (R186), the stack tested, the document rewritten |
+| Q164 | (2026-12-27) Add to P001 the extractor factory's cut and the exception created by name? | "только отрезание если там нет рефлексии" | The extractor factories without reflection (second commit on the P001 branch); the exception stays for 7.0 |
 | — | (2026-12-27) Implement finding 3 (P001, the shared layer's references to HSSF) as a patch too | "can you implement finding 3 as a patch too" | P001 in the fork, branch `gda/p001-shared-layer-without-hssf`: the seven 6.x groups; no closure shrinks before 7.0 (the deprecated constructors, `HeaderBlock`, and `ExtractorFactory`, which the finding had missed) |
 | — | (2026-12-27) The gist's diagrams: before and after aligned alike, base on the right, only the changes differing | "do right align so person from the first look will see what exactly was changed" | Every pair rebuilt on one template: same boxes and order, a red line against the arrows, grey dashed when gone, orange until 7.0 |
 | — | (2026-12-27) Can disagreement 83 be fixed? | "можно ли 83 починить несогласие?" | D199: compile edges to a used class's supertypes; the `api` half open |
