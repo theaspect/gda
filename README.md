@@ -247,14 +247,16 @@ Plain counts with no weights, so anyone can check them by hand and compare them 
 ```
 gda analyze [--project <dir>] [--configurations <a,b,...>] <tree|optimize|export|recommend>
 gda analyze optimize --config <run.properties> [--max-moves N] [--report <file>] [--resume] [--refresh] [--try <move>]
-                     [--metrics [--baseline <file>]]
+                     [--expect <fingerprint>] [--metrics [--baseline <file>]]
 ```
 
 - `--project`, `-p`: the root directory of the Gradle build (default: the current directory, or the run's `project`).
 - `optimize --config`: a saved run; the other options override it. The bytecode read is cached in `~/.gda/cache`
   (`--refresh` reads again); checkpoints in `~/.gda/checkpoints` let `--resume` continue a long run. `--try` prices a
   move given as a report's move key (`0|a.B#2|=:core`) at the start: its delta and terms, or what forbids it;
-  `--try generator:<Name>[:<text>]` prices every move one generator offers.
+  `--try generator:<Name>[:<text>]` prices every move one generator offers. Each run writes `<run>.fingerprint` (the
+  start and end cost and every move's key); `--expect <file>` compares a rerun with it, so a shared study can be
+  repeated and checked (`target.repository`, `target.commit` and `historyUntil` in the configuration pin the input).
 - `tree --color auto|always|never`: color the tree.
 
 ```

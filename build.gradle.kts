@@ -40,6 +40,25 @@ application {
     mainClass = "me.blzr.gda.cli.MainKt"
 }
 
+// The build's own commit, for a report's reproduction section (RS2, D187): a rerun names the gda that made it.
+val gdaVersion = tasks.register("gdaVersion") {
+    val out = layout.buildDirectory.dir("generated/version")
+    val number = project.version.toString()
+    val commit = providers.exec { commandLine("git", "rev-parse", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
+    val dirty = providers.exec { commandLine("git", "status", "--porcelain", "--untracked-files=no"); isIgnoreExitValue = true }
+        .standardOutput.asText.map { it.isNotBlank() }
+    inputs.property("version", number)
+    inputs.property("commit", commit)
+    inputs.property("dirty", dirty)
+    outputs.dir(out)
+    doLast {
+        val file = out.get().file("me/blzr/gda/version.properties").asFile
+        file.parentFile.mkdirs()
+        file.writeText("version=$number\ncommit=${commit.get()}\ndirty=${dirty.get()}\n")
+    }
+}
+sourceSets.main { resources.srcDir(gdaVersion) }
+
 // The license travels with the release zip (Apache License 2.0 requires it with every copy).
 distributions {
     main {

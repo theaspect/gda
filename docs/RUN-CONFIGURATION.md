@@ -78,6 +78,9 @@ a guess the runs confirmed, not a measured optimum.
   assessment's "the right change is this one". `--try 'generator:<Name>[:<text>]'` prices every move one generator
   (`FeatureMoves`, `EffectMoves`…) offers at the start, those moving a class whose name holds the text: how many are
   allowed, what forbids the rest, the best ten with their terms (why a generator's moves never win).
+- **A study others repeat:** `target.repository`, `target.commit` and `historyUntil` in the configuration, a comment on
+  every key saying why it has its value; the report's *Reproduction* section and `<run>.fingerprint` hold the result's
+  fingerprint, and `--expect <file>` reruns against it (RS2, D187).
 - **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
   references (D157).
 
@@ -102,6 +105,8 @@ The optimizer moves anything not held. These settings hold what the bytecode can
 | --- | --- | --- |
 | `freeze` | none | Projects nothing moves into, out of or within: generated clients, vendored SDKs, a test-support module. References to their classes still count. |
 | `closed` | none | Projects nothing moves into or out of whose uses, unlike `freeze`'s, pin nothing: a library's examples, benchmarks, fuzzers and integration tests, whose build files can follow a moved class. Without it a library's public classes move into the examples, their only user inside the build (D184). |
+| `target.repository` | none | The target's repository, for whoever reruns the study (RS2, D187); the report's *Reproduction* section names it. |
+| `target.commit` | none | The target's commit the run is meant for: gda warns when the checkout is at another one, and says so in the report. Pin `historyUntil` too when a history window is read, or a rerun reads another window. |
 | `pin` | none | Classes that stay where they are, typically classes **another project** takes from a published artifact: moving them breaks that project. Better still, model that project as a consumer (§7). A class named in two repositories is pinned in both. `a.b.*` pins a package and the packages under it: one its owner keeps where it is on purpose. A pinned class's split parts stay with it, except a Python file's part split off by its users or an upward import (D162): the pin keeps the file. |
 | `pinEntryPoints` | true | Keep entry points (controllers, schedulers, listeners, `main`, Lambda handlers) in their modules: moving one changes what ships where (D053). |
 | `entry.annotations`, `entry.supertypes`, `entry.classes` | common framework annotations and handler interfaces | What counts as an entry point. Add your framework's annotations, and your own entry classes by name. |

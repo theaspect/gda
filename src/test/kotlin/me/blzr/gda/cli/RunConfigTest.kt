@@ -21,6 +21,8 @@ class RunConfigTest {
         include = ":svc",
         freeze = listOf(":sdk", ":generated"),
         closed = listOf(":examples"),
+        targetRepository = "https://example.com/alpha.git",
+        targetCommit = "0123456789ab",
         pin = listOf("com.example.A", "com.example.B"),
         depth = Depth.PACKAGE,
         maxMoves = 7,
@@ -105,7 +107,7 @@ class RunConfigTest {
         // Teams are written one key per team.
         val runKeys = fields(RunConfig::class.java) - "project" - "cost" - "vendors" - "entry" - "teams" + "team.alpha" + "team.beta" - "consumers" + "consumer.other" -
             "consumerModules" - "consumerForbid" - "consumerCopies" + "consumer.other.modules" + "consumer.other.forbid" +
-            "consumer.other.copies" - "consumerServices" + "consumer.other.services" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
+            "consumer.other.copies" - "consumerServices" + "consumer.other.services" - "targetRepository" + "target.repository" - "targetCommit" + "target.commit" - "repositories" - "repositoryGroups" - "repositoryForbid" + "repository.sibling" +
             "repository.sibling.group" + "repository.sibling.forbid" - "modulePackages" + "package.shared" + "package.app/web" -
             "pythonExecutable" + "python.executable" - "deferredImportWeight" + "python.deferredImportWeight" -
             "typeOnlyImportWeight" + "python.typeOnlyImportWeight" - "pythonModules" + "python.module.plugin" - "forbid" + "forbid.core"

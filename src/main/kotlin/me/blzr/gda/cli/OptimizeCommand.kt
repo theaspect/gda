@@ -70,6 +70,11 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         help = "Where --metrics writes (default: <run>.metrics.properties next to --config); say, a worktree's own file.",
     ).file(canBeDir = false)
 
+    private val expect by option(
+        "--expect",
+        help = "A fingerprint to reproduce (a report or its .fingerprint file, RS2): says whether this run reached the same moves.",
+    ).file(mustExist = true, canBeDir = false)
+
     private val assessments by option(
         "--assessments",
         help = "The triage file of moves judged before (D072; default: assessments.tsv next to --config).",
@@ -90,6 +95,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         val projectDir = checkNotNull(run.project)
         echo("Run configuration:")
         run.describe().forEach { echo("  $it") }
+        // RS2: a fingerprint to reproduce must be one, checked before the search rather than after it.
+        expect?.let { if (me.blzr.gda.report.Reproduction.read(it).isEmpty()) throw com.github.ajalt.clikt.core.UsageError("${it.path} holds no fingerprint (start, end and move lines)") }
+        // RS2: the commit this run reads, against the one the configuration was shared for.
+        val targetCommit = me.blzr.gda.report.Reproduction.commit(projectDir)
+        if (run.targetCommit.isNotBlank() && targetCommit?.startsWith(run.targetCommit) != true) {
+            progress("the checkout is at ${targetCommit ?: "no git commit"}, the configuration names ${run.targetCommit}: results may differ")
+        }
 
         pythonExecutable = run.pythonExecutable
         pythonModules = run.pythonModules
@@ -343,6 +355,17 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         if (run.checkpointEvery > 0 && result.moves.isNotEmpty()) Checkpoint.save(checkpoint, result.moves.map { it.move })
         echo("Cost ${format(result.startCost)} -> ${format(result.endCost)} in ${result.moves.size} moves; total ${clock.elapsedNow()}")
         result.moves.forEachIndexed { i, move -> echo("${i + 1}. ${describe(move, run.depth)}") }
+        // RS2: the result's fingerprint, compared with the one to reproduce.
+        val fingerprint = me.blzr.gda.report.Reproduction.fingerprint(result)
+        val expected = expect?.let { it.path to me.blzr.gda.report.Reproduction.read(it) }
+        if (expected != null) {
+            val differences = me.blzr.gda.report.Reproduction.compare(expected.second, fingerprint)
+            if (differences.isEmpty()) echo("Reproduced: the fingerprint matches ${expected.first}")
+            else { echo("Not reproduced: ${differences.size} line(s) differ from ${expected.first}"); differences.forEach { echo("  $it") } }
+        }
+        val reproductionSection = me.blzr.gda.report.Reproduction.section(
+            run.targetRepository, run.targetCommit, targetCommit, historyDays, run.historyUntil, fingerprint, expected,
+        )
 
         val reportFile = report ?: config?.let { java.io.File(it.absoluteFile.parentFile, "${it.nameWithoutExtension}.report.md") }
         if (reportFile != null) {
@@ -512,7 +535,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val known = triageFile?.let(me.blzr.gda.report.Assessments::load).orEmpty()
             reportFile.writeText(
                 MoveReport.build(
-                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, copySections + dependencySection + tableSection + withinSection + injectionSection + serviceSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
+                    title, run.describe(), problem, run.cost, result, moduleLevel, run.vendors, listOf(reproductionSection) + copySections + dependencySection + tableSection + withinSection + injectionSection + serviceSection + cohesionSection + cycleSection + knowledge + deadSection + moduleLocalSection + extensionSection + guardedSection + narrowSection + flowSection + aliasSection + switchSection + middleSection + inlineSection + alikeSection + dslSection + testSetupSection + treeSection + catalogueSection + librarySection + densitySection + alternativesSection + run.vendors.contentSection(structure.relabelled) + clashSection + staleSection + thinSection + constantSection + moveMethodSection + configSection + me.blzr.gda.structure.SplitPhase.section(phases),
                     sourceOf, known, { atom -> sourceOfClass[StructureAdapter.classOf(atom)]?.let { fixes[it] } ?: 0 },
                     me.blzr.gda.structure.RuntimeLookups.find(bytecode), run.modulePackages, run.packageDepth,
                     me.blzr.gda.structure.MoveTests(read.testReferences, read.testFixtures, splits)::line,
@@ -520,6 +543,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
                     phaseOf = { atoms -> me.blzr.gda.structure.SplitPhase.line(phases, atoms) },
                 ),
             )
+            java.io.File(reportFile.path.removeSuffix(".report.md").removeSuffix(".md") + ".fingerprint").writeText(fingerprint.joinToString("\n", postfix = "\n"))
             echo("Report: $reportFile")
         }
     }

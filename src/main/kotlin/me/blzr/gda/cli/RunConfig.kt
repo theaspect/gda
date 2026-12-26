@@ -101,6 +101,10 @@ data class RunConfig(
     val consumerForbid: Map<String, List<String>> = emptyMap(),
     /** Per consumer: the services whose providers it needs, through a loader it reaches (SL1, D186); `consumer.<name>.services`. */
     val consumerServices: Map<String, List<String>> = emptyMap(),
+    /** The target's repository, for a rerun elsewhere (RS2, D187); `target.repository`. */
+    val targetRepository: String = "",
+    /** The target's commit this run is meant for: a checkout elsewhere is checked against it (RS2); `target.commit`. */
+    val targetCommit: String = "",
     /** Per consumer: its source tree, compared for copies of the target's classes (D068); `consumer.<name>.copies`. */
     val consumerCopies: Map<String, String> = emptyMap(),
     /** The team's other repositories read with the target (D087): name → its directory, relative to the run file. */
@@ -128,6 +132,8 @@ data class RunConfig(
         include?.let { add("include = $it") }
         add("freeze = ${freeze.joinToString(",")}")
         add("closed = ${closed.joinToString(",")}")
+        add("target.repository = $targetRepository")
+        add("target.commit = $targetCommit")
         add("pin = ${pin.joinToString(",")}")
         add("depth = ${depth.name.lowercase()}")
         add("maxMoves = $maxMoves")
@@ -259,7 +265,7 @@ data class RunConfig(
         fun load(file: File): RunConfig {
             val properties = Properties().apply { file.reader().use(::load) }
             val known = setOf(
-                "project", "include", "freeze", "closed", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
+                "project", "include", "freeze", "closed", "target.repository", "target.commit", "pin", "depth", "maxMoves", "minGain", "skipGenerated", "checkpointEvery", "verifyEvery",
                 "entry.annotations", "entry.supertypes", "entry.classes", "pinEntryPoints", "applications", "wraps", "threads", "pinUnplaceable", "declaredDependencies", "describeLibraries", "pinAnnotations", "splitClasses", "splitVendors", "splitInterfaces", "extractContracts", "services", "guarded", "apiModules", "layers", "historyDays", "historyUntil", "historyMetric", "coChangeMaxFiles", "coChangeMin", "taskPattern", "fixPattern", "python.executable", "python.deferredImportWeight", "python.typeOnlyImportWeight", "verifyTests", "packageDepth",
             ) + COST_KEYS
             val unknown = properties.stringPropertyNames().filterNot { it.startsWith("vendor.") || it.startsWith("python.module.") || it.startsWith("team.") || it.startsWith("consumer.") || it.startsWith("repository.") || it.startsWith("package.") || it.startsWith("forbid.") }.toSet() - known
@@ -289,6 +295,8 @@ data class RunConfig(
                 include = text("include"),
                 freeze = list(text("freeze")),
                 closed = list(text("closed")),
+                targetRepository = text("target.repository").orEmpty(),
+                targetCommit = text("target.commit").orEmpty(),
                 pin = list(text("pin")),
                 depth = text("depth")?.let { Depth.valueOf(it.uppercase()) } ?: Depth.MODULE,
                 maxMoves = text("maxMoves")?.toInt() ?: 50,

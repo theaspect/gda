@@ -23,6 +23,22 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R165: Apache POI's run pinned and reproduced (RS2, D187; 2026-12-26)
+
+**Setup.** R164's configuration with the target named (`target.repository`, `target.commit` = the 6.0.1 release's
+commit), the history window ending at that commit's date (`historyUntil`), and a comment on every key saying why it
+has its value (the owner: a shared configuration explains each setting). Run once, then again with `--expect` on the
+first run's fingerprint.
+
+**Facts.**
+- The same result as R164: cost 283 462.2 → 281 705.1, the metafile module (−1 719.4) and `hslf.util` (−37.7). The
+  pinned window changes nothing: no history weight is on, the history only fills the report's columns.
+- The second run: "Reproduced: the fingerprint matches". `--expect` on a report without a fingerprint (R164, before
+  D187) stops before the search with an error.
+
+**Conclusions.** On one machine the run repeats exactly. Untested: another machine and JDK for gda itself (the target's
+build pins JDK 17 by its toolchain).
+
 ## Assessment of the POI runs, R159–R164 (2026-12-26)
 
 **Setup.** An agent with POI's context, read-only on the 6.0.1 sources, judged every move of R160, R161 and R164 as

@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-26) A shared configuration's comments | "inside config file there should be explanation for each setting params why it choosend that way" | The POI configuration for the gist: a comment on every key (what it does here, why this value; guessed weights say what they equal); RUN-CONFIGURATION's study bullet asks for it |
+| Q134 | (2026-12-26) Build the reproducible run (RS2) now: the target and commit in the configuration, the history pinned, gda's version and a fingerprint in the report, `--expect`? | "134 a" | Built (D187); R165 pinned POI's run and reproduced it |
 | — | (2026-12-26) The aim of sharing a study | "я пока не знаю какой формат будет удобнее. идея что человек должен иметь возможность быстро воспроизвести исследование локально и получить те же самые рекомендации" | Plan RS2: the target and its commit in the configuration, the history window pinned, gda's version and a result fingerprint in the report, `--expect` to compare; determinism checked on R164 (two runs identical) |
 | Q133 | (2026-12-26) What to share of a public target's runs: configurations, findings, patches and the last report per question, or every report? | "132 и 133 пока отложим ... но запомним на будущее" | Deferred; kept in plan RS1 |
 | Q132 | (2026-12-26) Strip committers' names from reports shared outside (public in the target's git, private by Q125's rule), or keep them? | Deferred, with Q133 | Plan RS1; until decided, shared documents are summaries without names |
