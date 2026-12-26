@@ -7,6 +7,19 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D198 — Typealiases read from the sources, like inlined constants; wildcard imports seen (2026-12-26)
+
+A Kotlin file importing a public or `internal` `typealias`, or naming it in the alias's package or under a wildcard
+import of it, uses the class of the alias's file: an edge from the user, as for an inlined constant (D075). Within one
+repository only. `import a.*` is now read as a wildcard: the import pattern took `a.` as a name, so no wildcard import
+was ever seen, for constants either.
+*Why:* bytecode names the aliased type (`String`), so a module using a shared module only through its aliases looked
+free of it, and a move taking the shared module's interfaces away from their aliases gained a module dependency that
+stays (R174, disagreement 82: Disagree at -128.8; priced again, +1 486.4). Across repositories a package of the same name
+is another package: matching it closed a false cycle on the first try. Rejected: reading the aliases from the Kotlin
+metadata in the bytecode, which needs a parser of its protobuf (kotlinx-metadata, a new dependency) for what the
+sources already show.
+
 ## D197 — Cuts that free a consumer: a report section, not a move (M8, 2026-12-26)
 
 Per planned consumer and package subtree of a module it reaches (at least 20 of its classes reached, its seeds outside,

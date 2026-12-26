@@ -59,4 +59,30 @@ class InlinedConstantsTest {
 
         assertEquals(mapOf(("p.Line" to "e.Kind") to 1), InlinedConstants.find(sources, classesOf))
     }
+
+    @Test
+    fun `a typealias's users use its file by import, in its package or under a wildcard, a private one aside (D198)`() {
+        val aliases = mapOf(
+            "shared/Codes.kt" to "package shared\n\ntypealias OrderCode = String\ninternal typealias Region = String\nprivate typealias Local = Int\n",
+            "shared/Holder.kt" to "package shared\n\ninterface Holder { val code: OrderCode }\n",
+            "testing/Fixtures.kt" to "package testing\n\nimport shared.OrderCode\n\nfun code(): OrderCode = \"x\"\n",
+            "other/Wild.kt" to "package other\n\nimport shared.*\n\nclass Wild { val l: Region = \"\" }\n",
+            "other/Plain.kt" to "package other\n\nclass Plain { val code: String = \"OrderCode\".lowercase() }\n",
+            "far/Private.kt" to "package far\n\nimport shared.*\n\nclass Private { val n: Int = 0 }\n",
+        )
+        val classes = mapOf(
+            "shared/Codes.kt" to listOf("shared.CodesKt"), "shared/Holder.kt" to listOf("shared.Holder"),
+            "testing/Fixtures.kt" to listOf("testing.FixturesKt"), "other/Wild.kt" to listOf("other.Wild"),
+            "other/Plain.kt" to listOf("other.Plain"), "far/Private.kt" to listOf("far.Private"),
+        )
+
+        assertEquals(
+            mapOf(
+                ("shared.Holder" to "shared.CodesKt") to 1,
+                ("testing.FixturesKt" to "shared.CodesKt") to 1,
+                ("other.Wild" to "shared.CodesKt") to 1,
+            ),
+            InlinedConstants.find(aliases, classes),
+        )
+    }
 }
