@@ -23,6 +23,35 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## Assessment of the POI runs, R159–R164 (2026-12-26)
+
+**Setup.** An agent with POI's context, read-only on the 6.0.1 sources, judged every move of R160, R161 and R164 as
+it did R159's (the owner asked for the Agree/Partly/Disagree analysis); the verdicts are recorded in the private
+triage file. Counted here from the first word of each verdict line.
+
+**Facts.**
+
+| Run | What changed | Moves | Agree / Partly / Disagree |
+| --- | --- | ---: | --- |
+| R159 | consumers per format, closed tools | 40 | 0 / 1 / 39 |
+| R160 | split packages priced (D185) | 3 | 0 / 1 / 2 |
+| R161 | users as public packages, missing libraries priced | 2 | 0 / 1 / 1 |
+| R164 | named services (D186), a renderer user | 2 | 1 / 0 / 1 |
+
+- The metafile module: Partly in R159–R161 (its gain credited to .ppt/.doc users, who keep the classes through the
+  scratchpad's re-export), Agree in R164 (the renderer's gain, −1 359, decides it). Applied on trunk, tests pass.
+- `hslf.util` → core: Disagree in all three runs (modularity −68 from utility references against 5 from callers).
+- `xslf.draw` → core (R160): Disagree, an optional library unpriced; R161's `missingLibraryWeight` removes it.
+- Findings: the parts' base Agree, applied and tested; the binary-spreadsheet references and split Partly; reworked
+  for fixed names (five of eight groups compatible in 6.x).
+
+**Conclusions.**
+- For a published library, what can move comes first: whole packages (D185), public API used outside (consumers as
+  public packages), runtime ties (D186), optional libraries. With those in, the noise of R159 (39 Disagree) is gone:
+  R164's two moves are one Agree and one Disagree.
+- Two gaps no setting closes: the compatibility edge a re-export needs (SL5) and utility references weighed like
+  coupling (SL6).
+
 ## R163–R164: Apache POI's service providers (SL1, D186; 2026-12-26)
 
 The library of R155–R161 is Apache POI 6.0.1 (named since Q125).
