@@ -26,10 +26,10 @@ enum class ReferenceKind { CALL, INHERIT, INSTANTIATE, DEFERRED, TYPE_ONLY, COMM
  * How far into a published library's API a class reference shows (M8 b, D200), for which release can cut it: absent,
  * only in method bodies or non-API members' signatures (a minor release can cut it); [INTERNAL], in the signature of a
  * public or protected member marked internal (`@Internal`, `@InternalApi`, `@VisibleForTesting`), a minor release
- * with a note; [PUBLIC], in a public type's supertypes or a public or protected member's signature, only a major
- * release. The worst site wins.
+ * with a note; [THROWN], created and thrown by an API member, so callers may catch it by name, and [PUBLIC], in a
+ * public type's supertypes or a public or protected member's signature: only a major release. The worst site wins.
  */
-enum class Exposure { INTERNAL, PUBLIC }
+enum class Exposure { INTERNAL, THROWN, PUBLIC }
 
 /**
  * [fromClass]'s member [fromMember] uses [toClass]'s member [toMember]. Class names are dotted and top-level: a nested
@@ -288,9 +288,9 @@ object BytecodeReader {
         fun isApi(memberAccess: Int) = api && memberAccess and (Opcodes.ACC_PUBLIC or Opcodes.ACC_PROTECTED) != 0 &&
             memberAccess and Opcodes.ACC_SYNTHETIC == 0
 
-        fun expose(target: String, internalMember: Boolean) {
+        fun expose(target: String, internalMember: Boolean, thrown: Boolean = false) {
             val key = topLevel(owner) to topLevel(target)
-            val level = if (internalMember || internal) Exposure.INTERNAL else Exposure.PUBLIC
+            val level = if (internalMember || internal) Exposure.INTERNAL else if (thrown) Exposure.THROWN else Exposure.PUBLIC
             exposures.merge(key, level) { a, b -> maxOf(a, b) }
         }
 
@@ -355,12 +355,24 @@ object BytecodeReader {
             if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {
                 mains += topLevel(owner)
             }
-            return MethodCollector(name, if (isApi(access)) named else emptyList())
+            return MethodCollector(name, if (isApi(access)) named else emptyList(), isApi(access))
         }
 
         /** [signature]: the types an API method's signature names, exposed at [visitEnd] once its annotations are known. */
-        private inner class MethodCollector(private val method: String, private val signature: List<String> = emptyList()) : MethodVisitor(Opcodes.ASM9) {
+        private inner class MethodCollector(
+            private val method: String, private val signature: List<String> = emptyList(), private val api: Boolean = false,
+        ) : MethodVisitor(Opcodes.ASM9) {
             private var internalMethod = false
+
+            /** Objects created and not yet constructed, and the last one constructed: what an `athrow` right after throws. */
+            private val creating = ArrayDeque<String>()
+            private var constructed: String? = null
+            private val thrown = mutableSetOf<String>()
+
+            override fun visitInsn(opcode: Int) {
+                if (opcode == Opcodes.ATHROW) constructed?.let { thrown += it }
+                constructed = null
+            }
 
             override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor {
                 if (visible) annotate(descriptor)
@@ -370,18 +382,22 @@ object BytecodeReader {
 
             override fun visitEnd() {
                 signature.forEach { expose(it, internalMethod) }
+                if (api) thrown.forEach { expose(it, internalMethod, thrown = true) }
             }
 
             override fun visitParameterAnnotation(parameter: Int, descriptor: String, visible: Boolean) =
                 annotationUse(method, descriptor)
 
-            override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean) =
+            override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean) {
                 addOwner(owner, name, ReferenceKind.CALL)
+                constructed = if (opcode == Opcodes.INVOKESPECIAL && name == "<init>" && creating.lastOrNull() == owner) creating.removeLast() else null
+            }
 
             override fun visitFieldInsn(opcode: Int, owner: String, name: String, descriptor: String) =
                 addOwner(owner, name, ReferenceKind.CALL)
 
             override fun visitTypeInsn(opcode: Int, type: String) {
+                if (opcode == Opcodes.NEW) creating += type
                 val kind = if (opcode == Opcodes.NEW) ReferenceKind.INSTANTIATE else ReferenceKind.CALL
                 types(Type.getObjectType(type)).forEach { add(method, it, "", kind) }
             }

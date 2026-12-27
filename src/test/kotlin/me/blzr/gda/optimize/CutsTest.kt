@@ -77,15 +77,17 @@ class CutsTest {
     @Test
     fun `the module's classes the consumer never reaches that refer into the subtree move along, and the carried classes drop`() {
         val legacy = "com.example.shared.Legacy"
+        // Reached today only through the old format, and referring back into it.
+        val back = "com.example.shared.Back"
         val withLegacy = problem.copy(
-            atoms = problem.atoms + (legacy to problem.atoms.getValue(Hub)),
-            edges = problem.edges + ref(legacy, old[2]) + ref("com.example.other.Tool", legacy),
+            atoms = problem.atoms + (legacy to problem.atoms.getValue(Hub)) + (back to problem.atoms.getValue(Hub)),
+            edges = problem.edges + ref(legacy, old[2]) + ref("com.example.other.Tool", legacy) + ref(old[4], back) + ref(back, old[5]),
         )
         val cut = Cuts.find(withLegacy, minClasses = 5).single()
 
         // Left behind, the old module would keep depending on the subtree, and the consumer would carry it all the same.
-        assertEquals(listOf(legacy), cut.along)
-        assertEquals(13, cut.carriedBefore)
+        assertEquals(listOf(back, legacy), cut.along)
+        assertEquals(14, cut.carriedBefore)
         // The shared code, the new format and the helper stay; the old format and the class moving along leave.
         assertEquals(4, cut.carriedAfter)
         assertTrue(cut.stillCarriedThrough.isEmpty())

@@ -55,6 +55,33 @@ class ExposureTest {
     }
 
     @Test
+    fun `an exception an API member creates and throws reaches its callers, a private member's or a wrapped cause doesn't`(@TempDir dir: File) {
+        fun ClassWriter.throwing(access: Int, name: String, thrown: String, cause: String? = null) {
+            val method = visitMethod(access, name, "()V", null, null)
+            method.visitCode()
+            method.visitTypeInsn(Opcodes.NEW, thrown)
+            method.visitInsn(Opcodes.DUP)
+            if (cause != null) {
+                method.visitTypeInsn(Opcodes.NEW, cause)
+                method.visitInsn(Opcodes.DUP)
+                method.visitMethodInsn(Opcodes.INVOKESPECIAL, cause, "<init>", "()V", false)
+                method.visitMethodInsn(Opcodes.INVOKESPECIAL, thrown, "<init>", "(Ljava/lang/Throwable;)V", false)
+            } else method.visitMethodInsn(Opcodes.INVOKESPECIAL, thrown, "<init>", "()V", false)
+            method.visitInsn(Opcodes.ATHROW)
+            method.visitMaxs(4, 1)
+            method.visitEnd()
+        }
+        write(dir, "com/example/Reader", Opcodes.ACC_PUBLIC) {
+            throwing(Opcodes.ACC_PUBLIC, "open", "com/example/OldFormatException", cause = "com/example/Detail")
+            throwing(Opcodes.ACC_PRIVATE, "check", "com/example/QuietException")
+        }
+
+        val exposures = BytecodeReader.read(listOf(dir)).exposures.filterKeys { !it.second.startsWith("java.") }
+
+        assertEquals(mapOf(("com.example.Reader" to "com.example.OldFormatException") to Exposure.THROWN), exposures)
+    }
+
+    @Test
     fun `the worst site wins, and a cache round trip keeps it`(@TempDir dir: File) {
         write(dir, "com/example/Api", Opcodes.ACC_PUBLIC) {
             method(Opcodes.ACC_PUBLIC, "peek", "(Lcom/example/Target;)V", internal = true)
