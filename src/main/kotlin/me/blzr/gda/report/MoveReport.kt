@@ -350,11 +350,7 @@ object MoveReport {
      * carry them, by the module each starts in.
      */
     private fun closureTable(problem: Problem, consumer: String): String = buildString {
-        val seeds = problem.externalUses.filter { it.group == consumer }.map { it.atom }
-        val next = problem.edges.groupBy({ it.from.atom }, { it.to.atom })
-        val seen = seeds.toHashSet()
-        val queue = ArrayDeque(seeds)
-        while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
+        val seen = needed(problem, consumer)
         val forbidden = problem.applications?.consumerForbidden?.get(consumer).orEmpty()
         val byModule = seen.groupBy { problem.atoms.getValue(it).substringBefore('/') }
         appendLine("The classes taken need ${seen.size} classes transitively, ${seen.count { it in forbidden }} of which it can't load:")
@@ -365,6 +361,16 @@ object MoveReport {
             appendLine("| $module | ${atoms.size} | ${atoms.count { it in forbidden }} |")
         }
         appendLine()
+    }
+
+    /** The classes [consumer]'s classes need, transitively, whatever modules hold them (the fingerprint's `need` lines too). */
+    fun needed(problem: Problem, consumer: String): Set<String> {
+        val seeds = problem.externalUses.filter { it.group == consumer }.map { it.atom }
+        val next = problem.edges.groupBy({ it.from.atom }, { it.to.atom })
+        val seen = seeds.toHashSet()
+        val queue = ArrayDeque(seeds)
+        while (queue.isNotEmpty()) for (to in next[queue.removeFirst()].orEmpty()) if (seen.add(to)) queue += to
+        return seen
     }
 
     private fun consumerSection(problem: Problem, before: Map<String, Reach>, after: Map<String, Reach>): String = buildString {

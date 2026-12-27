@@ -374,7 +374,13 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         echo("Cost ${format(result.startCost)} -> ${format(result.endCost)} in ${result.moves.size} moves; total ${clock.elapsedNow()}")
         result.moves.forEachIndexed { i, move -> echo("${i + 1}. ${describe(move, run.depth)}") }
         // RS2: the result's fingerprint, compared with the one to reproduce.
-        val fingerprint = me.blzr.gda.report.Reproduction.fingerprint(result)
+        // M8: per planned consumer, the fewest references holding a subtree of a module it drags (D197), each one's kind
+        // read from the bytecode and the subtree's move planned (D200); their numbers join the fingerprint.
+        val exposures = HashMap<Pair<String, String>, me.blzr.gda.structure.Exposure>()
+        for (read in bytecode.values) for ((pair, level) in read.exposures) exposures.merge(pair, level) { a, b -> maxOf(a, b) }
+        val cuts = me.blzr.gda.optimize.Cuts.find(problem) { from, to -> exposures[from to to] }
+        val needs = problem.applications?.consumers.orEmpty().associate { it.substringAfter(':') to MoveReport.needed(problem, it).size }
+        val fingerprint = me.blzr.gda.report.Reproduction.fingerprint(result) + me.blzr.gda.report.Reproduction.consumers(needs, cuts)
         val expected = expect?.let { it.path to me.blzr.gda.report.Reproduction.read(it) }
         // A run that doesn't reproduce its fingerprint exits with 1 once the report is written: CI and scripts read the code.
         var notReproduced = false
@@ -400,8 +406,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
             val dead = DeadCode.find(problem, bytecode, run.entry, pinned, read.testUses.values.flatMapTo(HashSet()) { it.keys },
                 providers = services.map { it.provider }.toSet())
-            // M8: per planned consumer, the fewest references holding a subtree of a module it drags (D197).
-            val cutSection = me.blzr.gda.optimize.Cuts.section(me.blzr.gda.optimize.Cuts.find(problem))
+            val cutSection = me.blzr.gda.optimize.Cuts.section(cuts)
             val serviceSection = me.blzr.gda.structure.Services.section(services,
                 me.blzr.gda.structure.Services.loaders(bytecode, services.map { it.service }.toSet()), structure.serviceProviders)
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)

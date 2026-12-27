@@ -80,7 +80,7 @@ a guess the runs confirmed, not a measured optimum.
   allowed, what forbids the rest, the best ten with their terms (why a generator's moves never win).
 - **A study others repeat:** `target.repository`, `target.commit` and `historyUntil` in the configuration, a comment on
   every key saying why it has its value; the report's *Reproduction* section and `<run>.fingerprint` hold the result's
-  fingerprint, and `--expect <file>` reruns against it (RS2, D187); the report's configuration block names the decisions behind each key (D188).
+  fingerprint (the moves, and with consumers their needs and cuts, D200), and `--expect <file>` reruns against it (RS2, D187); the report's configuration block names the decisions behind each key (D188).
 - **Applying a move:** `--apply <n>` (and `--module-name new-1=:name`) in a clean worktree of the target makes move n's
   file and build changes and writes `<run>.apply.md` with what is left (D189).
 - **Automatic:** a package's `__init__` is pinned (D154); modules imported by name in the file that imports them are
@@ -196,7 +196,7 @@ that library would carry.
 | `consumer.<name> = class,…` | The classes it takes: `com.example.Tool` (with nested classes) or `com.example.jobs.*` (a package and its subpackages). |
 | `consumer.<name>.modules = :a,:b` | The modules it may take, the published ones. A class it reaches in any other existing module costs `consumerOutsideWeight`. A module a move creates may be published, so it is free (D068). |
 | `consumer.<name>.forbid = prefix,…` | What it can't load: library coordinates (`org.framework`) or annotation names. Use it when it runs another major version of a framework. A class referring to one costs `consumerForbiddenWeight` (D069). |
-| — | With consumers, the report's *Cuts that free a consumer* section needs no key: per consumer, a package subtree of a module it drags, the class references into it from what the consumer reaches otherwise, and the classes cutting them frees. The subtree can then leave as a module, a step no single move shows (M8, D197). |
+| — | With consumers, the report's *Cuts that free a consumer* section needs no key: per consumer, a package subtree of a module it drags, the class references into it from what the consumer reaches otherwise, and the classes cutting them frees. The subtree can then leave as a module, a step no single move shows (M8, D197). Each reference's kind (a method body, an `@Internal` signature, a public signature) is read from the bytecode, with what the consumer needs once a minor release's cuts alone are made, the module's other classes that move along, and the classes the consumer carries before and after the move; the fingerprint holds each cut and each consumer's needs (D200). |
 | `consumer.<name>.copies = ../path` | Its source tree. Files at the same path as this build's are compared. An identical copy counts as a class it takes, and the report lists every copy: delete, publish then delete, or a clash (D068). |
 
 ## 7b. Other repositories of the team

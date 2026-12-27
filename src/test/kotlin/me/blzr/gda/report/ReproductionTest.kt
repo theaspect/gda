@@ -45,6 +45,18 @@ class ReproductionTest {
     }
 
     @Test
+    fun `the consumers' needs and cuts join the fingerprint, and an older fingerprint without them still matches`(@TempDir dir: File) {
+        val lines = Reproduction.fingerprint(result) + Reproduction.consumers(mapOf("zeta" to 30, "alpha" to 12), emptyList()) +
+            "cut 0123456789ab 2 1 40 300 # alpha: com.example.old"
+
+        assertEquals(listOf("need alpha 12", "need zeta 30"), lines.subList(4, 6))
+        assertEquals(emptyList<String>(), Reproduction.compare(Reproduction.fingerprint(result), lines))
+        val file = File(dir, "run.fingerprint").apply { writeText(lines.joinToString("\n")) }
+        assertEquals(lines, Reproduction.read(file))
+        assertEquals(1, Reproduction.compare(lines, lines.map { it.replace("need zeta 30", "need zeta 31") }).size)
+    }
+
+    @Test
     fun `reads a fingerprint from its file or from a report holding one`(@TempDir dir: File) {
         val lines = Reproduction.fingerprint(result)
         val report = File(dir, "run.report.md").apply { writeText("# Report\n\nstart of the text\n\n```text\n${lines.joinToString("\n")}\n```\n") }

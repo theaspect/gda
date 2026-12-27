@@ -23,6 +23,15 @@ import java.io.File
 enum class ReferenceKind { CALL, INHERIT, INSTANTIATE, DEFERRED, TYPE_ONLY, COMMAND }
 
 /**
+ * How far into a published library's API a class reference shows (M8 b, D200), for which release can cut it: absent,
+ * only in method bodies or non-API members' signatures (a minor release can cut it); [INTERNAL], in the signature of a
+ * public or protected member marked internal (`@Internal`, `@InternalApi`, `@VisibleForTesting`), a minor release
+ * with a note; [PUBLIC], in a public type's supertypes or a public or protected member's signature, only a major
+ * release. The worst site wins.
+ */
+enum class Exposure { INTERNAL, PUBLIC }
+
+/**
  * [fromClass]'s member [fromMember] uses [toClass]'s member [toMember]. Class names are dotted and top-level: a nested
  * class folds into its outer class and prefixes its members (`Outer$Inner.run` → `Outer`, member `Inner.run`). An
  * empty member stands for the class itself: its declaration, or a reference to the type.
@@ -83,6 +92,8 @@ data class Bytecode(
     val sealed: Map<String, List<String>> = emptyMap(),
     /** Each class with a supertype: its direct supertypes and how many instance fields it holds, injected ones too (F13). */
     val classShapes: List<VariantShapes.ClassShape> = emptyList(),
+    /** Per (fromClass, toClass), top-level, how far the reference shows in the API (M8 b); a pair absent is body-only. */
+    val exposures: Map<Pair<String, String>, Exposure> = emptyMap(),
 )
 
 /**
@@ -116,11 +127,12 @@ object BytecodeReader {
         val catalogue = mutableListOf<Catalogue.Read>()
         val sealed = mutableMapOf<String, List<String>>()
         val classShapes = mutableListOf<VariantShapes.ClassShape>()
+        val exposures = HashMap<Pair<String, String>, Exposure>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val bytes = file.readBytes()
             val reader = ClassReader(bytes)
             if (reader.className.endsWith("module-info") || reader.className.endsWith("package-info")) continue
-            val collector = Collector(references, annotations, mains)
+            val collector = Collector(references, annotations, mains, exposures)
             // Not SKIP_DEBUG: the SourceFile attribute is debug information; local variables are ignored anyway.
             reader.accept(collector, ClassReader.SKIP_FRAMES)
             val top = topLevel(reader.className)
@@ -147,6 +159,7 @@ object BytecodeReader {
             classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
             switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms), mergeCatalogue(catalogue),
             switchReads.filter { it.enums.isNotEmpty() }.associate { it.enums.single() to it.constants }, sealed, classShapes,
+            exposures.filterKeys { (from, to) -> from != to },
         )
     }
 
@@ -167,6 +180,12 @@ object BytecodeReader {
     fun aggregate(references: List<Reference>): List<Reference> =
         references.groupingBy { it.copy(count = 1) }.fold(0) { sum, r -> sum + r.count }
             .map { (reference, count) -> reference.copy(count = count) }
+
+    /** An annotation marking an API member as not for users: `@Internal` (POI, JetBrains' `ApiStatus.Internal`), `@InternalApi`, `@VisibleForTesting`. */
+    private val INTERNAL_MARKERS = setOf("Internal", "InternalApi", "VisibleForTesting")
+
+    fun isInternalMarker(descriptor: String) =
+        Type.getType(descriptor).internalName.substringAfterLast('/').substringAfterLast('$') in INTERNAL_MARKERS
 
     /** Whether [internalName] was generated for another class: its simple name starts with `$`. */
     fun isGenerated(internalName: String) = internalName.substringAfterLast('/').startsWith('$')
@@ -201,10 +220,18 @@ object BytecodeReader {
         private val references: MutableList<Reference>,
         private val annotations: MutableMap<String, MutableSet<String>>,
         private val mains: MutableSet<String>,
+        private val exposures: MutableMap<Pair<String, String>, Exposure>,
     ) : ClassVisitor(Opcodes.ASM9) {
         private lateinit var owner: String
 
         private var access = 0
+
+        /** Whether this class is part of the API (public; a nested one public or protected), and marked internal. */
+        private var api = false
+        private var internal = false
+
+        /** The types the class's own declaration names (supertypes, its generic signature), exposed at [visitEnd]. */
+        private val declaration = mutableListOf<String>()
 
         /** The `SourceFile` attribute: the file name without its directory. */
         var source: String? = null
@@ -235,14 +262,36 @@ object BytecodeReader {
         ) {
             owner = name
             this.access = access
+            api = access and Opcodes.ACC_PUBLIC != 0
             superName?.let { add("", it, "", ReferenceKind.INHERIT) }
             interfaces?.forEach { add("", it, "", ReferenceKind.INHERIT) }
             signatureTypes(signature).forEach { add("", it, "", ReferenceKind.CALL) }
+            declaration += listOfNotNull(superName) + interfaces.orEmpty() + signatureTypes(signature)
+        }
+
+        /** A nested class's own access is in the InnerClasses attribute: its class file says public for protected ones. */
+        override fun visitInnerClass(name: String, outerName: String?, innerName: String?, access: Int) {
+            if (name == owner) api = access and (Opcodes.ACC_PUBLIC or Opcodes.ACC_PROTECTED) != 0
         }
 
         override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor {
             if (visible) annotate(descriptor)
+            if (isInternalMarker(descriptor)) internal = true
             return annotationUse("", descriptor)
+        }
+
+        override fun visitEnd() {
+            if (api) declaration.forEach { expose(it, false) }
+        }
+
+        /** Whether a member with [memberAccess] is part of the API: a public or protected, not synthetic, member of an API class. */
+        fun isApi(memberAccess: Int) = api && memberAccess and (Opcodes.ACC_PUBLIC or Opcodes.ACC_PROTECTED) != 0 &&
+            memberAccess and Opcodes.ACC_SYNTHETIC == 0
+
+        fun expose(target: String, internalMember: Boolean) {
+            val key = topLevel(owner) to topLevel(target)
+            val level = if (internalMember || internal) Exposure.INTERNAL else Exposure.PUBLIC
+            exposures.merge(key, level) { a, b -> maxOf(a, b) }
         }
 
         private fun annotate(descriptor: String) {
@@ -269,8 +318,9 @@ object BytecodeReader {
         }
 
         override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor {
-            types(Type.getType(descriptor)).forEach { add(name, it, "", ReferenceKind.CALL) }
-            signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
+            val named = types(Type.getType(descriptor)) + signatureTypes(signature)
+            named.forEach { add(name, it, "", ReferenceKind.CALL) }
+            val exposed = isApi(access)
             val static = access and Opcodes.ACC_STATIC != 0 && access and Opcodes.ACC_FINAL != 0
             when {
                 static && value != null -> constants++
@@ -279,7 +329,16 @@ object BytecodeReader {
                 else -> onlyConstants = false
             }
             return object : FieldVisitor(Opcodes.ASM9) {
-                override fun visitAnnotation(descriptor: String, visible: Boolean) = annotationUse(name, descriptor)
+                var internalField = false
+
+                override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor {
+                    if (isInternalMarker(descriptor)) internalField = true
+                    return annotationUse(name, descriptor)
+                }
+
+                override fun visitEnd() {
+                    if (exposed) named.forEach { expose(it, internalField) }
+                }
             }
         }
 
@@ -287,9 +346,8 @@ object BytecodeReader {
             access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?,
         ): MethodVisitor {
             val method = Type.getMethodType(descriptor)
-            (method.argumentTypes.toList() + method.returnType).flatMap(::types).forEach { add(name, it, "", ReferenceKind.CALL) }
-            exceptions?.forEach { add(name, it, "", ReferenceKind.CALL) }
-            signatureTypes(signature).forEach { add(name, it, "", ReferenceKind.CALL) }
+            val named = (method.argumentTypes.toList() + method.returnType).flatMap(::types) + exceptions.orEmpty() + signatureTypes(signature)
+            named.forEach { add(name, it, "", ReferenceKind.CALL) }
             if (name != "<init>" && name != "<clinit>") onlyConstants = false
             if (name != "<init>" && name != "<clinit>" && access and Opcodes.ACC_SYNTHETIC == 0) declared += name
             if (name == "component1") hasComponent1 = true
@@ -297,13 +355,21 @@ object BytecodeReader {
             if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {
                 mains += topLevel(owner)
             }
-            return MethodCollector(name)
+            return MethodCollector(name, if (isApi(access)) named else emptyList())
         }
 
-        private inner class MethodCollector(private val method: String) : MethodVisitor(Opcodes.ASM9) {
+        /** [signature]: the types an API method's signature names, exposed at [visitEnd] once its annotations are known. */
+        private inner class MethodCollector(private val method: String, private val signature: List<String> = emptyList()) : MethodVisitor(Opcodes.ASM9) {
+            private var internalMethod = false
+
             override fun visitAnnotation(descriptor: String, visible: Boolean): AnnotationVisitor {
                 if (visible) annotate(descriptor)
+                if (isInternalMarker(descriptor)) internalMethod = true
                 return annotationUse(method, descriptor)
+            }
+
+            override fun visitEnd() {
+                signature.forEach { expose(it, internalMethod) }
             }
 
             override fun visitParameterAnnotation(parameter: Int, descriptor: String, visible: Boolean) =

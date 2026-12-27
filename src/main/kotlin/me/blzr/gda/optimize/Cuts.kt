@@ -1,7 +1,9 @@
 package me.blzr.gda.optimize
 
+import me.blzr.gda.structure.Exposure
+
 /**
- * M8 (D197): the cuts that free a planned consumer. A consumer drags a whole module whatever few of its classes it
+ * M8 (D197, D200): the cuts that free a planned consumer. A consumer drags a whole module whatever few of its classes it
  * needs; a package subtree of that module could leave as a module of its own, but only once nothing the consumer reaches
  * still refers into it. Per consumer and subtree, the class references to cut (or invert) for the consumer's reach to
  * miss the subtree, and the classes the cut frees. Only references into the subtree may be cut (the consumer keeps
@@ -11,6 +13,12 @@ package me.blzr.gda.optimize
  * into the old spreadsheet format kept it on every newer-format user).
  *
  * Each class pair is one reference to cut, whatever its count: what a person changes is the dependency, not each call.
+ *
+ * Each cut also gets its plan (D200): how far each reference shows in the API (a minor release can cut a reference in a
+ * method body or an `@Internal` signature, a public signature waits for a major one), what the consumer needs once the
+ * minor-release cuts alone are made, and the subtree's move as a module of its own: the module's other classes that
+ * refer into it and the consumer never reaches move along (else the old module keeps depending on it), and the classes
+ * the consumer's modules carry before and after.
  */
 object Cuts {
     data class Cut(
@@ -25,13 +33,34 @@ object Cuts {
         /** The classes the consumer no longer reaches once they are cut: the subtree's and what only it led to. */
         val freed: Int,
         val reachedBefore: Int,
-    )
+        /** How far each reference shows in the API; a reference absent is in method bodies only. */
+        val exposures: Map<Pair<String, String>, Exposure> = emptyMap(),
+        /** The classes the consumer still reaches once only the references a minor release can cut are cut. */
+        val reachedAfterMinor: Int = reachedBefore,
+        /** The module's classes the consumer never reaches that refer into the subtree, directly or through each other: they leave with it. */
+        val along: List<String> = emptyList(),
+        /** The classes the consumer's modules hold, before, and after the cut and the subtree's move. */
+        val carriedBefore: Int = 0,
+        val carriedAfter: Int = 0,
+        /** The modules the consumer reaches that still depend on the new module once it has left, so it stays carried. */
+        val stillCarriedThrough: List<String> = emptyList(),
+    ) {
+        /** The references a minor release can cut: not in a public signature. */
+        val compatible: List<Pair<String, String>> get() = references.filter { exposures[it] != Exposure.PUBLIC }
+
+        /** A short stable key for the fingerprint: who, where, and what is cut. */
+        val key: String get() = sha("$consumer|$module|$subtree|" + references.joinToString(";") { "${it.first}>${it.second}" }).take(12)
+    }
 
     /**
      * The best cuts per consumer: those freeing at least [minClasses] with at most [maxReferences] references, by the
-     * classes freed per reference cut, distinct cut sets only.
+     * classes freed per reference cut, distinct cut sets only. [exposure] says how far a class reference shows in the
+     * API (classes, not atoms), null for a body-only one.
      */
-    fun find(problem: Problem, minClasses: Int = 20, maxReferences: Int = 30, perConsumer: Int = 5): List<Cut> {
+    fun find(
+        problem: Problem, minClasses: Int = 20, maxReferences: Int = 30, perConsumer: Int = 5,
+        exposure: (String, String) -> Exposure? = { _, _ -> null },
+    ): List<Cut> {
         val apps = problem.applications ?: return emptyList()
         if (apps.consumers.isEmpty()) return emptyList()
         val parents = problem.groups.associate { it.id to it.parent }
@@ -68,8 +97,43 @@ object Cuts {
             val seen = HashSet<List<Pair<String, String>>>()
             result += candidates.sortedWith(compareByDescending<Cut> { it.freed.toDouble() / it.references.size }.thenByDescending { it.freed }.thenBy { it.subtree })
                 .filter { seen.add(it.references) }.take(perConsumer)
+                .map { plan(it, seeds, reached, next, byModule, packages.getValue(it.module), moduleOf, exposure) }
         }
         return result
+    }
+
+    /** The cut's plan (D200): its references' exposure, the minor release's reach, what moves along, the carried classes. */
+    private fun plan(
+        cut: Cut, seeds: Set<String>, reached: Set<String>, next: Map<String, Set<String>>, byModule: Map<String, List<String>>,
+        byPackage: Map<String, List<String>>, moduleOf: Map<String, String>, exposure: (String, String) -> Exposure?,
+    ): Cut {
+        val exposures = cut.references.mapNotNull { ref -> exposure(classOf(ref.first), classOf(ref.second))?.let { ref to it } }.toMap()
+        val minorCut = cut.references.filter { exposures[it] != Exposure.PUBLIC }.toSet()
+        val reachedAfterMinor = reach(seeds, without(next, minorCut)).size
+
+        // The module's classes the consumer never reaches that refer into the subtree, directly or through each other.
+        val subtree = byPackage.filterKeys { it == cut.subtree || it.startsWith("${cut.subtree}.") }.values.flatMapTo(HashSet()) { it }
+        val referrers = HashMap<String, MutableList<String>>()
+        for (from in byModule.getValue(cut.module)) if (from !in subtree && from !in reached) for (to in next[from].orEmpty()) referrers.getOrPut(to) { mutableListOf() } += from
+        val leaving = HashSet(subtree)
+        val queue = ArrayDeque(subtree)
+        while (queue.isNotEmpty()) for (from in referrers[queue.removeFirst()].orEmpty()) if (leaving.add(from)) queue += from
+        val along = (leaving - subtree).sorted()
+
+        // Carried: the classes of every module the consumer's modules reach, before, and once cut and moved.
+        val sizes = byModule.mapValues { it.value.size }
+        val newModule = "${cut.module}/${cut.subtree}"
+        val movedOf = { atom: String -> if (atom in leaving) newModule else moduleOf.getValue(atom) }
+        val movedSizes = sizes + (cut.module to sizes.getValue(cut.module) - leaving.size) + (newModule to leaving.size)
+        val cutNext = without(next, cut.references.toSet())
+        val before = carried(seeds, next, moduleOf::getValue)
+        val after = carried(seeds, cutNext, movedOf)
+        val intoNew = cutNext.filter { (from, to) -> movedOf(from) != newModule && to.any { movedOf(it) == newModule } }.keys.mapTo(HashSet(), movedOf)
+        val through = if (newModule !in after) emptyList() else after.filter { it in intoNew }.sorted()
+        return cut.copy(
+            exposures = exposures, reachedAfterMinor = reachedAfterMinor, along = along,
+            carriedBefore = before.sumOf { sizes[it] ?: 0 }, carriedAfter = after.sumOf { movedSizes[it] ?: 0 }, stillCarriedThrough = through,
+        )
     }
 
     fun section(cuts: List<Cut>): String = buildString {
@@ -79,21 +143,44 @@ object Cuts {
         appendLine("Per planned consumer, a package subtree of a module it drags and the fewest class references to cut or invert")
         appendLine("for its reach to miss the subtree (a minimum cut, M8, D197). With them cut, the subtree can leave as a module of")
         appendLine("its own and the consumer stops carrying it; neither step alone shows a gain, so the moves above can't propose it.")
-        appendLine("A reference in a method body has compatible cuts (a delegating static, a lookup by name); a type in a public")
-        appendLine("signature waits for a major release.")
+        appendLine("Each reference's kind is read from the bytecode (D200): in method bodies only, a minor release can cut it (a")
+        appendLine("delegating static, a default method, a lookup by name); in an `@Internal` signature, a minor release with a note;")
+        appendLine("in a public signature or a supertype, only a major release. *Needs*: the classes the consumer reaches; *carries*:")
+        appendLine("the classes of the modules it reaches, once the subtree, with the classes moving along, is a module of its own.")
         appendLine()
-        appendLine("| Consumer | Module | Subtree | Reached in it | References | Frees | Of |")
-        appendLine("| --- | --- | --- | --- | --- | --- | --- |")
-        for (c in cuts) appendLine("| ${c.consumer.substringAfter(':')} | `${c.module}` | `${c.subtree}` | ${c.reachedInSubtree} | ${c.references.size} | ${c.freed} | ${c.reachedBefore} |")
+        appendLine("| Consumer | Module | Subtree | Reached in it | References | Minor | Frees | Of | Needs after a minor release | Carries | After the move |")
+        appendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        for (c in cuts) appendLine("| ${c.consumer.substringAfter(':')} | `${c.module}` | `${c.subtree}` | ${c.reachedInSubtree} | ${c.references.size} | " +
+            "${c.compatible.size} | ${c.freed} | ${c.reachedBefore} | ${c.reachedAfterMinor} | ${c.carriedBefore} | ${c.carriedAfter} |")
         for (c in cuts) {
             appendLine()
-            appendLine("**${c.consumer.substringAfter(':')}, `${c.subtree}`**: cut ${c.references.size} to free ${c.freed}:")
-            c.references.take(12).forEach { (from, to) -> appendLine("- `$from` → `$to`") }
+            appendLine("**${c.consumer.substringAfter(':')}, `${c.subtree}`**: cut ${c.references.size} to free ${c.freed}" +
+                " (${c.compatible.size} in a minor release, needs ${c.reachedBefore} → ${c.reachedAfterMinor}):")
+            c.references.take(12).forEach { ref -> appendLine("- `${ref.first}` → `${ref.second}`${kind(c.exposures[ref])}") }
             if (c.references.size > 12) appendLine("- and ${c.references.size - 12} more")
+            val alongText = if (c.along.isEmpty()) "no other class of `${c.module}` moves with it" else
+                "${c.along.size} other classes of `${c.module}` the consumer never reaches move with it (they refer into it): " +
+                    c.along.take(6).joinToString(", ") { "`$it`" } + if (c.along.size > 6) ", …" else ""
+            appendLine()
+            appendLine("As a module of its own: $alongText; the consumer carries ${c.carriedBefore} → ${c.carriedAfter} classes" +
+                if (c.stillCarriedThrough.isEmpty()) "." else ", the new module still reached through ${c.stillCarriedThrough.joinToString(", ") { "`$it`" }}.")
         }
     }
 
-    private fun packageOf(atom: String) = atom.substringBefore('@').substringBefore('#').substringBeforeLast('.', "")
+    /** The fingerprint lines of the cuts (RS2): `cut <key> <references> <minor> <frees> <carried after>`. */
+    fun fingerprint(cuts: List<Cut>): List<String> = cuts.map { c ->
+        "cut ${c.key} ${c.references.size} ${c.compatible.size} ${c.freed} ${c.carriedAfter} # ${c.consumer.substringAfter(':')}: ${c.subtree}"
+    }
+
+    private fun kind(exposure: Exposure?) = when (exposure) {
+        null -> " (body)"
+        Exposure.INTERNAL -> " (`@Internal` signature)"
+        Exposure.PUBLIC -> " (public signature: a major release)"
+    }
+
+    private fun classOf(atom: String) = atom.substringBefore('@').substringBefore('#')
+
+    private fun packageOf(atom: String) = classOf(atom).substringBeforeLast('.', "")
 
     /** The package prefixes of [classes] at least two segments deep, the shallow shared ones (`org`, `com.example`) aside. */
     private fun prefixes(classes: List<String>): Set<String> {
@@ -115,6 +202,22 @@ object Cuts {
         return seen
     }
 
+    private fun without(next: Map<String, Set<String>>, cut: Set<Pair<String, String>>): Map<String, Set<String>> {
+        if (cut.isEmpty()) return next
+        val byFrom = cut.groupBy({ it.first }, { it.second })
+        return next.mapValues { (from, to) -> byFrom[from]?.let { removed -> to - removed.toSet() } ?: to }
+    }
+
+    /** The modules the seeds' modules reach through the class references, with [moduleOf] placing each class. */
+    private fun carried(seeds: Set<String>, next: Map<String, Set<String>>, moduleOf: (String) -> String): Set<String> {
+        val arcs = HashMap<String, MutableSet<String>>()
+        for ((from, targets) in next) {
+            val m = moduleOf(from)
+            for (to in targets) moduleOf(to).let { if (it != m) arcs.getOrPut(m) { HashSet() } += it }
+        }
+        return reach(seeds.mapTo(HashSet(), moduleOf), arcs)
+    }
+
     /**
      * The references into [subtree] from the classes [seeds] reach without passing through it, the minimum cut, and how
      * many classes those are: what the consumer still reaches once they are cut.
@@ -129,4 +232,7 @@ object Cuts {
         }
         return cut to outside.size
     }
+
+    private fun sha(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }

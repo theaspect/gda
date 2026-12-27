@@ -13,12 +13,12 @@ import java.io.File
  * (a project it depends on through `compileClasspath`, transitively), `Q path processor` (a declared annotation
  * processor), `J path library` (on its compileClasspath), `W path` (the project deploys), `U path class count`
  * (its tests use a class), `S path class shape` (interface, enum, data, abstract), `O path class source` (its
- * source file), `Z path` (the project has tests), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
+ * source file), `XP path fromClass toClass exposure` (a reference in the API, M8 b), `Z path` (the project has tests), and for the external libraries (D046): `L library size`, `X class library` (only classes the projects
  * refer to), `G library dependency`. A file of another version is stale: [isCurrent] says so.
  */
 object StructureCache {
     /** Raised whenever the records change, so an older cache is read again instead of misread. */
-    const val VERSION = 33
+    const val VERSION = 34
 
     val directory = File(System.getProperty("user.home"), ".gda/cache")
 
@@ -105,6 +105,7 @@ object StructureCache {
                 for (enum in read.enums) out.appendLine("E\t$path\t$enum")
                 for ((enum, constants) in read.enumConstants) out.appendLine("EK\t$path\t$enum\t${constants.joinToString(",")}")
                 for (c in read.classShapes) out.appendLine("CS\t$path\t${c.cls}\t${c.supertypes.joinToString(";")}\t${c.fields}\t${c.methods}\t${c.instructions}\t${c.statics}\t${c.noArgs}")
+                for ((pair, level) in read.exposures) out.appendLine("XP\t$path\t${pair.first}\t${pair.second}\t$level")
                 for ((root, subs) in read.sealed) out.appendLine("SL\t$path\t$root\t${subs.joinToString(",")}")
                 for (c in read.fields) out.appendLine("FD\t$path\t${c.cls}\t${c.supertypes.joinToString(";")}\t${c.fields.joinToString(";") { "${it.first}:${it.second}" }}")
                 for (z in read.sizes) out.appendLine("B\t$path\t${z.cls}\t${z.methods}\t${z.instructions}\t${z.extends}")
@@ -148,6 +149,7 @@ object StructureCache {
         val enumConstants = mutableMapOf<String, MutableMap<String, List<String>>>()
         val sealed = mutableMapOf<String, MutableMap<String, List<String>>>()
         val classShapes = mutableMapOf<String, MutableList<VariantShapes.ClassShape>>()
+        val exposures = mutableMapOf<String, MutableMap<Pair<String, String>, Exposure>>()
         val switches = mutableMapOf<String, MutableList<RepeatedSwitches.Site>>()
         val middleMen = mutableMapOf<String, MutableList<MiddleMen.Shape>>()
         val sizes = mutableMapOf<String, MutableList<InlineClasses.Size>>()
@@ -186,6 +188,7 @@ object StructureCache {
                     "F" -> flows.getOrPut(f[1]) { mutableListOf() } += ValueFlow.Flow(f[2], f[3], f[4], f[5], f[6].toInt(), f[7], ValueFlow.Origin.decode(f[8]))
                     "E" -> enums.getOrPut(f[1]) { mutableSetOf() } += f[2]
                     "CS" -> classShapes.getOrPut(f[1]) { mutableListOf() } += VariantShapes.ClassShape(f[2], f[3].split(';').filter { it.isNotEmpty() }, f[4].toInt(), f[5].toInt(), f[6].toInt(), f[7].toInt(), f[8].toBoolean())
+                    "XP" -> exposures.getOrPut(f[1]) { mutableMapOf() }[f[2] to f[3]] = Exposure.valueOf(f[4])
                     "SL" -> sealed.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f.getOrElse(3) { "" }.split(',').filter { it.isNotEmpty() }
                     "EK" -> enumConstants.getOrPut(f[1]) { mutableMapOf() }[f[2]] = f.getOrElse(3) { "" }.split(',').filter { it.isNotEmpty() }
                     "Y" -> switches.getOrPut(f[1]) { mutableListOf() } +=
@@ -229,7 +232,7 @@ object StructureCache {
                 holders[path].orEmpty(), shapes[path].orEmpty(), sources[path].orEmpty(), members[path].orEmpty(),
                 flows[path].orEmpty(), parameters[path].orEmpty(), enums[path].orEmpty(), switches[path].orEmpty(),
                 middleMen[path].orEmpty(), sizes[path].orEmpty(), fields[path].orEmpty(), idioms[path].orEmpty(), catalogue[path].orEmpty(),
-                enumConstants[path].orEmpty(), sealed[path].orEmpty(), classShapes[path].orEmpty(),
+                enumConstants[path].orEmpty(), sealed[path].orEmpty(), classShapes[path].orEmpty(), exposures[path].orEmpty(),
             )
         }
         val withProcessors = projects.map { project ->

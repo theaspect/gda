@@ -48,9 +48,21 @@ object Reproduction {
     /** The fingerprint lines of a file: a fingerprint file itself, or a report holding one. */
     fun read(file: File): List<String> = file.readLines().map { it.trim() }.filter { FINGERPRINT_LINE.matches(it) }
 
-    /** What differs between [expected] and [actual], line by line, descriptions aside; empty when they match. */
-    fun compare(expected: List<String>, actual: List<String>): List<String> {
+    /**
+     * The planned consumers' needs and the cuts that free them (D200), after the moves: `need <consumer> <classes>`, then
+     * [Cuts.fingerprint]'s `cut` lines, so one run reproduces the cuts' numbers too.
+     */
+    fun consumers(needs: Map<String, Int>, cuts: List<me.blzr.gda.optimize.Cuts.Cut>): List<String> =
+        needs.toSortedMap().map { (consumer, n) -> "need $consumer $n" } + me.blzr.gda.optimize.Cuts.fingerprint(cuts)
+
+    /**
+     * What differs between [expected] and [actual], line by line, descriptions aside; empty when they match. Only the
+     * kinds of line [expected] holds are compared: a fingerprint from before the `need` and `cut` lines still reproduces.
+     */
+    fun compare(expected: List<String>, actualLines: List<String>): List<String> {
         fun bare(line: String) = line.substringBefore('#').trim()
+        val kinds = expected.map { it.substringBefore(' ') }.toSet()
+        val actual = actualLines.filter { it.substringBefore(' ') in kinds }
         val differences = mutableListOf<String>()
         for (i in 0 until maxOf(expected.size, actual.size)) {
             val want = expected.getOrNull(i)
@@ -100,7 +112,7 @@ object Reproduction {
         appendLine()
     }
 
-    private val FINGERPRINT_LINE = Regex("""^(start|end) -?\d+\.\d$|^move \w{12} -?\d+\.\d( #.*)?$""")
+    private val FINGERPRINT_LINE = Regex("""^(start|end) -?\d+\.\d$|^move \w{12} -?\d+\.\d( #.*)?$|^need \S+ \d+$|^cut \w{12}( \d+){4}( #.*)?$""")
 
     private fun number(value: Double) = "%.1f".format(Locale.ROOT, value)
 }

@@ -7,6 +7,24 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D200 — Cuts planned: each reference's kind from the bytecode, the subtree's move, and the cuts in the fingerprint (2026-12-27)
+
+M8's part (b) and the rest of Q165. The bytecode reader records, per pair of top-level classes, how far a reference
+shows in the API (`Exposure`): in a public type's supertypes or a public or protected member's signature, `PUBLIC`;
+the same marked `@Internal`, `@InternalApi` or `@VisibleForTesting` (on the member or its class), `INTERNAL`; else
+nothing, a method body or a private member. Each cut lists its references with their kind, how many a minor release
+can cut, and what the consumer needs once those alone are cut. Its plan moves the subtree into a module of its own,
+with every class of the old module the consumer never reaches that refers into it (directly or through such classes),
+and counts the classes the consumer's modules carry before and after. The fingerprint gains `need <consumer> <classes>`
+and `cut <key> <references> <minor> <frees> <carried after>` lines; a fingerprint without them is compared on its own
+kinds of line. The read cache's version goes to 34.
+*Why:* on Apache POI the cut section found the references, but whether a 6.x release could cut each, what the
+subtree's module would take along, and the jars' sizes after were worked out by hand and measured in a second run
+(R186): one run now reproduces what the write-up states. Rejected: weighing each kind as a capacity in a min-cut over
+classes (the plan's Dinic idea): the entering references are already the minimum cut once only references into the
+subtree may be cut (D197), so a capacity changes no cut, only its price, which the kinds now show; and pricing a class
+moving along against a reference cut, which needs a cost per kind nobody has measured.
+
 ## D199 — A class used brings its supertypes onto its user's compile classpath (2026-12-27)
 
 `StructureAdapter.compileSupertypes`: per user, an edge of weight 1 and no pull to each ancestor (transitively, within

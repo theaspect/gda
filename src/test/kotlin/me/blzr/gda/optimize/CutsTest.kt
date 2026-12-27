@@ -1,5 +1,6 @@
 package me.blzr.gda.optimize
 
+import me.blzr.gda.structure.Exposure
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -55,9 +56,50 @@ class CutsTest {
     }
 
     @Test
-    fun `the section lists each cut's references`() {
+    fun `the section lists each cut's references with their kind`() {
         val text = Cuts.section(Cuts.find(problem, minClasses = 5))
-        assertTrue("| fresh | `lib` | `com.example.old` | 8 | 2 | 9 | 12 |" in text, text)
-        assertTrue("- `com.example.shared.Hub` → `com.example.old.Old1`" in text, text)
+        assertTrue("| fresh | `lib` | `com.example.old` | 8 | 2 | 2 | 9 | 12 | 3 | 12 | 4 |" in text, text)
+        assertTrue("- `com.example.shared.Hub` → `com.example.old.Old1` (body)" in text, text)
+    }
+
+    @Test
+    fun `a reference in a public signature waits for a major release, so a minor one frees nothing here`() {
+        val public = (Hub to old[0])
+        val cut = Cuts.find(problem, minClasses = 5) { from, to -> if (from to to == public) Exposure.PUBLIC else null }.single()
+
+        assertEquals(mapOf(public to Exposure.PUBLIC), cut.exposures)
+        assertEquals(listOf(Bytes to old[1]), cut.compatible)
+        // The public reference alone still holds the old format: the consumer needs as much as before.
+        assertEquals(12, cut.reachedAfterMinor)
+        assertTrue("- `$Hub` → `${old[0]}` (public signature: a major release)" in Cuts.section(listOf(cut)))
+    }
+
+    @Test
+    fun `the module's classes the consumer never reaches that refer into the subtree move along, and the carried classes drop`() {
+        val legacy = "com.example.shared.Legacy"
+        val withLegacy = problem.copy(
+            atoms = problem.atoms + (legacy to problem.atoms.getValue(Hub)),
+            edges = problem.edges + ref(legacy, old[2]) + ref("com.example.other.Tool", legacy),
+        )
+        val cut = Cuts.find(withLegacy, minClasses = 5).single()
+
+        // Left behind, the old module would keep depending on the subtree, and the consumer would carry it all the same.
+        assertEquals(listOf(legacy), cut.along)
+        assertEquals(13, cut.carriedBefore)
+        // The shared code, the new format and the helper stay; the old format and the class moving along leave.
+        assertEquals(4, cut.carriedAfter)
+        assertTrue(cut.stillCarriedThrough.isEmpty())
+    }
+
+    @Test
+    fun `the fingerprint names each cut by a stable key and its numbers`() {
+        val lines = Cuts.fingerprint(Cuts.find(problem, minClasses = 5))
+        assertEquals(1, lines.size)
+        assertTrue(lines.single().matches(Regex("""cut \w{12} 2 2 9 4 # fresh: com\.example\.old""")), lines.single())
+    }
+
+    private companion object {
+        const val Hub = "com.example.shared.Hub"
+        const val Bytes = "com.example.shared.Bytes"
     }
 }
