@@ -8,6 +8,8 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-27) Does the gist give concrete gains for each step? | (asked with Q167) | Yes, in classes per user: each patch alone and all four in poi-reach.md; the write-up's sections 2 and 3 gained their effect lines (renderer carries 8 132 → 7 679; needs 1 226 → 383). No cost units, jar bytes or build times are published |
+| Q167 | (2026-12-27) Push gda's six commits, so the gist's pinned commit bd1d74e exists, and publish the rewritten gist (removing expected-R165.fingerprint)? | "167 делай" | Pushed af799d1..eeb0908; the gist updated: the trunk and stack fingerprints and the stack report added, the stale fingerprint removed |
 | Q166 | (2026-12-27) Add the ASF's `Generated-by:` trailer to the four POI branches' commits, rewriting them and force-pushing to the fork? | "166 do with force push" | The five commits rewritten (trees, authors and dates kept), force-pushed with a lease; the gist's hashes and its review line updated |
 | Q165 | (2026-12-27) Automate what was by hand: (1) one published run reproducing the cuts too, in the fingerprint; (2) each cut reference's kind (body, `@Internal`, public signature) read from the bytecode; (3) a cut-and-move generator | "165 делай" | D200: the reference kinds from the bytecode, the cut's plan (what moves along, the carried classes), the cuts and needs in the fingerprint; on POI one run (R187) gives all five findings, the kinds matching the patches' hand judgment |
 | — | (2026-12-27) A review of the POI write-up ("the phrase contradicts what is proposed") | "do a document review" | An independent review; every count from one gda on trunk and the patched trees (R186), the stack tested, the document rewritten |
