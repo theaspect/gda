@@ -23,6 +23,38 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R187–R190: Apache POI's cuts planned in one run (D200; 2026-12-27)
+
+**Setup.** Q165: what the POI write-up had by hand. gda at bd1d74e (D200: each cut reference's kind from the
+bytecode, the minor release's reach, the subtree's move with what moves along, the cuts in the fingerprint), the POI
+configuration pinned to trunk 3ce8e3c73f: a full search on trunk (R187), `--max-moves 0` on the four patches
+cherry-picked (R188); both again from the published configuration with `--expect` (R189, R190). `--apply 1` on a
+fresh trunk worktree, compiled with JDK 17, then removed.
+
+**Facts.**
+- Trunk: one move, the metafile module (69 classes, -1 191.2); no other.
+- Needs, both runs, equal R186's on every consumer (trunk .xlsx 3 589, the stack 2 998; the renderer 1 226 → 383).
+- Each finding as a cut, kinds as the patches had judged them by hand:
+  - finding 1: .xlsx, four references from the part base into XWPF, all bodies; needs 3 589 → 3 388 (the patch
+    measured 3 388);
+  - finding 3: the renderer, six references, five bodies and one exception thrown to callers (the patch cut the five,
+    Q164 left the exception); needs 1 226 → 382 (the patch: 383, its two new types);
+  - finding 5: .xlsx and .docx, three references: a body, an `@Internal` signature, a public signature (the patch
+    deprecated that overload);
+  - finding 4, on the stack: five references, two bodies, two deprecated constructors and the thrown exception; HSSF
+    out with one more class (`MainExtractorFactory`), .xlsx carrying 7 615 → 7 270.
+- The first R188 read the exception as a body reference: it is thrown by a private constructor the public ones
+  call. Exceptions are now followed through calls within the class.
+- On trunk, HSSF out for the renderer would take 397 more classes of `poi` along (ddf, formulas) and still be carried
+  through `poi-ooxml` and the scratchpad: the renderer's jars shrink only through the metafile module, as measured.
+- `--apply 1` on trunk: 85 files moved, the new module and the scratchpad compile.
+- Both fingerprints reproduced from the published configuration.
+
+**Conclusions.** The write-up's numbers and its 6.x/7.0 split now come from one run and its fingerprint; the hand
+judgment matched the bytecode's kinds on all five findings, once an exception thrown through a private helper counted
+as thrown. Unchecked: the internal markers by simple name (`Internal`, `InternalApi`, `VisibleForTesting`), and
+reflection, which no kind shows.
+
 ## R186: Apache POI's four patches measured together, one gda on one base (2026-12-27)
 
 **Setup.** A document review of the POI write-up found its class counts taken from four runs and two consumer models.
