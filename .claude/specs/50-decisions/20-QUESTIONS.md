@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| — | (2026-12-27) Publish concrete numbers, in bytes; gda's own metrics tell a reviewer nothing | "да конкретные цифры публикуй", "добавь байты", "метрики самого gda ничего не скажут ревьюеру" | D201: the cut section in class files' bytes; the POI write-up gets the built jars' sizes per user and step, and the needed classes' bytes (R191) |
 | — | (2026-12-27) Does the gist give concrete gains for each step? | (asked with Q167) | Yes, in classes per user: each patch alone and all four in poi-reach.md; the write-up's sections 2 and 3 gained their effect lines (renderer carries 8 132 → 7 679; needs 1 226 → 383). No cost units, jar bytes or build times are published |
 | Q167 | (2026-12-27) Push gda's six commits, so the gist's pinned commit bd1d74e exists, and publish the rewritten gist (removing expected-R165.fingerprint)? | "167 делай" | Pushed af799d1..eeb0908; the gist updated: the trunk and stack fingerprints and the stack report added, the stale fingerprint removed |
 | Q166 | (2026-12-27) Add the ASF's `Generated-by:` trailer to the four POI branches' commits, rewriting them and force-pushing to the fork? | "166 do with force push" | The five commits rewritten (trees, authors and dates kept), force-pushed with a lease; the gist's hashes and its review line updated |

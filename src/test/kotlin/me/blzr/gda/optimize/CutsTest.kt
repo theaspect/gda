@@ -65,7 +65,7 @@ class CutsTest {
     @Test
     fun `a reference in a public signature waits for a major release, so a minor one frees nothing here`() {
         val public = (Hub to old[0])
-        val cut = Cuts.find(problem, minClasses = 5) { from, to -> if (from to to == public) Exposure.PUBLIC else null }.single()
+        val cut = Cuts.find(problem, minClasses = 5, exposure = { from, to -> if (from to to == public) Exposure.PUBLIC else null }).single()
 
         assertEquals(mapOf(public to Exposure.PUBLIC), cut.exposures)
         assertEquals(listOf(Bytes to old[1]), cut.compatible)
@@ -91,6 +91,23 @@ class CutsTest {
         // The shared code, the new format and the helper stay; the old format and the class moving along leave.
         assertEquals(4, cut.carriedAfter)
         assertTrue(cut.stillCarriedThrough.isEmpty())
+    }
+
+    @Test
+    fun `the class files' bytes of what a cut frees, of the needs and of the carried classes (D201)`() {
+        val cut = Cuts.find(problem, minClasses = 5, bytes = { if (it.startsWith("com.example.old.")) 1_000L else 100L }).single()
+
+        // Twelve reached: the eight old ones and four others, the helper among them.
+        assertEquals(8_400, cut.reachedBeforeBytes)
+        assertEquals(8_100, cut.freedBytes)
+        assertEquals(cut.reachedBeforeBytes - cut.freedBytes, cut.reachedAfterMinorBytes)
+        assertEquals(8_400, cut.carriedBeforeBytes)
+        assertEquals(400, cut.carriedAfterBytes)
+
+        val text = Cuts.section(listOf(cut), mapOf("consumer:fresh" to (12 to 8_400L)))
+        assertTrue("| fresh | 12 | 8 kB |" in text, text)
+        assertTrue("cut 2 to free 9, 8 kB of class files" in text, text)
+        assertEquals("1 235 kB", Cuts.kb(1_234_567))
     }
 
     @Test

@@ -7,6 +7,18 @@ its date; a reversed one keeps its text and names the decision that replaced it 
 D007–D009 were historical notes (a Kotlin upgrade forced by Clikt's metadata, two requirement validations) and are
 covered by D019 and the requirements' status.
 
+## D201 — The cut section in bytes: the class files' size of what each consumer needs, frees and carries (2026-12-27)
+
+The bytecode reader records each top-level class's class files' bytes, nested classes folded in (`classBytes`, cache
+record `CB`, version 37). The cut section opens with a table of each consumer's needed classes and their bytes, and each
+cut says the bytes it frees, the needs' bytes before and after a minor release, and the carried bytes before and after
+the move. An atom of a split class gets an even share of its class's bytes.
+
+*Why:* a library's reviewer weighs a change by what users ship and load, not by gda's class counts or cost units
+(the owner, on the POI write-up). The bytes stay out of the fingerprint: they change with the compiler, the counts don't.
+Rejected: jar sizes from gda's read, which sees class directories, not the jars the build packs (compression,
+resources); the write-up measures the built jars instead.
+
 ## D200 — Cuts planned: each reference's kind from the bytecode, the subtree's move, and the cuts in the fingerprint (2026-12-27)
 
 M8's part (b) and the rest of Q165. The bytecode reader records, per pair of top-level classes, how far a reference

@@ -95,6 +95,8 @@ data class Bytecode(
     val classShapes: List<VariantShapes.ClassShape> = emptyList(),
     /** Per (fromClass, toClass), top-level, how far the reference shows in the API (M8 b); a pair absent is body-only. */
     val exposures: Map<Pair<String, String>, Exposure> = emptyMap(),
+    /** Each top-level class's class files' bytes, nested classes folded in: what a user ships or loads of it (D201). */
+    val classBytes: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -129,6 +131,7 @@ object BytecodeReader {
         val sealed = mutableMapOf<String, List<String>>()
         val classShapes = mutableListOf<VariantShapes.ClassShape>()
         val exposures = HashMap<Pair<String, String>, Exposure>()
+        val classBytes = HashMap<String, Long>()
         for (file in dirs.filter { it.isDirectory }.flatMap { it.walkTopDown().filter { f -> f.extension == "class" } }) {
             val bytes = file.readBytes()
             val reader = ClassReader(bytes)
@@ -145,6 +148,7 @@ object BytecodeReader {
             if (collector.constants > 0) withConstants += top
             if (!collector.onlyConstants) notConstants += top
             classes += topLevel(reader.className)
+            classBytes.merge(top, bytes.size.toLong(), Long::plus)
             val node = ClassNode().also { reader.accept(it, 0) }
             ValueFlow.read(node).let { flows += it.flows; parameters += it.parameters }
             switchReads += RepeatedSwitches.read(node)
@@ -160,7 +164,7 @@ object BytecodeReader {
             classes, aggregate(references), annotations, mains, withConstants - notConstants, shapes, sources, members, flows, parameters,
             switchReads.flatMapTo(HashSet()) { it.enums }, RepeatedSwitches.resolve(switchReads), middleMen, sizes, fields, mergeIdioms(idioms), mergeCatalogue(catalogue),
             switchReads.filter { it.enums.isNotEmpty() }.associate { it.enums.single() to it.constants }, sealed, classShapes,
-            exposures.filterKeys { (from, to) -> from != to },
+            exposures.filterKeys { (from, to) -> from != to }, classBytes,
         )
     }
 

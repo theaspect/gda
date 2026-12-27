@@ -378,8 +378,14 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
         // read from the bytecode and the subtree's move planned (D200); their numbers join the fingerprint.
         val exposures = HashMap<Pair<String, String>, me.blzr.gda.structure.Exposure>()
         for (read in bytecode.values) for ((pair, level) in read.exposures) exposures.merge(pair, level) { a, b -> maxOf(a, b) }
-        val cuts = me.blzr.gda.optimize.Cuts.find(problem) { from, to -> exposures[from to to] }
-        val needs = problem.applications?.consumers.orEmpty().associate { it.substringAfter(':') to MoveReport.needed(problem, it).size }
+        // An atom's class files' bytes (D201): its class's, shared evenly among the atoms a class splits into.
+        val classBytes = bytecode.values.flatMap { it.classBytes.entries }.associate { it.key to it.value }
+        val atomsOfClass = problem.atoms.keys.groupingBy { it.substringBefore('@').substringBefore('#') }.eachCount()
+        val atomBytes = { atom: String -> atom.substringBefore('@').substringBefore('#').let { c -> (classBytes[c] ?: 0L) / (atomsOfClass[c] ?: 1) } }
+        val cuts = me.blzr.gda.optimize.Cuts.find(problem, exposure = { from, to -> exposures[from to to] }, bytes = atomBytes)
+        val needed = problem.applications?.consumers.orEmpty().associateWith { MoveReport.needed(problem, it) }
+        val needs = needed.entries.associate { (consumer, classes) -> consumer.substringAfter(':') to classes.size }
+        val needBytes = needed.mapValues { (_, classes) -> classes.size to classes.sumOf(atomBytes) }
         val fingerprint = me.blzr.gda.report.Reproduction.fingerprint(result) + me.blzr.gda.report.Reproduction.consumers(needs, cuts)
         val expected = expect?.let { it.path to me.blzr.gda.report.Reproduction.read(it) }
         // A run that doesn't reproduce its fingerprint exits with 1 once the report is written: CI and scripts read the code.
@@ -406,7 +412,7 @@ class OptimizeCommand : CoreCliktCommand(name = "optimize") {
             val moduleOf = { cls: String -> start.ancestorOf(cls, moduleLevel) }
             val dead = DeadCode.find(problem, bytecode, run.entry, pinned, read.testUses.values.flatMapTo(HashSet()) { it.keys },
                 providers = services.map { it.provider }.toSet())
-            val cutSection = me.blzr.gda.optimize.Cuts.section(cuts)
+            val cutSection = me.blzr.gda.optimize.Cuts.section(cuts, needBytes)
             val serviceSection = me.blzr.gda.structure.Services.section(services,
                 me.blzr.gda.structure.Services.loaders(bytecode, services.map { it.service }.toSet()), structure.serviceProviders)
             val deadSection = DeadCode.section(dead, moduleOf, run.freeze.toSet(), problem)

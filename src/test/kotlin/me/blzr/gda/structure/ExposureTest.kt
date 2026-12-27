@@ -102,6 +102,10 @@ class ExposureTest {
         val project = me.blzr.gda.model.ProjectInfo(":lib", emptyList(), emptyMap(), listOf(dir))
         val file = File(dir, "cache.tsv")
         StructureCache.save(file, StructureCache.Read(listOf(project), mapOf(":lib" to read), emptyMap()))
-        assertEquals(read.exposures, StructureCache.load(file).bytecode.getValue(":lib").exposures)
+        val loaded = StructureCache.load(file).bytecode.getValue(":lib")
+        assertEquals(read.exposures, loaded.exposures)
+        // D201: each class's class files' size, kept too.
+        assertEquals(File(dir, "com/example/Api.class").length(), read.classBytes["com.example.Api"])
+        assertEquals(read.classBytes, loaded.classBytes)
     }
 }
