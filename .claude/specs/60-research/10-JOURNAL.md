@@ -23,6 +23,27 @@ are anonymized summaries. **Facts** are what the run printed; **conclusions** ar
 | A8 | γ 2 at packages, 0.5 at modules; λ 0.1; node weight 1 (D043) | best in E007 and its follow-up | synthetic only; untested on a real project and on deeper hierarchies |
 | A9 | Module boundaries should follow the current teams (D064's premise: the team term counts commits by teams other than a module's main one, teams named as they are today, over a recent window) | D064, the user's first reading of Conway's law | **revised by the owner (2026-12-19):** a structure reflects every team that has worked on it, not only today's; a boundary can be a former team's, and still hold after that team is gone. Open: plan CW1–CW4 |
 
+## R191–R192: Apache POI's gains in bytes (D201; 2026-12-27)
+
+**Setup.** The owner: the write-up's numbers should be ones a reviewer weighs, bytes, not gda's counts or cost units.
+gda at a422e73 (class files' bytes in the cut section), the POI configuration, `--max-moves 0`, on trunk 3ce8e3c73f,
+each patch alone and all four (R191); the full trunk run again with `--expect` (R192). The built jars of `poi`,
+`poi-ooxml`, `poi-scratchpad` and `poi-metafile` on the same six trees (JDK 17), and the stack's `poi` jar entries.
+
+**Facts.**
+- The class counts equal R186's on every user and tree; both published fingerprints reproduced (the bytes are not in
+  them).
+- Class files needed, trunk → all four: the renderer 7.5 → 2.8 MB (patch 3), .xlsx 13.4 → 11.2 MB (patch 1 alone
+  12.6), .pptx 12.8 → 12.0 MB; the others within 13 kB.
+- Built jars per user: only the renderer's change, 7.55 → 6.22 MB (patch 2: the 0.63 MB metafile jar for the 1.97 MB
+  scratchpad); the others' within 10 kB, `poi` 8 kB larger with patch 3. A rebuild moves a jar by about 1 kB.
+- 7.0 (finding 4): HSSF and the one class moving along are 907 kB of the stack's 3.30 MB `poi` jar, 2.2 MB uncompressed,
+  equal to the cut section's carried bytes (25 978 → 23 774 kB): an .xlsx user's POI jars 5.59 → 4.68 MB.
+
+**Conclusions.** Each patch's gain now reads in bytes a reviewer can check against a build. The class files' bytes count
+the reached schema classes too, so the OOXML users' needs exceed their POI jars; the write-up says so. Unchecked: how
+close a shrinker's output comes to the reach (reach is an upper bound, reflection aside).
+
 ## R187–R190: Apache POI's cuts planned in one run (D200; 2026-12-27)
 
 **Setup.** Q165: what the POI write-up had by hand. gda at bd1d74e (D200: each cut reference's kind from the
