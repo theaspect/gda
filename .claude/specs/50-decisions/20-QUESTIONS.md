@@ -8,6 +8,7 @@ come last, unnumbered.
 
 | # | Question | Answer | Led to |
 | --- | --- | --- | --- |
+| Q168 | (2026-12-27) Push gda's three commits (c12c5ec, a422e73, f233e74) and publish the gist, its reproduction pinned to a422e73? | "168 делай" | Pushed; the gist published with the gains in bytes per step (the write-up, poi-reach.md, both reports) |
 | — | (2026-12-27) Publish concrete numbers, in bytes; gda's own metrics tell a reviewer nothing | "да конкретные цифры публикуй", "добавь байты", "метрики самого gda ничего не скажут ревьюеру" | D201: the cut section in class files' bytes; the POI write-up gets the built jars' sizes per user and step, and the needed classes' bytes (R191) |
 | — | (2026-12-27) Does the gist give concrete gains for each step? | (asked with Q167) | Yes, in classes per user: each patch alone and all four in poi-reach.md; the write-up's sections 2 and 3 gained their effect lines (renderer carries 8 132 → 7 679; needs 1 226 → 383). No cost units, jar bytes or build times are published |
 | Q167 | (2026-12-27) Push gda's six commits, so the gist's pinned commit bd1d74e exists, and publish the rewritten gist (removing expected-R165.fingerprint)? | "167 делай" | Pushed af799d1..eeb0908; the gist updated: the trunk and stack fingerprints and the stack report added, the stale fingerprint removed |
