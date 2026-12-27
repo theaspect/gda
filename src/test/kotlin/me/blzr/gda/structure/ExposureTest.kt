@@ -74,11 +74,20 @@ class ExposureTest {
         write(dir, "com/example/Reader", Opcodes.ACC_PUBLIC) {
             throwing(Opcodes.ACC_PUBLIC, "open", "com/example/OldFormatException", cause = "com/example/Detail")
             throwing(Opcodes.ACC_PRIVATE, "check", "com/example/QuietException")
+            // A public method delegating to a private one that throws: the exception reaches its callers.
+            throwing(Opcodes.ACC_PRIVATE, "help", "com/example/LegacyException")
+            method(Opcodes.ACC_PUBLIC, "load", "()V", calls = "com/example/Reader")
         }
 
         val exposures = BytecodeReader.read(listOf(dir)).exposures.filterKeys { !it.second.startsWith("java.") }
 
-        assertEquals(mapOf(("com.example.Reader" to "com.example.OldFormatException") to Exposure.THROWN), exposures)
+        assertEquals(
+            mapOf(
+                ("com.example.Reader" to "com.example.OldFormatException") to Exposure.THROWN,
+                ("com.example.Reader" to "com.example.LegacyException") to Exposure.THROWN,
+            ),
+            exposures,
+        )
     }
 
     @Test

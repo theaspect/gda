@@ -12,14 +12,14 @@ covered by D019 and the requirements' status.
 M8's part (b) and the rest of Q165. The bytecode reader records, per pair of top-level classes, how far a reference
 shows in the API (`Exposure`): in a public type's supertypes or a public or protected member's signature, `PUBLIC`;
 the same marked `@Internal`, `@InternalApi` or `@VisibleForTesting` (on the member or its class), `INTERNAL`; an object
-an API member constructs and throws at once, `THROWN` (callers catch it by name: a major release, as `PUBLIC`); else
+an API member, or a method of its class it calls, constructs and throws at once, `THROWN` (callers catch it by name: a major release, as `PUBLIC`); else
 nothing, a method body or a private member. Each cut lists its references with their kind, how many a minor release
 can cut, and what the consumer needs once those alone are cut. Its plan moves the subtree into a module of its own,
 with every class of the old module the consumer no longer reaches once cut (never, or only through the subtree) that
 refers into it, directly or through such classes,
 and counts the classes the consumer's modules carry before and after. The fingerprint gains `need <consumer> <classes>`
 and `cut <key> <references> <minor> <frees> <carried after>` lines; a fingerprint without them is compared on its own
-kinds of line. The read cache's version goes to 35.
+kinds of line. The read cache's version goes to 36.
 *Why:* on Apache POI the cut section found the references, but whether a 6.x release could cut each, what the
 subtree's module would take along, and the jars' sizes after were worked out by hand and measured in a second run
 (R186): one run now reproduces what the write-up states. Rejected: weighing each kind as a capacity in a min-cut over

@@ -26,8 +26,9 @@ enum class ReferenceKind { CALL, INHERIT, INSTANTIATE, DEFERRED, TYPE_ONLY, COMM
  * How far into a published library's API a class reference shows (M8 b, D200), for which release can cut it: absent,
  * only in method bodies or non-API members' signatures (a minor release can cut it); [INTERNAL], in the signature of a
  * public or protected member marked internal (`@Internal`, `@InternalApi`, `@VisibleForTesting`), a minor release
- * with a note; [THROWN], created and thrown by an API member, so callers may catch it by name, and [PUBLIC], in a
- * public type's supertypes or a public or protected member's signature: only a major release. The worst site wins.
+ * with a note; [THROWN], created and thrown by an API member (or a method of its class it calls), so callers may catch
+ * it by name, and [PUBLIC], in a public type's supertypes or a public or protected member's signature: only a major
+ * release. The worst site wins.
  */
 enum class Exposure { INTERNAL, THROWN, PUBLIC }
 
@@ -280,8 +281,26 @@ object BytecodeReader {
             return annotationUse("", descriptor)
         }
 
+        /**
+         * Per method (name and descriptor): the objects it constructs and throws at once, and the methods of its own class
+         * it calls; the API methods, with whether each is marked internal. An exception a private helper throws reaches
+         * the callers of the API method calling it (a public constructor delegating to a private one).
+         */
+        private val throwsBy = HashMap<String, Set<String>>()
+        private val callsBy = HashMap<String, MutableSet<String>>()
+        private val apiMethods = HashMap<String, Boolean>()
+
         override fun visitEnd() {
             if (api) declaration.forEach { expose(it, false) }
+            for ((method, internalMethod) in apiMethods) {
+                val seen = hashSetOf(method)
+                val queue = ArrayDeque(listOf(method))
+                while (queue.isNotEmpty()) {
+                    val next = queue.removeFirst()
+                    throwsBy[next].orEmpty().forEach { expose(it, internalMethod, thrown = true) }
+                    for (called in callsBy[next].orEmpty()) if (seen.add(called)) queue += called
+                }
+            }
         }
 
         /** Whether a member with [memberAccess] is part of the API: a public or protected, not synthetic, member of an API class. */
@@ -355,12 +374,13 @@ object BytecodeReader {
             if (name == "main" && descriptor == "([Ljava/lang/String;)V" && access and Opcodes.ACC_STATIC != 0) {
                 mains += topLevel(owner)
             }
-            return MethodCollector(name, if (isApi(access)) named else emptyList(), isApi(access))
+            return MethodCollector(name, if (isApi(access)) named else emptyList(), isApi(access), name + descriptor)
         }
 
         /** [signature]: the types an API method's signature names, exposed at [visitEnd] once its annotations are known. */
         private inner class MethodCollector(
             private val method: String, private val signature: List<String> = emptyList(), private val api: Boolean = false,
+            private val key: String = method,
         ) : MethodVisitor(Opcodes.ASM9) {
             private var internalMethod = false
 
@@ -382,7 +402,8 @@ object BytecodeReader {
 
             override fun visitEnd() {
                 signature.forEach { expose(it, internalMethod) }
-                if (api) thrown.forEach { expose(it, internalMethod, thrown = true) }
+                if (thrown.isNotEmpty()) throwsBy[key] = thrown
+                if (api) apiMethods[key] = internalMethod
             }
 
             override fun visitParameterAnnotation(parameter: Int, descriptor: String, visible: Boolean) =
@@ -390,6 +411,7 @@ object BytecodeReader {
 
             override fun visitMethodInsn(opcode: Int, owner: String, name: String, descriptor: String, isInterface: Boolean) {
                 addOwner(owner, name, ReferenceKind.CALL)
+                if (owner == this@Collector.owner) callsBy.getOrPut(key) { HashSet() } += name + descriptor
                 constructed = if (opcode == Opcodes.INVOKESPECIAL && name == "<init>" && creating.lastOrNull() == owner) creating.removeLast() else null
             }
 
